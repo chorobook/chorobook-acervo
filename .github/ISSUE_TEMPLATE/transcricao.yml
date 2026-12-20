@@ -1,0 +1,34 @@
+name: Enviar transcrição
+description: Uma transcrição nova ou uma versão melhor de uma que já está no acervo.
+title: "Transcrição: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Este envio é público, inclusive o nome do crédito. Na extensão, conclua a Revisão, preencha **Transcrição de** e clique em **Exportar**.
+  - type: input
+    id: musica
+    attributes:
+      label: Música e artista
+      placeholder: Três estrelinhas, Danilo Brito
+    validations:
+      required: true
+  - type: textarea
+    id: arquivo
+    attributes:
+      label: Arquivo exportado
+      description: Arraste para cá o arquivo que termina em .chart.json, ou clique para escolher.
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Observações
+      description: Trechos em dúvida ou o que mudou em relação à versão do acervo.
+  - type: checkboxes
+    id: autorizacao
+    attributes:
+      label: Autorização
+      options:
+        - label: A transcrição é minha, ou tenho permissão de quem fez, e pode ser publicada no acervo com o crédito que está no arquivo.
+          required: true

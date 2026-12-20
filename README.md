@@ -2,16 +2,21 @@
 
 Transcrições de choro sincronizadas com vídeos do YouTube, feitas com a extensão do ChoroBook.
 
-## Incluir ou corrigir uma transcrição
+[Ver o acervo](https://ricardo-kowalski.github.io/chorobook-acervo/)
 
-1. Na extensão, conclua a Revisão com o nome da música e o de quem transcreveu, e clique em **Exportar**.
-2. Renomeie o arquivo para `<ID do vídeo>.chart.json` e ponha em `charts/`. Há uma transcrição por vídeo: uma correção substitui o arquivo.
-3. Abra um pull request. A validação roda sozinha, e um mantenedor revisa antes de aceitar.
+## Enviar ou corrigir
 
-Ao entrar na `main`, o índice é refeito e publicado sozinho.
+Use os formulários: [enviar transcrição](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml). Quem usa git pode abrir um pull request direto.
+
+## Para quem mantém
+
+1. Baixe o arquivo do envio, renomeie para `<ID do vídeo>.chart.json` e ponha em `charts/`. Há uma transcrição por vídeo: uma correção substitui o arquivo.
+2. Confira com `npm run validate` e ouvindo na extensão (popup, **Importar documento de vídeo**).
+3. Faça o commit na `main`, direto ou por pull request. A validação roda de novo, e o índice e a página são publicados sozinhos.
 
 ## O que é publicado
 
+- A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.
 - `index.json`: a lista, com `videoId`, `title`, `artist`, `key`, `transcriber`, `timeSignature`, `revision` e `updatedAt`.
 - `charts/<videoId>.chart.json`: cada transcrição.
 
@@ -24,6 +29,7 @@ Precisa do Node 22 ou mais novo, sem dependências.
 ```sh
 npm run validate   # confere charts/
 npm run build      # gera dist/
+python3 -m http.server -d dist   # vê a página em http://localhost:8000
 npm test
 ```
 

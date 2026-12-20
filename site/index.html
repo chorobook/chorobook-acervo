@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="Cifras de choro sincronizadas com vídeos do YouTube, para tocar junto com a gravação." />
+    <title>Acervo do ChoroBook</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <h1>Acervo do ChoroBook</h1>
+      <p>Cifras de choro que andam junto com o vídeo no YouTube.</p>
+      <nav>
+        <a href="#como-usar">Como usar</a>
+        <a href="#enviar">Enviar transcrição</a>
+      </nav>
+    </header>
+
+    <main>
+      <section aria-label="Transcrições">
+        <div class="filters" role="search">
+          <label class="search">
+            <span>Buscar</span>
+            <input id="query" type="search" placeholder="Música, artista ou quem transcreveu" autocomplete="off" />
+          </label>
+          <label id="key-field" hidden><span>Tom</span><select id="key"></select></label>
+          <label id="time-field" hidden><span>Compasso</span><select id="time"></select></label>
+          <label id="order-field" hidden>
+            <span>Ordem</span>
+            <select id="order">
+              <option value="title">Por nome</option>
+              <option value="recent">Mais recentes</option>
+            </select>
+          </label>
+        </div>
+        <p id="status" role="status">Carregando o acervo…</p>
+        <ul id="list" class="list"></ul>
+        <noscript><p>A lista precisa de JavaScript. As transcrições também estão no <a href="https://github.com/ricardo-kowalski/chorobook-acervo/tree/main/charts">repositório</a>.</p></noscript>
+      </section>
+
+      <section id="como-usar">
+        <h2>Como usar</h2>
+        <p>A cifra aparece embaixo do vídeo para quem tem a extensão do ChoroBook no Chrome. Com ela instalada, abra qualquer música da lista e aperte o play.</p>
+        <p>A extensão ainda está em teste e não está na Chrome Web Store. Sem ela, os links abrem só o vídeo.</p>
+      </section>
+
+      <section id="enviar">
+        <h2>Enviar transcrição</h2>
+        <ol>
+          <li>Na extensão, conclua a Revisão e preencha <b>Transcrição de</b> com o nome que deve aparecer no crédito.</li>
+          <li>Clique em <b>Exportar</b>.</li>
+          <li>Anexe o arquivo no formulário. É preciso ter uma conta no GitHub, que é grátis.</li>
+        </ol>
+        <p>Toda transcrição é revisada antes de entrar. O envio e o crédito ficam públicos.</p>
+        <p class="links">
+          <a class="button" href="https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml">Enviar transcrição</a>
+          <a href="https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml">Pedir correção ou remoção</a>
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p>As gravações pertencem a seus autores e ficam no YouTube; aqui há só as cifras. YouTube é marca do Google LLC. O ChoroBook não tem vínculo com o YouTube nem com o Google.</p>
+      <p><a href="https://github.com/ricardo-kowalski/chorobook-acervo">Repositório no GitHub</a></p>
+    </footer>
+  </body>
+</html>
