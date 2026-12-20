@@ -14,6 +14,14 @@ Use os formulários: [enviar transcrição](https://github.com/ricardo-kowalski/
 2. Confira com `npm run validate` e ouvindo na extensão (popup, **Importar documento de vídeo**).
 3. Faça o commit na `main`, direto ou por pull request. A validação roda de novo, e o índice e a página são publicados sozinhos.
 
+### Novidades
+
+As músicas novas e corrigidas aparecem sozinhas na página. Para dar outro aviso, acrescente uma linha em `site/novidades.json`:
+
+```json
+{ "date": "2026-12-20", "text": "O acervo está no ar, aberto a envios." }
+```
+
 ## O que é publicado
 
 - A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.

@@ -1,5 +1,6 @@
 // Página do acervo: lê o índice, filtra e desenha a lista. Os filtros ficam no endereço, para
 // compartilhar uma busca.
+import { buildNews } from './news.js';
 import { select, valuesOf } from './search.js';
 
 const byId = (id) => document.getElementById(id);
@@ -16,9 +17,14 @@ function el(tag, className, text = '') {
   return node;
 }
 
-function item(chart) {
-  const link = el('a', 'item');
+function videoLink(chart, className, text) {
+  const link = el('a', className, text);
   link.href = `https://www.youtube.com/watch?v=${encodeURIComponent(chart.videoId)}`;
+  return link;
+}
+
+function item(chart) {
+  const link = videoLink(chart, 'item');
   const text = el('span', 'item__text');
   const date = new Date(chart.updatedAt).toLocaleDateString('pt-BR');
   const credit = el('div', 'item__detail', `Transcrição de ${chart.transcriber}, ${date}`);
@@ -54,6 +60,40 @@ function render() {
   history.replaceState(null, '', search + location.hash);
 }
 
+/** Quantas novidades ficam à vista e quantas músicas cada uma cita. */
+const NEWS_SHOWN = 3;
+const NEWS_SONGS = 5;
+
+function newsItem({ date, kind, text, charts: songs = [] }) {
+  const row = document.createElement('li');
+  const time = el('time', '', date.split('-').reverse().join('/'));
+  time.dateTime = date;
+  const body = el('span', '', text);
+  if (kind !== 'note') {
+    const many = songs.length > 1;
+    body.append(kind === 'added' ? (many ? 'Músicas novas: ' : 'Música nova: ') : many ? 'Corrigidas: ' : 'Corrigida: ');
+    songs.slice(0, NEWS_SONGS).forEach((chart, i) => body.append(i > 0 ? ', ' : '', videoLink(chart, '', chart.title)));
+    if (songs.length > NEWS_SONGS) body.append(` e mais ${songs.length - NEWS_SONGS}`);
+  }
+  row.append(time, body);
+  return row;
+}
+
+async function showNews() {
+  // Sem os avisos, as músicas novas ainda valem.
+  const notes = await fetch('novidades.json').then((r) => (r.ok ? r.json() : []), () => []);
+  const rows = buildNews(charts, notes).map(newsItem);
+  const more = byId('more-news');
+  rows.slice(NEWS_SHOWN).forEach((row) => (row.hidden = true));
+  more.hidden = rows.length <= NEWS_SHOWN;
+  more.addEventListener('click', () => {
+    rows.forEach((row) => (row.hidden = false));
+    more.hidden = true;
+  });
+  byId('news').replaceChildren(...rows);
+  byId('novidades').hidden = rows.length === 0;
+}
+
 /** Um filtro com uma opção só não filtra nada: fica escondido. */
 function fillFilter(name, values, all) {
   fields[name].replaceChildren(new Option(all, ''), ...values.map((value) => new Option(value, value)));
@@ -77,6 +117,7 @@ async function init() {
     field.addEventListener('input', render);
   }
   render();
+  showNews().catch(console.error);
 }
 
 init().catch((error) => {

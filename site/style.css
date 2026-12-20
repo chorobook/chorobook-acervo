@@ -75,6 +75,40 @@ nav {
   gap: 4px 20px;
 }
 
+/* Novidades */
+#novidades {
+  margin-top: 32px;
+}
+
+.news {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.news li {
+  display: flex;
+  gap: 4px 16px;
+  padding: 4px 0;
+}
+
+.news time {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+#more-news {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* Busca e filtros */
 .filters {
   display: flex;
