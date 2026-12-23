@@ -133,39 +133,117 @@ button:disabled {
   background: var(--accent);
 }
 
-/* Régua: cada tempo é um traço; os tempos 1 são mais altos. */
-.ruler {
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.name span,
+.toolbar__label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Barra da música toda, acima da faixa */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.toolbar button {
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+.toolbar__group {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.toolbar__value {
+  font-weight: 600;
+}
+
+/* Faixa de compassos: largura proporcional ao tempo, rola com o vídeo */
+.strip {
   position: relative;
-  height: 56px;
-  margin-top: 8px;
+  height: 84px;
+  margin-top: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--raised);
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.strip__track {
+  position: relative;
+  height: 100%;
   cursor: pointer;
 }
 
-.beat {
-  position: absolute;
-  bottom: 0;
-  width: 1px;
-  height: 40%;
-  background: var(--muted);
-}
-
-.beat.down {
-  width: 2px;
-  height: 80%;
-  background: var(--accent);
-}
-
-.needle {
+.strip__needle {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 2px;
   background: var(--text);
   pointer-events: none;
+  z-index: 1;
+}
+
+.measure {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  border-left: 2px solid var(--accent);
+}
+
+.measure--pickup {
+  border-left: 1px dashed var(--muted);
+  opacity: 0.6;
+}
+
+.measure--doubtful {
+  background: rgb(224 122 95 / 0.18);
+  box-shadow: inset 0 0 0 1px #e07a5f;
+}
+
+.measure__number {
+  position: absolute;
+  left: 6px;
+  bottom: 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.measure__bpm {
+  position: absolute;
+  top: 0;
+  left: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.measure__beat {
+  position: absolute;
+  bottom: 18px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.measure__beat--down {
+  background: var(--accent);
 }
 
 .editor main {

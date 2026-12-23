@@ -38,14 +38,3 @@ export function formatClock(seconds, decimals = 0) {
   const text = rest.toFixed(decimals).padStart(width, '0').replace('.', ',');
   return `${minutes}:${text}`;
 }
-
-/** Andamento mediano (batidas por minuto) de uma lista de tempos em segundos. */
-export function medianBpm(beats) {
-  const gaps = [];
-  for (let i = 1; i < beats.length; i++) gaps.push(beats[i] - beats[i - 1]);
-  if (gaps.length === 0) return null;
-  gaps.sort((a, b) => a - b);
-  const middle = gaps.length / 2;
-  const gap = gaps.length % 2 ? gaps[Math.floor(middle)] : (gaps[middle - 1] + gaps[middle]) / 2;
-  return gap > 0 ? 60 / gap : null;
-}
