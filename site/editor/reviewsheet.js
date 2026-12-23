@@ -3,10 +3,13 @@
 // barra onde começa ou muda; a casa, num colchete em cima; os acordes no meio, cada um no tempo em
 // que cai (como no linear); embaixo o ♩ (só onde
 // muda) e o número do compasso, pequeno, à direita. Clicar num compasso leva a agulha; tocando, o
-// compasso da agulha acende.
+// compasso da agulha acende e a grade rola para ele não ficar escondido.
 
 import { slotsOf } from './measurebox.js';
 import { partClass } from './partcolor.js';
+
+/** Ao rolar para o compasso aceso, quanto fica acima dele (uma linha anterior visível, px). */
+const REVEAL_MARGIN_PX = 70;
 
 function node(tag, className, parent, text = '') {
   const element = document.createElement(tag);
@@ -84,7 +87,17 @@ export class ReviewSheet {
     const current = this.bars.findLast((bar) => bar.start <= time)?.index ?? null;
     if (current === this.current) return;
     this.root.querySelector('.rbar--current')?.classList.remove('rbar--current');
-    if (current !== null) this.root.querySelector(`.rbar[data-index="${current}"]`)?.classList.add('rbar--current');
+    const bar = current === null ? null : this.root.querySelector(`.rbar[data-index="${current}"]`);
+    bar?.classList.add('rbar--current');
+    if (bar) this.reveal(bar);
     this.current = current;
+  }
+
+  /** Rola a grade (só ela, não a página) para o compasso aceso não ficar escondido. */
+  reveal(bar) {
+    const box = this.root.getBoundingClientRect();
+    const { top, bottom } = bar.getBoundingClientRect();
+    if (top >= box.top && bottom <= box.bottom) return;
+    this.root.scrollTo({ top: this.root.scrollTop + top - box.top - REVEAL_MARGIN_PX, behavior: 'smooth' });
   }
 }
