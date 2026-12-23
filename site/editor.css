@@ -2216,21 +2216,52 @@ input:focus-visible,
   margin: 0;
 }
 
-.busy__spinner {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 3px solid var(--raised);
-  border-top-color: var(--accent);
-  animation: busy-spin 0.9s linear infinite;
+/* Metrônomo da espera: a haste gira em volta do eixo e desacelera nas pontas. */
+.metronome {
+  width: 52px;
+  height: 52px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
-@keyframes busy-spin {
-  to { transform: rotate(360deg); }
+.metronome__box,
+.metronome__front {
+  fill: var(--panel);
+}
+
+.metronome__arm {
+  transform-origin: 24px 34px;
+  animation: metronome-swing 0.6s ease-in-out infinite alternate;
+}
+
+.metronome__rod {
+  stroke: var(--text);
+}
+
+.metronome__weight {
+  fill: var(--accent);
+  transition: transform 0.4s;
+}
+
+/* Ouvindo em velocidade dobrada: peso mais baixo e balanço mais rápido, como num metrônomo de verdade. */
+.busy--listening .metronome__arm {
+  animation-duration: 0.35s;
+}
+
+.busy--listening .metronome__weight {
+  transform: translateY(9px);
+}
+
+@keyframes metronome-swing {
+  from { transform: rotate(-26deg); }
+  to { transform: rotate(26deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .busy__spinner { animation-duration: 3s; }
+  .metronome__arm { animation: none; }
 }
 
 .busy__text {

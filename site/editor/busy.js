@@ -42,6 +42,7 @@ export class Busy {
 
   /** De 0 a 1; null: sem barra (preparando ou calculando, sem medida). */
   progress(fraction) {
+    this.dialog.classList.toggle('busy--listening', fraction !== null);
     this.bar.parentElement.classList.toggle('busy__track--waiting', fraction === null);
     this.bar.style.width = fraction === null ? '' : `${Math.round(fraction * 100)}%`;
   }

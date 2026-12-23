@@ -706,7 +706,7 @@ function renderExt(missing = false) {
   ui.ext.textContent = bridge.connected
     ? 'Extensão conectada'
     : missing
-      ? 'A extensão do ChoroBook não respondeu: instale ou atualize, e recarregue a página.'
+      ? 'A extensão ChoroBook Play não respondeu: instale ou atualize, e recarregue a página.'
       : 'Procurando a extensão…';
   render();
 }
@@ -751,7 +751,7 @@ function renderTop() {
   const computed = doc.songs.some((item) => item.timing && item.range);
   ui.preview.disabled = job !== null || !bridge.canPreview || !computed;
   ui.preview.title = !bridge.canPreview
-    ? 'Precisa da extensão do ChoroBook atualizada'
+    ? 'Precisa da extensão ChoroBook Play atualizada'
     : !computed
       ? 'Calcule uma música primeiro: a prévia mostra os compassos e as cifras dela no YouTube'
       : 'Abre o vídeo no YouTube com esta cifra na extensão, como o leitor vai ver. Só neste computador: nada é publicado.';
@@ -799,7 +799,7 @@ function renderSong() {
     : `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos${locked ? ' · travada' : ''}`;
   ui.computeText.textContent = timing ? 'Calcular de novo' : 'Calcular';
   ui.compute.disabled = !bridge.connected || job !== null || locked || !range;
-  ui.compute.title = !bridge.connected ? 'Precisa da extensão do ChoroBook' : locked ? 'Reabra o tempo para calcular de novo' : '';
+  ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : locked ? 'Reabra o tempo para calcular de novo' : '';
   ui.importButton.hidden = !acervoEntry;
   ui.importButton.disabled = job !== null;
   ui.noAcervo.hidden = acervoEntry !== null;
@@ -918,7 +918,7 @@ function renderSelection(scope = null) {
   ui.selLock.setAttribute('aria-label', lockText);
   ui.selLock.title = lockText;
   ui.selLock.disabled = listening;
-  ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão do ChoroBook' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
+  ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
   selMeter.set(meterAt(timing, sel.from));
   ui.selFree.setAttribute('aria-pressed', String(free));
   const pinnedNote = pinned ? `Com cadeado: ${allPinned ? 'estes compassos não mudam' : 'parte destes compassos não muda'}. Tire o cadeado (L) para editar.` : '';

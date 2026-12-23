@@ -397,7 +397,15 @@
     </div>
     <dialog id="busy" class="busy" aria-labelledby="busy-title">
       <div class="busy__body">
-        <div class="busy__spinner" aria-hidden="true"></div>
+        <svg class="metronome" viewBox="0 0 48 48" aria-hidden="true">
+          <path class="metronome__box" d="M19 8h10l8 35H11z" />
+          <g class="metronome__arm">
+            <path class="metronome__rod" d="M24 34V4" />
+            <path class="metronome__weight" d="M20.5 11h7l-1.5 6h-4z" />
+          </g>
+          <!-- A frente da caixa cobre o eixo do pêndulo. -->
+          <path class="metronome__front" d="M13.3 33h21.4L37 43H11z" />
+        </svg>
         <strong id="busy-title" data-busy="title"></strong>
         <p class="busy__text" data-busy="text" role="status" aria-live="polite"></p>
         <div class="busy__track"><div data-busy="bar"></div></div>
