@@ -3,12 +3,15 @@
 import { emptyDocument, emptySong, parseChart } from '../vendor/chorobook.js';
 
 /**
- * Monta e valida o documento com as músicas do editor ({ title, range, timing, cifra }, em ordem;
- * `cifra` opcional); lança erro com o motivo se algo não estiver no formato.
+ * Monta e valida o documento com as músicas do editor ({ title, artist, key, range, timing, cifra },
+ * em ordem; `cifra` opcional) e quem transcreveu; lança erro com o motivo se algo não estiver no
+ * formato.
  */
-export function chartDocument(videoId, songs) {
-  const toSong = ({ title, range, timing, cifra }) => ({
+export function chartDocument(videoId, songs, transcriber = '') {
+  const toSong = ({ title, artist = '', key = '', range, timing, cifra }) => ({
     ...emptySong(title, timing.timeSignature),
+    artist,
+    key,
     start: range.from,
     end: range.to,
     meterChanges: timing.meterChanges ?? [],
@@ -17,7 +20,7 @@ export function chartDocument(videoId, songs) {
     pickupBeats: timing.pickupBeats,
     ...(cifra && { parts: cifra.parts, chords: cifra.chords, endings: cifra.endings }),
   });
-  return parseChart({ ...emptyDocument(videoId), songs: songs.map(toSong) });
+  return parseChart({ ...emptyDocument(videoId), transcriber, songs: songs.map(toSong) });
 }
 
 export const documentFileName = (videoId) => `${videoId}.chart.json`;

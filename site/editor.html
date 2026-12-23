@@ -252,10 +252,39 @@
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">4</span>
             <strong class="panel__title">Revisão</strong>
-            <span class="panel__summary">chega depois das cifras</span>
+            <span class="panel__summary"></span>
           </button>
           <div class="panel__body" hidden>
-            <p class="intro">A folha de leitura, os pontos a conferir e os dados da música antes de enviar.</p>
+            <p id="r-gate" class="intro"></p>
+            <div id="r-area" hidden>
+              <ul id="r-stats" class="rstats" aria-label="Resumo da música"></ul>
+              <div class="rsheet__head"><strong>A música em leitura</strong><span class="small muted">Clique num compasso para pôr a agulha nele. Tocando, o compasso da agulha acende.</span></div>
+              <div id="r-sheet" class="rsheet"></div>
+              <div id="r-issues" class="rissues" role="region" aria-label="Pontos a conferir">
+                <strong id="r-issues-title" class="rissues__title"></strong>
+                <ul id="r-issue-list" class="rissues__list"></ul>
+                <span class="small muted">Sugestões: não impedem concluir. Clique num ponto para ir ao compasso.</span>
+              </div>
+              <p id="r-clean" class="small" role="status" hidden>Nada a conferir.</p>
+            </div>
+            <div id="r-meta" class="rmeta" role="group" aria-label="Dados da música" hidden>
+              <strong>Dados da música <span class="small muted">vão para o acervo junto com o vídeo</span></strong>
+              <div class="cimport__row">
+                <label class="cimport__field"><span class="toolbar__label">Quem toca no vídeo</span><input id="r-artist" class="field" type="text" autocomplete="off" placeholder="Conjunto, solista…" /></label>
+                <label class="cimport__field"><span class="toolbar__label">Tom</span><input id="r-key" class="field field--key" type="text" autocomplete="off" placeholder="Dm" /></label>
+                <label class="cimport__field"><span class="toolbar__label">Quem transcreveu</span><input id="r-transcriber" class="field" type="text" autocomplete="name" placeholder="Seu nome" /></label>
+              </div>
+              <p class="small muted">Quem transcreveu vale para todas as músicas do vídeo.</p>
+            </div>
+            <div id="r-conclude-row" class="conclude" hidden>
+              <span id="r-hint" class="conclude__note small" role="status"></span>
+              <button id="r-conclude" class="btn btn--primary" type="button" title="Trava os dados da música e guarda neste computador. Nada vai para o acervo ainda.">Concluir a revisão</button>
+            </div>
+            <div id="r-done" class="frozen" role="status" hidden>
+              <span data-icon="lock"></span>
+              <span id="r-done-text" class="frozen__text"></span>
+              <button id="r-reopen" class="btn" type="button">Reabrir a revisão</button>
+            </div>
           </div>
         </section>
 

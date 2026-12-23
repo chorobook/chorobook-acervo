@@ -3,15 +3,16 @@
 const PREFIX = 'chorobook-editor:';
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
-const SONG_FIELDS = ['title', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed'];
+const SONG_FIELDS = ['title', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed'];
 
-/** Guarda as músicas do vídeo; devolve o instante salvo, ou null se não deu. */
-export function saveDraft(storage, videoId, { songs, current }) {
+/** Guarda as músicas do vídeo e quem transcreveu; devolve o instante salvo, ou null se não deu. */
+export function saveDraft(storage, videoId, { songs, current, transcriber = '' }) {
   const savedAt = new Date().toISOString();
   const draft = {
     version: DRAFT_VERSION,
     savedAt,
     current,
+    transcriber,
     songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
   };
   try {
@@ -33,6 +34,8 @@ function readSong(song) {
   if (song?.model != null && !Array.isArray(song.model.beats)) return null;
   return {
     title: typeof song.title === 'string' ? song.title : '',
+    artist: typeof song.artist === 'string' ? song.artist : '',
+    key: typeof song.key === 'string' ? song.key : '',
     range: validRange(song.range) ? song.range : null,
     timeSignature: song.timeSignature ?? song.timing?.timeSignature ?? null,
     // Rascunhos de antes do compasso variável não têm as mudanças nem os livres.
@@ -43,7 +46,7 @@ function readSong(song) {
   };
 }
 
-/** O rascunho do vídeo ({ savedAt, songs, current }), ou null se não houver um válido. */
+/** O rascunho do vídeo ({ savedAt, songs, current, transcriber }), ou null se não houver um válido. */
 export function loadDraft(storage, videoId) {
   let draft;
   try {
@@ -56,7 +59,7 @@ export function loadDraft(storage, videoId) {
   const songs = stored.map(readSong);
   if (songs.includes(null)) return null;
   const current = Number.isInteger(draft.current) && draft.current < songs.length ? draft.current : 0;
-  return { savedAt: draft.savedAt, songs, current };
+  return { savedAt: draft.savedAt, songs, current, transcriber: typeof draft.transcriber === 'string' ? draft.transcriber : '' };
 }
 
 export function removeDraft(storage, videoId) {
