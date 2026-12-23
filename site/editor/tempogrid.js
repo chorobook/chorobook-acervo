@@ -353,7 +353,7 @@ export class TempoGrid {
       node('span', 'cell__num', cell, String(measure.index + 1));
       node('span', 'cell__bpm', cell, measure.free ? 'livre' : bpm ? `♩${bpm}` : '');
       const tempo = measure.free ? 'livre' : `♩ ${bpm}`;
-      const meter = measure.meter ? `, passa a ${measure.meter}` : '';
+      const meter = measure.meter ? `, ${measure.index === 0 ? 'em' : 'passa a'} ${measure.meter}` : '';
       cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}`);
       cells.push(cell);
     }
