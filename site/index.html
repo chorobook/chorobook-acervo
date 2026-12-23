@@ -3,36 +3,73 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
-    <meta name="color-scheme" content="dark light" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="color-scheme" content="light" />
     <meta name="description" content="Cifras de choro sincronizadas com vídeos do YouTube, para tocar junto com a gravação." />
     <title>Acervo do ChoroBook</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/reading.css" />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="main.js"></script>
   </head>
   <body>
     <header class="top">
-      <h1>Acervo do ChoroBook</h1>
-      <p>Cifras de choro que andam junto com o vídeo no YouTube.</p>
-      <nav>
-        <a href="#como-usar">Como usar</a>
-        <a href="#enviar">Como enviar</a>
+      <a class="brand" href="./">
+        <img src="icon.svg" alt="" width="44" height="44" />
+        <span>Acervo do <em>ChoroBook</em></span>
+      </a>
+      <nav aria-label="Seções">
+        <a href="#destaques" id="nav-featured" hidden>Destaques</a>
+        <a href="#todas">Todas as músicas</a>
+        <a href="#como">Como funciona</a>
+        <a href="#transcreva">Transcreva um choro</a>
       </nav>
     </header>
 
     <main>
+      <section class="hero">
+        <div class="hero__text">
+          <p class="eyebrow">Cifras de choro sincronizadas com o vídeo</p>
+          <h1>Toque junto com a <em>gravação</em>.</h1>
+          <p class="lead">Abra um choro no YouTube e a cifra corre embaixo do vídeo, compasso por compasso. A agulha marca onde a música está. Você só precisa tocar.</p>
+        </div>
+        <div class="hero__actions">
+          <a class="button button--dark" href="#todas"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>Ver as músicas</a>
+          <a class="button button--outline" href="#como">Instalar o ChoroBook Play</a>
+        </div>
+      </section>
+
+      <section class="demo" id="demo" aria-label="Demonstração: a cifra andando com a música" hidden>
+        <div class="demo__box">
+          <div class="demo__bar">
+            <span class="demo__title" id="demo-title"></span>
+            <button class="demo__toggle" id="demo-toggle" type="button" hidden>Pausar</button>
+          </div>
+          <div id="demo-strip"></div>
+        </div>
+        <p class="note">É assim que a cifra aparece embaixo do vídeo, com a extensão ChoroBook Play no Chrome.</p>
+      </section>
+
+      <section id="destaques" hidden>
+        <h2>Em destaque</h2>
+        <div class="featured" id="featured"></div>
+      </section>
+
       <section id="novidades" hidden>
         <h2>Novidades</h2>
         <ul id="news" class="news"></ul>
-        <button id="more-news" type="button" hidden>Ver anteriores</button>
+        <button id="more-news" class="link" type="button" hidden>Ver anteriores</button>
       </section>
 
-      <section aria-label="Transcrições">
+      <section id="todas">
+        <div class="section-head">
+          <h2>Todas as músicas</h2>
+          <p id="status" role="status">Carregando o acervo…</p>
+        </div>
         <div class="filters" role="search">
           <label class="search">
             <span>Buscar</span>
-            <input id="query" type="search" placeholder="Música, artista ou quem transcreveu" autocomplete="off" />
+            <input id="query" type="search" placeholder="Música, compositor, quem toca ou quem transcreveu" autocomplete="off" />
           </label>
           <label id="key-field" hidden><span>Tom</span><select id="key"></select></label>
           <label id="time-field" hidden><span>Compasso</span><select id="time"></select></label>
@@ -44,35 +81,68 @@
             </select>
           </label>
         </div>
-        <p id="status" role="status">Carregando o acervo…</p>
-        <ul id="list" class="list"></ul>
+        <nav class="letters" id="letters" aria-label="Ir para a letra" hidden></nav>
+        <div class="table-box" id="table-box" hidden>
+          <table class="songs">
+            <thead>
+              <tr>
+                <th scope="col">Música</th>
+                <th scope="col">Compositor</th>
+                <th scope="col">Tom</th>
+                <th scope="col">Compasso</th>
+                <th scope="col"><span class="visually-hidden">Vídeo</span></th>
+              </tr>
+            </thead>
+            <tbody id="list"></tbody>
+          </table>
+        </div>
+        <div class="pager" id="pager" hidden>
+          <span id="page-text"></span>
+          <span class="pager__buttons">
+            <button id="prev" class="button button--outline button--small" type="button">Anterior</button>
+            <button id="next" class="button button--dark button--small" type="button">Próxima</button>
+          </span>
+        </div>
         <noscript><p>A lista precisa de JavaScript. As transcrições também estão no <a href="https://github.com/ricardo-kowalski/chorobook-acervo/tree/main/charts">repositório</a>.</p></noscript>
       </section>
 
-      <section id="como-usar">
-        <h2>Como usar</h2>
-        <p>A cifra aparece embaixo do vídeo para quem tem a extensão ChoroBook Play no Chrome. Com ela instalada, abra qualquer música da lista e aperte o play.</p>
-        <p>A extensão ainda está em teste e não está na Chrome Web Store. Sem ela, os links abrem só o vídeo.</p>
+      <section id="como">
+        <h2>Como funciona</h2>
+        <ol class="steps">
+          <li>
+            <span class="steps__n">1</span>
+            <b>Instale a extensão</b>
+            <span>O ChoroBook Play funciona no Chrome, embaixo do vídeo do YouTube.</span>
+          </li>
+          <li>
+            <span class="steps__n">2</span>
+            <b>Escolha um choro</b>
+            <span>Abra uma música do acervo. A cifra já vem acertada com aquela gravação.</span>
+          </li>
+          <li>
+            <span class="steps__n">3</span>
+            <b>Toque junto</b>
+            <span>A agulha anda com o vídeo. Ligue o metrônomo, volte um trecho, toque de novo.</span>
+          </li>
+        </ol>
+        <p class="note">A extensão ainda está em teste e não está na Chrome Web Store. Sem ela, os links abrem só o vídeo.</p>
       </section>
 
-      <section id="enviar">
-        <h2>Como enviar uma transcrição</h2>
-        <ol>
-          <li>Abra o <a href="editor.html">editor</a> com o vídeo (na extensão, botão <b>Editar</b> embaixo dele), conclua as etapas e a Revisão, e preencha <b>Transcrição de</b> com o nome que deve aparecer no crédito.</li>
-          <li>Clique em <b>Enviar ao acervo</b>: o editor baixa o arquivo e abre o formulário preenchido.</li>
-          <li>Anexe o arquivo no formulário. É preciso ter uma conta no GitHub, que é grátis.</li>
-        </ol>
-        <p>Sem conta no GitHub? Mande o arquivo para <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a>, com o nome para o crédito.</p>
-        <p>Toda transcrição é revisada antes de entrar. O envio e o crédito ficam públicos.</p>
-        <p class="links">
-          <a href="https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml">Pedir correção ou remoção</a>
-        </p>
+      <section id="transcreva">
+        <div class="cta">
+          <div class="cta__text">
+            <h2>Transcreva um <em>choro</em></h2>
+            <p>O editor ouve o vídeo e encontra os tempos. Você confere os compassos, escreve a cifra e acerta o ralentando. No fim, o botão <b>Enviar ao acervo</b> leva a transcrição para a revisão, com o seu nome no crédito.</p>
+            <p class="cta__small">Toda transcrição é revisada antes de entrar, e o envio e o crédito ficam públicos. Para abrir o editor com um vídeo, use o botão <b>Editar</b> embaixo dele, na extensão. Sem conta no GitHub? Mande o arquivo para <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a>, com o nome para o crédito.</p>
+          </div>
+          <a class="button button--accent" href="editor.html">Abrir o editor</a>
+        </div>
       </section>
     </main>
 
     <footer>
       <p>As gravações pertencem a seus autores e ficam no YouTube; aqui há só as cifras. YouTube é marca do Google LLC. O ChoroBook não tem vínculo com o YouTube nem com o Google.</p>
-      <p><a href="https://github.com/ricardo-kowalski/chorobook-acervo">Repositório no GitHub</a> · <a href="privacidade.html">Privacidade</a> · <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a></p>
+      <p><a href="https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml">Pedir correção ou remoção</a> · <a href="https://github.com/ricardo-kowalski/chorobook-acervo">Repositório no GitHub</a> · <a href="privacidade.html">Privacidade</a> · <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a></p>
     </footer>
   </body>
 </html>

@@ -28,6 +28,16 @@ As músicas novas e corrigidas aparecem sozinhas na página. Para dar outro avis
 { "date": "2026-12-20", "text": "O acervo está no ar, aberto a envios." }
 ```
 
+### Destaques
+
+Os destaques do alto da página são escolhidos à mão em `site/destaques.json`, na ordem em que aparecem; o primeiro sai maior. Cada um aponta para vídeos do acervo e pode ser uma música (`song`), um álbum (`album`), um show (`show`) ou uma série de shows (`series`):
+
+```json
+{ "kind": "series", "title": "Brasil Toca Choro", "text": "Uma linha sobre o destaque.", "videos": ["h7j5bvbhBKs"] }
+```
+
+`title` e `text` são opcionais numa música (vêm o nome e os compositores da transcrição). Um destaque cujos vídeos não estão no acervo não aparece.
+
 ## O que é publicado
 
 - A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.
