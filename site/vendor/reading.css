@@ -13,6 +13,72 @@
   --cby-accent: #e0a458;
 }
 
+/* A fonte das cifras, a do app (MuseJazzText, licença OFL em fonts/). O caminho é o do acervo
+   (vendor/fonts); na extensão, o build troca pelo endereço da própria extensão. */
+@font-face {
+  font-family: 'ChoroBook Cifra';
+  src: url('fonts/MuseJazzText.otf') format('opentype');
+  font-display: swap;
+}
+
+/* A cifra como no app (chord.ts): a raiz grande; à direita, o acidente em cima e a qualidade com a
+   extensão embaixo, menores; depois o baixo. Os tamanhos seguem os do app (choro_chart). */
+.cby-chord {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: 'ChoroBook Cifra', Georgia, serif;
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.cby-chord__col {
+  display: inline-flex;
+  flex-direction: column;
+  margin-left: 0.03em;
+}
+
+/* Com acidente: ele em cima, colado ao topo da raiz; a qualidade embaixo, na linha de base. */
+.cby-chord__col--two {
+  align-self: flex-end;
+  margin-top: -0.06em;
+}
+
+.cby-chord__col--upper {
+  align-self: flex-start;
+  margin-top: 0.04em;
+}
+
+.cby-chord__acc {
+  font-size: 0.66em;
+  line-height: 0.62;
+}
+
+.cby-chord__quality {
+  font-size: 0.54em;
+  line-height: 1;
+}
+
+/* O ° do diminuto, desenhado: um círculo do tamanho de uma letra pequena da qualidade. */
+.cby-chord__dim {
+  display: inline-block;
+  width: 0.52em;
+  height: 0.52em;
+  margin: 0 0.06em 0 0.04em;
+  border: 0.14em solid currentColor;
+  border-radius: 50%;
+}
+
+.cby-chord__bass {
+  margin-left: 0.04em;
+  font-size: 0.62em;
+}
+
+/* Texto que não é cifra (N.C., anotação): como veio. */
+.cby-chord--text {
+  font-size: 0.8em;
+}
+
 /* A cor de cada parte */
 .cby-reading [data-part='A'] { --cby-part: #e0a458; }
 .cby-reading [data-part='B'] { --cby-part: #6fb3d2; }
@@ -218,7 +284,9 @@
   align-self: stretch;
   display: flex;
   gap: 4px;
-  overflow: hidden;
+  /* Corta o que passa dos lados, mas deixa o acidente da cifra subir acima da linha. */
+  overflow: clip;
+  overflow-clip-margin: 0.4em;
   white-space: nowrap;
   font: 700 15px/1.2 Georgia, 'Times New Roman', serif;
 }
@@ -230,6 +298,15 @@
 
 .cby-cell__chord:not(:empty) {
   min-width: max-content;
+}
+
+/* A cifra na grade: a raiz maior que o texto da célula, porque a qualidade sai com metade dela. */
+.cby-cell__chords .cby-chord {
+  font-size: 21px;
+}
+
+.cby-cell__chords--many .cby-chord {
+  font-size: 18px;
 }
 
 /* Mais de um acorde: fonte menor e, se ainda não couber, quebra em duas linhas. */
@@ -481,8 +558,13 @@
   border-left-color: var(--cby-raised);
 }
 
+/* O ponto da casa vazia; a cifra tem a fonte dela (.cby-chord). */
 .cby-m__chord {
   font: 700 17px/1 Georgia, 'Times New Roman', serif;
+}
+
+.cby-m__chord.cby-chord {
+  font: 400 22px/1 'ChoroBook Cifra', Georgia, serif;
 }
 
 .cby-m__slot--empty .cby-m__chord {
