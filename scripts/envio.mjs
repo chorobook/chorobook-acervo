@@ -2,7 +2,8 @@
 // da issue do formulário "Enviar transcrição" (.github/workflows/envio.yml):
 //
 // 1. acha o arquivo anexado (só anexos do próprio GitHub) e o valida como o acervo valida;
-// 2. se está certo, põe em charts/ num branch envio/<nº da issue> e abre um PR para a main;
+// 2. se está certo, põe em charts/ num branch envio/<nº da issue> e abre um PR para a main (o
+//    workflow então roda os testes do acervo nesse branch, que aparecem no PR);
 // 3. comenta na issue (um comentário só, atualizado a cada edição) com o resultado e o link para
 //    avaliar no editor. Envio inválido, ou de quem já tem envios demais abertos, é fechado.
 //    Para uma versão nova, quem enviou edita a issue e quem modera roda de novo.
@@ -10,6 +11,7 @@
 // Nada daqui executa o conteúdo enviado: o arquivo só é lido como JSON e validado. Publicar é
 // fazer o merge do PR, o que só quem mantém o acervo pode.
 
+import { appendFileSync } from 'node:fs';
 import { checkChart } from './charts.mjs';
 
 export const SITE = 'https://ricardo-kowalski.github.io/chorobook-acervo';
@@ -129,7 +131,7 @@ async function publishBranch(api, repo, issue, document, text) {
     title: `Envio #${issue}: ${songsText(document)}`,
     head: branch,
     base: 'main',
-    body: `Transcrição enviada na issue #${issue}, por ${document.transcriber}.\n\n[Avaliar no editor](${reviewUrl(document.videoId, issue)}). O merge publica; fechar recusa.\n\nCloses #${issue}`,
+    body: `Transcrição enviada na issue #${issue}, por ${document.transcriber}.\n\n[Avaliar no editor](${reviewUrl(document.videoId, issue)}). Os testes do acervo rodam neste branch (verificação Acervo). O merge publica; fechar recusa.\n\nCloses #${issue}`,
   });
   return pull.number;
 }
@@ -177,8 +179,11 @@ export async function readIssue(api, number) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { GITHUB_TOKEN, GITHUB_REPOSITORY, ISSUE_NUMBER } = process.env;
+  const { GITHUB_TOKEN, GITHUB_REPOSITORY, ISSUE_NUMBER, GITHUB_OUTPUT } = process.env;
   const api = github(GITHUB_TOKEN, GITHUB_REPOSITORY);
-  const kind = await handle(await readIssue(api, ISSUE_NUMBER), { api, repo: GITHUB_REPOSITORY });
-  console.log(`Envio #${ISSUE_NUMBER}: ${kind}`);
+  const event = await readIssue(api, ISSUE_NUMBER);
+  const kind = await handle(event, { api, repo: GITHUB_REPOSITORY });
+  console.log(`Envio #${event.issue}: ${kind}`);
+  // Para os passos seguintes do workflow: o resultado e o branch a testar.
+  if (GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `kind=${kind}\nbranch=${branchOf(event.issue)}\n`);
 }
