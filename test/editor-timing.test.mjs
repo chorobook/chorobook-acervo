@@ -201,10 +201,16 @@ test('rascunho: salva, lê, recusa formato velho e apaga', () => {
 
 test('documento no formato do acervo', () => {
   const { timing } = placeAndRepair(newModel(bridgeResult()), '2/4');
-  const chart = chartDocument('z6nA_gmZcSM', 'Ingênuo', timing);
-  assert.equal(chart.videoId, 'z6nA_gmZcSM');
-  assert.equal(chart.pickupBeats, 1);
-  assert.equal(chart.beats.length, BEATS.length);
+  const range = { from: 9, to: 41 };
+  const document = chartDocument('z6nA_gmZcSM', { title: 'Ingênuo', range, timing });
+  assert.equal(document.schemaVersion, 2);
+  assert.equal(document.videoId, 'z6nA_gmZcSM');
+  const [song] = document.songs;
+  assert.equal(song.title, 'Ingênuo');
+  assert.equal(song.pickupBeats, 1);
+  assert.equal(song.beats.length, BEATS.length);
+  assert.deepEqual([song.start, song.end], [9, 41]);
   assert.equal(documentFileName('z6nA_gmZcSM'), 'z6nA_gmZcSM.chart.json');
-  assert.throws(() => chartDocument('z6nA_gmZcSM', '', { ...timing, beats: [2, 1] }));
+  assert.throws(() => chartDocument('z6nA_gmZcSM', { title: '', range, timing: { ...timing, beats: [2, 1] } }));
+  assert.throws(() => chartDocument('z6nA_gmZcSM', { title: '', range: { from: 20, to: 41 }, timing }), /entre/);
 });

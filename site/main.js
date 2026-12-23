@@ -19,7 +19,9 @@ function el(tag, className, text = '') {
 
 function videoLink(chart, className, text) {
   const link = el('a', className, text);
-  link.href = `https://www.youtube.com/watch?v=${encodeURIComponent(chart.videoId)}`;
+  // O link abre no começo da música (num vídeo com várias, no de cada uma).
+  const at = chart.start >= 1 ? `&t=${Math.floor(chart.start)}s` : '';
+  link.href = `https://www.youtube.com/watch?v=${encodeURIComponent(chart.videoId)}${at}`;
   return link;
 }
 

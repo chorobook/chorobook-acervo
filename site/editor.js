@@ -536,11 +536,12 @@ ui.cancel.addEventListener('click', () => {
 ui.importButton.addEventListener('click', async () => {
   if (doc.timing && !window.confirm('Os tempos atuais serão substituídos pelos do acervo. Continuar?')) return;
   try {
-    const chart = await loadFromAcervo(doc.videoId);
-    const timing = timingOf(chart);
+    // Por enquanto o editor tem uma música: vem a primeira do documento.
+    const [song] = (await loadFromAcervo(doc.videoId)).songs;
+    const timing = timingOf(song);
     if (doc.timing) history.push({ timing: doc.timing, model: doc.model });
-    const range = { from: timing.beats[0], to: timing.beats.at(-1) };
-    commit({ timing, model: null, timeSignature: timing.timeSignature, title: doc.title || chart.title, range }, 'Tempos trazidos do acervo.');
+    const range = { from: song.start, to: song.end };
+    commit({ timing, model: null, timeSignature: timing.timeSignature, title: doc.title || song.title, range }, 'Tempos trazidos do acervo.');
   } catch (error) {
     ui.result.textContent = `Não foi possível trazer do acervo: ${error.message}`;
   }

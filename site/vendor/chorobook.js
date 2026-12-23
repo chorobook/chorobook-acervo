@@ -89,19 +89,19 @@ function isObject(value) {
 }
 
 // src/schema/chart.ts
-var CHART_SCHEMA_VERSION = 1;
+var CHART_SCHEMA_VERSION = 2;
 var STAGES = ["tempo", "chart", "review"];
 var TIME_SIGNATURES = ["2/4", "3/4", "4/4"];
-function emptyChart(videoId, title = "", timeSignature = "2/4") {
+function emptySong(title = "", timeSignature = "2/4") {
   return {
-    schemaVersion: CHART_SCHEMA_VERSION,
-    videoId,
     title,
     artist: "",
     key: "",
-    transcriber: "",
-    version: 0,
+    start: 0,
+    end: 0,
     timeSignature,
+    meterChanges: [],
+    freeMeasures: [],
     beats: [],
     pickupBeats: 0,
     parts: [],
@@ -109,6 +109,41 @@ function emptyChart(videoId, title = "", timeSignature = "2/4") {
     endings: [],
     completed: []
   };
+}
+function emptyDocument(videoId, title = "", timeSignature = "2/4") {
+  return { schemaVersion: CHART_SCHEMA_VERSION, videoId, transcriber: "", version: 0, songs: [emptySong(title, timeSignature)] };
+}
+function chartOf(document, index) {
+  const song = document.songs[index] ?? emptySong();
+  return { ...song, videoId: document.videoId, transcriber: document.transcriber, version: document.version };
+}
+function withChart(document, index, chart) {
+  const { videoId: _videoId, transcriber, version, ...song } = chart;
+  const songs = document.songs.slice();
+  songs[index] = song;
+  return { ...document, transcriber, version, songs };
+}
+function songAt(document, time) {
+  let found = 0;
+  document.songs.forEach((song, index) => {
+    if (song.start <= time) found = index;
+  });
+  return found;
+}
+function fitRange(song) {
+  const first = song.beats[0];
+  const last = song.beats.at(-1);
+  if (first === void 0 || last === void 0) return song;
+  if (song.end <= song.start) return { ...song, start: first, end: last };
+  return { ...song, start: Math.min(song.start, first), end: Math.max(song.end, last) };
+}
+function meterAt(song, measure) {
+  let meter = song.timeSignature;
+  for (const change of song.meterChanges) if (change.measure <= measure) meter = change.timeSignature;
+  return meter;
+}
+function hasFixedMeter(song) {
+  return song.meterChanges.length === 0 && song.freeMeasures.length === 0;
 }
 function normalizeKey(text) {
   const key = text.trim().replace("♭", "b").replace("♯", "#");
@@ -122,78 +157,124 @@ function beatsPerMeasure(timeSignature) {
   const beats = Number(timeSignature?.split("/")[0]);
   return Number.isInteger(beats) && beats > 0 ? beats : 2;
 }
+var SIGNATURE = /^\d+\/\d+$/;
 function parseChart(data) {
   if (!isObject(data)) throw new SchemaError("O documento deve ser um objeto JSON.");
-  if (data.schemaVersion !== CHART_SCHEMA_VERSION) {
+  if (data.schemaVersion !== 1 && data.schemaVersion !== CHART_SCHEMA_VERSION) {
     throw new SchemaError(`Versão de formato não suportada: ${String(data.schemaVersion)}.`);
   }
   if (typeof data.videoId !== "string" || data.videoId === "") throw new SchemaError("Falta o id do vídeo.");
-  if (typeof data.title !== "string") throw new SchemaError('"title" deve ser texto.');
-  if (typeof data.timeSignature !== "string" || !/^\d+\/\d+$/.test(data.timeSignature)) {
-    throw new SchemaError('"timeSignature" deve ser uma fórmula como "2/4".');
+  const transcriber = data.transcriber ?? "";
+  if (typeof transcriber !== "string") throw new SchemaError('"transcriber" deve ser texto.');
+  const version = data.version ?? 0;
+  if (!isNonNegativeInteger(version)) throw new SchemaError('"version" deve ser um inteiro ≥ 0.');
+  const songsData = data.schemaVersion === 1 ? [fromVersion1(data)] : data.songs;
+  if (!Array.isArray(songsData) || songsData.length === 0) throw new SchemaError('"songs" deve listar pelo menos uma música.');
+  const songs = songsData.map((song, i) => parseSong(song, songsData.length > 1 ? `Música ${i + 1}: ` : ""));
+  for (let i = 1; i < songs.length; i++) {
+    if (songs[i].start < songs[i - 1].end) {
+      throw new SchemaError(`As músicas ${i} e ${i + 1} se sobrepõem: cada uma começa depois do fim da anterior.`);
+    }
   }
+  return { schemaVersion: CHART_SCHEMA_VERSION, videoId: data.videoId, transcriber, version, songs };
+}
+function fromVersion1(data) {
+  const beats = Array.isArray(data.beats) ? data.beats : [];
+  const first = typeof beats[0] === "number" ? beats[0] : 0;
+  const last = typeof beats.at(-1) === "number" ? beats.at(-1) : first;
+  return { ...data, start: first, end: last };
+}
+function parseSong(data, where) {
+  const fail = (message) => {
+    throw new SchemaError(where + message);
+  };
+  if (!isObject(data)) return fail("a música deve ser um objeto.");
+  const { title, timeSignature, start, end, pickupBeats } = data;
+  if (typeof title !== "string") return fail('"title" deve ser texto.');
+  if (typeof timeSignature !== "string" || !SIGNATURE.test(timeSignature)) {
+    return fail('"timeSignature" deve ser uma fórmula como "2/4".');
+  }
+  const artist = data.artist ?? "";
+  if (typeof artist !== "string") return fail('"artist" deve ser texto.');
+  const key = typeof (data.key ?? "") === "string" ? normalizeKey(data.key ?? "") : null;
+  if (key === null) return fail('"key" deve ser um tom como "Dm" ou "Bb".');
   const beats = data.beats;
-  if (!Array.isArray(beats) || !beats.every((t) => typeof t === "number" && Number.isFinite(t) && t >= 0)) {
-    throw new SchemaError('"beats" deve ser uma lista de segundos (números não negativos).');
+  if (!Array.isArray(beats) || !beats.every(isSeconds)) {
+    return fail('"beats" deve ser uma lista de segundos (números não negativos).');
   }
   for (let i = 1; i < beats.length; i++) {
-    if (beats[i] <= beats[i - 1]) throw new SchemaError(`"beats" deve ser crescente (posição ${i + 1}).`);
+    if (beats[i] <= beats[i - 1]) fail(`"beats" deve ser crescente (posição ${i + 1}).`);
   }
-  if (!isNonNegativeInteger(data.pickupBeats)) throw new SchemaError('"pickupBeats" deve ser um inteiro ≥ 0.');
-  if (!Array.isArray(data.parts)) throw new SchemaError('"parts" deve ser uma lista.');
+  if (!isSeconds(start) || !isSeconds(end) || end < start) {
+    return fail('"start" e "end" devem ser segundos, com o fim depois do início.');
+  }
+  if (beats.length > 0 && (beats[0] < start || beats.at(-1) > end)) fail('os tempos devem ficar entre "start" e "end".');
+  if (!isNonNegativeInteger(pickupBeats)) return fail('"pickupBeats" deve ser um inteiro ≥ 0.');
+  const changesData = data.meterChanges ?? [];
+  if (!Array.isArray(changesData)) return fail('"meterChanges" deve ser uma lista.');
+  const meterChanges = changesData.map((c, i) => {
+    if (!isObject(c) || !isNonNegativeInteger(c.measure) || c.measure === 0) {
+      return fail(`Mudança de compasso ${i + 1} inválida: "measure" deve ser um inteiro ≥ 1.`);
+    }
+    if (typeof c.timeSignature !== "string" || !SIGNATURE.test(c.timeSignature)) {
+      return fail(`Mudança de compasso ${i + 1} inválida: "timeSignature" deve ser uma fórmula como "3/4".`);
+    }
+    return { measure: c.measure, timeSignature: c.timeSignature };
+  });
+  for (let i = 1; i < meterChanges.length; i++) {
+    if (meterChanges[i].measure <= meterChanges[i - 1].measure) fail('"meterChanges" deve estar em ordem de compasso, sem repetir.');
+  }
+  const freeData = data.freeMeasures ?? [];
+  if (!Array.isArray(freeData) || !freeData.every(isNonNegativeInteger)) {
+    return fail('"freeMeasures" deve listar compassos (inteiros ≥ 0).');
+  }
+  if (!Array.isArray(data.parts)) return fail('"parts" deve ser uma lista.');
   const parts = data.parts.map((p, i) => {
     if (!isObject(p) || typeof p.label !== "string" || p.label === "" || !isNonNegativeInteger(p.startMeasure)) {
-      throw new SchemaError(`Parte ${i + 1} inválida: precisa de "label" e "startMeasure".`);
+      return fail(`Parte ${i + 1} inválida: precisa de "label" e "startMeasure".`);
     }
     if (p.length === void 0) return { label: p.label, startMeasure: p.startMeasure };
-    if (!isNonNegativeInteger(p.length) || p.length === 0) {
-      throw new SchemaError(`Parte ${i + 1} inválida: "length" deve ser um inteiro ≥ 1.`);
-    }
+    if (!isNonNegativeInteger(p.length) || p.length === 0) return fail(`Parte ${i + 1} inválida: "length" deve ser um inteiro ≥ 1.`);
     return { label: p.label, startMeasure: p.startMeasure, length: p.length };
   });
-  if (!Array.isArray(data.chords)) throw new SchemaError('"chords" deve ser uma lista.');
+  if (!Array.isArray(data.chords)) return fail('"chords" deve ser uma lista.');
   const chords = data.chords.map((c, i) => {
     if (!isObject(c) || !isNonNegativeInteger(c.measure) || !isHalfBeat(c.beat) || typeof c.name !== "string") {
-      throw new SchemaError(`Acorde ${i + 1} inválido: precisa de "measure", "beat" e "name".`);
+      return fail(`Acorde ${i + 1} inválido: precisa de "measure", "beat" e "name".`);
     }
     return { measure: c.measure, beat: c.beat, name: c.name };
   });
   const endingsData = data.endings ?? [];
-  if (!Array.isArray(endingsData)) throw new SchemaError('"endings" deve ser uma lista.');
+  if (!Array.isArray(endingsData)) return fail('"endings" deve ser uma lista.');
   const endings = endingsData.map((e, i) => {
     if (!isObject(e) || !isNonNegativeInteger(e.measure) || !isNonNegativeInteger(e.number) || e.number === 0) {
-      throw new SchemaError(`Casa ${i + 1} inválida: precisa de "measure" e "number" (1, 2...).`);
+      return fail(`Casa ${i + 1} inválida: precisa de "measure" e "number" (1, 2...).`);
     }
     return { measure: e.measure, number: e.number };
   });
-  const transcriber = data.transcriber ?? "";
-  if (typeof transcriber !== "string") throw new SchemaError('"transcriber" deve ser texto.');
-  const artist = data.artist ?? "";
-  if (typeof artist !== "string") throw new SchemaError('"artist" deve ser texto.');
-  const key = typeof (data.key ?? "") === "string" ? normalizeKey(data.key ?? "") : null;
-  if (key === null) throw new SchemaError('"key" deve ser um tom como "Dm" ou "Bb".');
-  const version = data.version ?? 0;
-  if (!isNonNegativeInteger(version)) throw new SchemaError('"version" deve ser um inteiro ≥ 0.');
-  const completedData = data.completed ?? [];
-  if (!Array.isArray(completedData) || !completedData.every((c) => STAGES.includes(c))) {
-    throw new SchemaError(`"completed" deve listar etapas (${STAGES.join(", ")}).`);
+  const completed = data.completed ?? [];
+  if (!Array.isArray(completed) || !completed.every((c) => STAGES.includes(c))) {
+    return fail(`"completed" deve listar etapas (${STAGES.join(", ")}).`);
   }
   return {
-    schemaVersion: CHART_SCHEMA_VERSION,
-    videoId: data.videoId,
-    title: data.title,
+    title,
     artist,
     key,
-    transcriber,
-    version,
-    timeSignature: data.timeSignature,
+    start,
+    end,
+    timeSignature,
+    meterChanges,
+    freeMeasures: [...new Set(freeData)].sort((a, b) => a - b),
     beats,
-    pickupBeats: data.pickupBeats,
+    pickupBeats,
     parts,
     chords,
     endings,
-    completed: completedData
+    completed
   };
+}
+function isSeconds(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 function isNonNegativeInteger(value) {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
@@ -231,28 +312,73 @@ function estimateLastEnd(marks) {
 }
 
 // src/chart/grid.ts
+function gridOf(song) {
+  return {
+    beats: song.beats,
+    beatsPerMeasure: beatsPerMeasure(song.timeSignature),
+    pickupBeats: song.pickupBeats,
+    changes: song.meterChanges.map((c) => ({ measure: c.measure, beatsPerMeasure: beatsPerMeasure(c.timeSignature) })),
+    free: song.freeMeasures
+  };
+}
+function beatsInMeasure(measure, grid) {
+  let n = grid.beatsPerMeasure;
+  for (const change of grid.changes ?? []) if (change.measure <= measure) n = change.beatsPerMeasure;
+  return n;
+}
+function downbeatIndex(measure, grid) {
+  let index = grid.pickupBeats;
+  let at = 0;
+  let n = grid.beatsPerMeasure;
+  for (const change of grid.changes ?? []) {
+    if (change.measure >= measure) break;
+    index += (change.measure - at) * n;
+    at = change.measure;
+    n = change.beatsPerMeasure;
+  }
+  return index + (measure - at) * n;
+}
+function measureOfBeat(index, grid) {
+  let relative = index - grid.pickupBeats;
+  let at = 0;
+  let n = grid.beatsPerMeasure;
+  if (relative >= 0) {
+    for (const change of grid.changes ?? []) {
+      const span = (change.measure - at) * n;
+      if (relative < span) break;
+      relative -= span;
+      at = change.measure;
+      n = change.beatsPerMeasure;
+    }
+  }
+  const whole = Math.floor(relative / n);
+  return { measure: at + whole, beat: relative - whole * n };
+}
+function beatKind(index, grid) {
+  if (index < grid.pickupBeats) return "beat";
+  const { measure, beat } = measureOfBeat(index, grid);
+  if (beat === 0) return "down";
+  return grid.free?.includes(measure) ? null : "beat";
+}
 function measureCount(grid) {
-  const afterPickup = grid.beats.length - grid.pickupBeats;
-  return afterPickup > 0 ? Math.ceil(afterPickup / grid.beatsPerMeasure) : 0;
+  if (grid.beats.length <= grid.pickupBeats) return 0;
+  return measureOfBeat(grid.beats.length - 1, grid).measure + 1;
 }
 function positionInGrid(time, grid) {
   const position = positionAt(time, grid.beats);
   if (!position) return null;
-  const relative = position.measure + position.progress - grid.pickupBeats;
-  const measure = Math.floor(relative / grid.beatsPerMeasure);
-  const beat = Math.floor(relative) - measure * grid.beatsPerMeasure;
-  return { measure, beat, offset: relative / grid.beatsPerMeasure };
+  const { measure, beat } = measureOfBeat(position.measure + position.progress, grid);
+  return { measure, beat: Math.floor(beat), offset: measure + beat / beatsInMeasure(measure, grid) };
 }
 function timeOfMeasure2(index, grid) {
-  return timeOfMeasure(grid.pickupBeats + index * grid.beatsPerMeasure, grid.beats);
-}
-function downbeatIndex(measure, grid) {
-  return grid.pickupBeats + measure * grid.beatsPerMeasure;
+  return timeOfMeasure(downbeatIndex(index, grid), grid.beats);
 }
 function bpmOfMeasures(from, to, grid) {
+  if (grid.free?.some((m) => m >= from && m <= to)) return null;
   const start = timeOfMeasure2(from, grid);
   const end = timeOfMeasure2(to + 1, grid);
-  return start === null || end === null || end <= start ? null : 60 * grid.beatsPerMeasure * (to - from + 1) / (end - start);
+  const beats = downbeatIndex(to + 1, grid) - downbeatIndex(from, grid);
+  return start === null || end === null || end <= start ? null : 60 * beats / (end - start);
 }
 var TEMPO_MARK_CHANGE = 0.04;
 function tempoMarks(bpms) {
@@ -269,24 +395,27 @@ function tempoMarks(bpms) {
 }
 var MIN_BEAT_SECONDS = 0.15;
 function startNextMeasureAt(measure, time, grid) {
-  const { beats, beatsPerMeasure: n } = grid;
+  const { beats } = grid;
+  const n = beatsInMeasure(measure, grid);
+  const m = beatsInMeasure(measure + 1, grid);
   const first = downbeatIndex(measure, grid);
   const next = first + n;
   const start = beats[first];
-  const end = beats[next + n];
-  const room = MIN_BEAT_SECONDS * n;
-  if (start === void 0 || time - start < room || end !== void 0 && end - time < room) return null;
+  const end = beats[next + m];
+  if (start === void 0 || time - start < MIN_BEAT_SECONDS * n) return null;
+  if (end !== void 0 && end - time < MIN_BEAT_SECONDS * m) return null;
   const old = beats[next];
   const inside = Array.from({ length: n - 1 }, (_, k) => {
     const fraction = old === void 0 ? (k + 1) / n : (beats[first + 1 + k] - start) / (old - start);
     return round3(start + (time - start) * fraction);
   });
-  const after = old === void 0 ? [] : beats.slice(next + 1, next + n).map((b) => round3(end === void 0 ? b + time - old : time + (b - old) * (end - time) / (end - old)));
-  return [...beats.slice(0, first + 1), ...inside, round3(time), ...after, ...beats.slice(next + n)];
+  const after = old === void 0 ? [] : beats.slice(next + 1, next + m).map((b) => round3(end === void 0 ? b + time - old : time + (b - old) * (end - time) / (end - old)));
+  return [...beats.slice(0, first + 1), ...inside, round3(time), ...after, ...beats.slice(next + m)];
 }
 function startMeasureAt(measure, time, grid) {
   if (measure > 0) return startNextMeasureAt(measure - 1, time, grid);
-  const { beats, beatsPerMeasure: n } = grid;
+  const { beats } = grid;
+  const n = beatsInMeasure(0, grid);
   const first = downbeatIndex(0, grid);
   const old = beats[first];
   if (old === void 0) return null;
@@ -499,24 +628,34 @@ function cleanModelBeats(beats, analysis) {
 export {
   CHART_SCHEMA_VERSION,
   TIME_SIGNATURES,
+  beatKind,
+  beatsInMeasure,
   beatsPerMeasure,
   bpmOfMeasures,
+  chartOf,
   cleanModelBeats,
   decodeFloats,
   doubtfulMeasures,
   downbeatIndex,
-  emptyChart,
+  emptyDocument,
+  emptySong,
   fitMeter,
+  fitRange,
+  gridOf,
+  hasFixedMeter,
   irregularBeats,
   measureCount,
+  meterAt,
   parseChart,
   positionInGrid,
   regionsOf,
   repairRange,
   shiftAnalysis,
+  songAt,
   startMeasureAt,
   tempoMarks,
   timeOfMeasure2 as timeOfMeasure,
   uncertainMeasures,
+  withChart,
   withoutMeasures
 };
