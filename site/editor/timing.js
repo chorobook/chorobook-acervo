@@ -9,14 +9,21 @@
 //   - factor: tempos do modelo por tempo da grade (null = automático; 0,5 dobra o andamento);
 //   - shift: ajuste de sincronia em segundos;
 //   - estimated: compassos que ficaram estimados pelos vizinhos depois do conserto.
-// `timing`: a parte do documento que sai daqui. { timeSignature, beats, pickupBeats }
+// `timing`: a parte da música que sai daqui.
+//   { timeSignature, meterChanges, freeMeasures, beats, pickupBeats }
+//   O encaixe do modelo sai com uma fórmula só; mudanças de compasso e compassos livres vêm do
+//   acervo (e, depois, da seleção de compassos).
 //
 // Um documento importado do acervo não tem `model` (null): dá para mudar o tempo 1 e a sincronia,
 // mas não refazer o encaixe nem consertar trechos.
 
 import {
+  beatsInMeasure,
   beatsPerMeasure,
   bpmOfMeasures,
+  downbeatIndex,
+  gridOf as songGrid,
+  hasFixedMeter,
   cleanModelBeats,
   decodeFloats,
   doubtfulMeasures,
@@ -54,8 +61,13 @@ function baseAnalysis(result) {
 /** As notas do modelo com o ajuste de sincronia aplicado. */
 const analysisOf = (model) => shiftAnalysis(baseAnalysis(model.result), model.shift);
 
+export { beatKind } from '../vendor/chorobook.js';
+
+/** Os tempos com as mudanças de compasso e os compassos livres (vazios em rascunhos antigos). */
+const withMeters = (timing) => ({ meterChanges: [], freeMeasures: [], ...timing });
+
 export function gridOf(timing) {
-  return { beats: timing.beats, beatsPerMeasure: beatsPerMeasure(timing.timeSignature), pickupBeats: timing.pickupBeats };
+  return songGrid(withMeters(timing));
 }
 
 /** Um resultado novo da ponte: limpa os tempos crus (tempos perdidos e picos duplos). */
@@ -68,7 +80,13 @@ export function place(model, timeSignature) {
   const fitted = fitMeter(model.beats, model.result.downbeats, beatsPerMeasure(timeSignature), model.factor);
   return {
     model: { ...model, factor: fitted.factor, estimated: [] },
-    timing: { timeSignature, beats: fitted.beats.map((b) => roundTime(b + model.shift)), pickupBeats: fitted.pickupBeats },
+    timing: {
+      timeSignature,
+      meterChanges: [],
+      freeMeasures: [],
+      beats: fitted.beats.map((b) => roundTime(b + model.shift)),
+      pickupBeats: fitted.pickupBeats,
+    },
   };
 }
 
@@ -77,7 +95,8 @@ export function place(model, timeSignature) {
  * segurança (menos os já estimados) ou um intervalo foge do andamento.
  */
 export function doubtful(timing, model) {
-  if (!model) return [];
+  // As conferências do modelo contam com uma fórmula só.
+  if (!model || !hasFixedMeter(withMeters(timing))) return [];
   const { beats, beatsPerMeasure: perMeasure, pickupBeats } = gridOf(timing);
   const analysis = analysisOf(model);
   const found = new Set(doubtfulMeasures(beats, analysis.downbeats, perMeasure, pickupBeats));
@@ -168,7 +187,8 @@ function endOfBeats(beats) {
 
 /**
  * Os compassos para desenhar: onde começam e terminam, os tempos de cada um, o andamento (`rawBpm`),
- * o ♩ a mostrar só quando muda (`bpm`) e se está em dúvida. A anacruse, se houver, vem como compasso -1.
+ * o ♩ a mostrar só quando muda (`bpm`), se está em dúvida, se é livre e a fórmula onde ela muda
+ * (`meter`). A anacruse, se houver, vem como compasso -1.
  */
 export function measuresOf(timing, doubts = []) {
   const grid = gridOf(timing);
@@ -177,23 +197,28 @@ export function measuresOf(timing, doubts = []) {
   for (let m = 0; m < count; m++) bpms.push(bpmOfMeasures(m, m, grid));
   const marks = tempoMarks(bpms);
   const doubtSet = new Set(doubts);
+  const { meterChanges, freeMeasures } = withMeters(timing);
+  const changes = new Map(meterChanges.map((c) => [c.measure, c.timeSignature]));
+  const free = new Set(freeMeasures);
   const measures = [];
   if (grid.pickupBeats > 0) {
     const beats = grid.beats.slice(0, grid.pickupBeats);
-    measures.push({ index: -1, start: beats[0], end: timeOfMeasure(0, grid), beats, bpm: null, rawBpm: null, doubtful: false });
+    measures.push({ index: -1, start: beats[0], end: timeOfMeasure(0, grid), beats, bpm: null, rawBpm: null, doubtful: false, free: false, meter: null });
   }
   for (let m = 0; m < count; m++) {
-    const first = grid.pickupBeats + m * grid.beatsPerMeasure;
+    const first = downbeatIndex(m, grid);
     const start = timeOfMeasure(m, grid);
     const end = timeOfMeasure(m + 1, grid) ?? endOfBeats(grid.beats);
     measures.push({
       index: m,
       start,
       end,
-      beats: grid.beats.slice(first, first + grid.beatsPerMeasure),
+      beats: grid.beats.slice(first, first + beatsInMeasure(m, grid)),
       bpm: marks[m],
       rawBpm: bpms[m],
       doubtful: doubtSet.has(m),
+      free: free.has(m),
+      meter: changes.get(m) ?? null,
     });
   }
   return measures;

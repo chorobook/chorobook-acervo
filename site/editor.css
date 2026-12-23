@@ -296,6 +296,17 @@ input:focus-visible,
   align-items: center;
 }
 
+.tab[aria-pressed='false'] {
+  border-color: var(--edge);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.tabs__list {
+  display: flex;
+  gap: 6px;
+}
+
 .tab__done {
   width: 18px;
   height: 18px;
@@ -483,17 +494,50 @@ input:focus-visible,
 .vtrack__gap {
   position: absolute;
   top: 0;
+  left: 0;
+  right: 0;
   bottom: 20px;
   background: repeating-linear-gradient(135deg, var(--panel) 0 6px, var(--ground) 6px 12px);
+  cursor: crosshair;
+}
+
+.vtrack__songs {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  pointer-events: none;
 }
 
 .vtrack__song {
   position: absolute;
   top: 0;
-  bottom: 20px;
+  bottom: 0;
   border-top: 3px solid var(--accent);
   border-bottom: 3px solid var(--accent);
-  background: rgb(224 164 88 / 0.14);
+  background: color-mix(in srgb, var(--accent) 14%, var(--ground));
+  pointer-events: auto;
+}
+
+.vtrack__song {
+  overflow: hidden;
+}
+
+.vtrack__song--other {
+  border-color: var(--edge);
+  background: var(--raised);
+  cursor: pointer;
+}
+
+.vtrack__song--other .vtrack__label {
+  color: var(--soft);
+}
+
+.vtrack__song--new {
+  bottom: 20px;
+  border-style: dashed;
+  pointer-events: none;
 }
 
 .vtrack__label {
@@ -881,6 +925,23 @@ input:focus-visible,
   background: var(--edge);
 }
 
+.cell__meter {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font: 700 13px/1 Georgia, 'Times New Roman', serif;
+  color: var(--accent);
+}
+
+.cell--free {
+  border-style: dashed;
+}
+
+.cell--free .cell__bpm {
+  font-style: italic;
+  color: var(--muted);
+}
+
 .cell__num {
   font-size: 11px;
   opacity: 0.8;
@@ -1069,6 +1130,16 @@ input:focus-visible,
   line-height: 18px;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.p-track__seg--other {
+  background: rgb(245 239 230 / 0.12);
+  color: var(--soft);
+}
+
+.drawer__list {
+  display: flex;
+  flex-direction: column;
 }
 
 .p-track__done {

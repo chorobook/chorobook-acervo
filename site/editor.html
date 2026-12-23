@@ -30,8 +30,8 @@
         <div class="topbar">
           <div class="tabs" role="group" aria-label="Música em edição">
             <span class="tabs__label">Música</span>
-            <button id="song-tab" class="tab" type="button" aria-pressed="true"></button>
-            <button class="tab-add" type="button" aria-label="Adicionar música" title="Várias músicas no mesmo vídeo chegam com a nova versão do formato do acervo" disabled><span data-icon="plus" data-size="16"></span></button>
+            <span id="song-tabs" class="tabs__list"></span>
+            <button id="add-song" class="tab-add" type="button" aria-label="Adicionar música" title="Adicionar música: no espaço livre depois da última ou no maior que sobrar"><span data-icon="plus" data-size="16"></span></button>
           </div>
           <div class="state" role="group" aria-label="Situação do vídeo">
             <button id="send" class="btn send" type="button" disabled><span data-icon="upload"></span>Enviar ao acervo</button>
@@ -57,17 +57,17 @@
             <p class="intro">Marque onde a música começa e termina no vídeo e calcule: a extensão ouve o trecho em velocidade dobrada, sem som, e encontra os tempos.</p>
             <div class="track-head">
               <strong>Faixa do vídeo</strong>
-              <span class="muted small">Arraste as alças das bordas para ajustar a música; clique para pôr a agulha.</span>
+              <span class="muted small">Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.</span>
             </div>
             <div id="video-track" class="vtrack" aria-hidden="true"></div>
             <div class="songs" role="list" aria-label="Músicas">
               <div class="song" role="listitem">
-                <span class="song__num" aria-hidden="true">1</span>
-                <input id="title" class="field song__name" type="text" aria-label="Nome da música 1" autocomplete="off" />
-                <input id="from" class="field field--time" type="text" inputmode="decimal" aria-label="Início da música 1 (minutos:segundos)" autocomplete="off" />
+                <span id="song-num" class="song__num" aria-hidden="true">1</span>
+                <input id="title" class="field song__name" type="text" aria-label="Nome da música" autocomplete="off" />
+                <input id="from" class="field field--time" type="text" inputmode="decimal" aria-label="Início da música (minutos:segundos)" autocomplete="off" />
                 <span class="muted">a</span>
-                <input id="to" class="field field--time" type="text" inputmode="decimal" aria-label="Fim da música 1 (minutos:segundos)" autocomplete="off" />
-                <div id="meters" class="meters" role="group" aria-label="Compasso da música 1">
+                <input id="to" class="field field--time" type="text" inputmode="decimal" aria-label="Fim da música (minutos:segundos)" autocomplete="off" />
+                <div id="meters" class="meters" role="group" aria-label="Compasso da música">
                   <button type="button" data-meter="2/4">2/4</button>
                   <button type="button" data-meter="3/4">3/4</button>
                   <button type="button" data-meter="4/4">4/4</button>
@@ -78,6 +78,7 @@
                   <button id="cancel" class="btn" type="button" hidden>Cancelar</button>
                   <button id="import" class="btn" type="button" hidden title="Traz os tempos da versão publicada no acervo"><span data-icon="download" data-size="16"></span>Acervo</button>
                   <span id="no-acervo" class="muted small" hidden>sem versão no acervo</span>
+                  <button id="remove-song" class="link" type="button" hidden>Remover a música</button>
                 </div>
               </div>
             </div>
@@ -169,7 +170,7 @@
               <button id="p-song" class="p-song" type="button" aria-expanded="false" title="Escolher o que tocar"><span id="p-song-text" class="ellipsis"></span><span data-icon="chevronUp" data-size="12" data-stroke="2.4"></span></button>
               <span id="p-where" class="p-where"></span>
               <div id="p-songs" class="drawer drawer--left" role="group" aria-label="O que tocar" hidden>
-                <button id="p-pick-song" class="drawer__item" type="button" aria-pressed="true"><span class="drawer__mark"></span><span id="p-pick-song-text" class="grow"></span><span id="p-pick-song-sub" class="drawer__sub"></span></button>
+                <div id="p-song-list" class="drawer__list"></div>
                 <div class="drawer__sep" role="separator"></div>
                 <button id="p-pick-all" class="drawer__item" type="button" aria-pressed="false"><span data-icon="video" data-size="16"></span><span class="grow">Vídeo todo</span><span id="p-pick-all-sub" class="drawer__sub"></span></button>
               </div>

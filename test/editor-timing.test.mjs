@@ -166,43 +166,62 @@ test('desfazer guarda os estados até o limite', () => {
   assert.equal(history.undo(), null, 'o mais antigo saiu pelo limite');
 });
 
-test('rascunho: salva, lê, recusa formato velho e apaga', () => {
+test('rascunho: salva as músicas, lê, recusa o que não serve e apaga', () => {
   const data = new Map();
   const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
   const { timing, model } = placeAndRepair(newModel(bridgeResult()), '2/4');
   const range = { from: 10, to: 40 };
-  assert.ok(saveDraft(storage, 'z6nA_gmZcSM', { title: 'Ingênuo', range, timing, model, completed: ['tempo'] }));
+  const songs = [
+    { title: 'Ingênuo', range, timeSignature: '2/4', timing, model, completed: ['tempo'] },
+    { title: '', range: { from: 60, to: 90 }, timeSignature: '3/4' },
+  ];
+  assert.ok(saveDraft(storage, 'z6nA_gmZcSM', { songs, current: 1 }));
   const draft = loadDraft(storage, 'z6nA_gmZcSM');
-  assert.equal(draft.title, 'Ingênuo');
-  assert.deepEqual(draft.range, range);
-  assert.deepEqual(draft.timing, timing);
-  assert.deepEqual(draft.completed, ['tempo']);
-  assert.equal(draft.timeSignature, '2/4');
+  assert.equal(draft.current, 1);
+  assert.equal(draft.songs.length, 2);
+  assert.deepEqual(draft.songs[0].timing, timing);
+  assert.deepEqual(draft.songs[0].completed, ['tempo']);
+  assert.deepEqual(draft.songs[1], { title: '', range: { from: 60, to: 90 }, timeSignature: '3/4', timing: null, model: null, completed: [] });
   // O modelo lido do rascunho continua servindo para os encaixes.
-  assert.deepEqual(place(draft.model, '2/4').timing, place(model, '2/4').timing);
+  assert.deepEqual(place(draft.songs[0].model, '2/4').timing, place(model, '2/4').timing);
   assert.equal(loadDraft(storage, 'outro_video'), null);
 
-  // Só o trecho, antes de calcular.
-  saveDraft(storage, 'so_trecho', { title: '', range, timeSignature: '3/4' });
-  assert.deepEqual(loadDraft(storage, 'so_trecho'), { savedAt: loadDraft(storage, 'so_trecho').savedAt, title: '', range, timeSignature: '3/4', timing: null, model: null, completed: [] });
-
-  data.set('chorobook-editor:velho', JSON.stringify({ version: 0, timing, model }));
+  data.set('chorobook-editor:velho', JSON.stringify({ version: 1, savedAt: 'x', title: 'Velho', range, timing, model }));
   assert.equal(loadDraft(storage, 'velho'), null);
   data.set('chorobook-editor:quebrado', '{');
   assert.equal(loadDraft(storage, 'quebrado'), null);
-  data.set('chorobook-editor:torto', JSON.stringify({ version: 1, timing: { beats: 'x' } }));
+  data.set('chorobook-editor:torto', JSON.stringify({ version: 2, songs: [{ timing: { beats: 'x' } }] }));
   assert.equal(loadDraft(storage, 'torto'), null);
+  data.set('chorobook-editor:vazio', JSON.stringify({ version: 2, songs: [] }));
+  assert.equal(loadDraft(storage, 'vazio'), null);
 
   removeDraft(storage, 'z6nA_gmZcSM');
   assert.equal(loadDraft(storage, 'z6nA_gmZcSM'), null);
   const full = { ...storage, setItem: () => { throw new Error('cheio'); } };
-  assert.equal(saveDraft(full, 'x', { title: '', timing, model }), null);
+  assert.equal(saveDraft(full, 'x', { songs, current: 0 }), null);
+});
+
+test('compasso variável: fórmula onde muda, compassos livres e sem conferência do modelo', () => {
+  const { timing, model } = placeAndRepair(newModel(bridgeResult()), '2/4');
+  const variable = { ...timing, meterChanges: [{ measure: 2, timeSignature: '3/4' }], freeMeasures: [4] };
+  const measures = measuresOf(variable).filter((m) => m.index >= 0);
+  assert.equal(measures[2].meter, '3/4');
+  assert.equal(measures[1].meter, null);
+  assert.equal(measures[2].beats.length, 3);
+  assert.equal(measures[1].beats.length, 2);
+  assert.equal(measures[4].free, true);
+  assert.equal(measures[4].rawBpm, null);
+  assert.equal(measures.length, 1 + 1 + Math.ceil((BEATS.length - 1 - 4) / 3));
+  assert.deepEqual(doubtful(variable, model), []);
+  // Rascunho antigo, sem os campos: compasso fixo.
+  const { meterChanges: _m, freeMeasures: _f, ...old } = timing;
+  assert.equal(measuresOf(old).length, measuresOf(timing).length);
 });
 
 test('documento no formato do acervo', () => {
   const { timing } = placeAndRepair(newModel(bridgeResult()), '2/4');
   const range = { from: 9, to: 41 };
-  const document = chartDocument('z6nA_gmZcSM', { title: 'Ingênuo', range, timing });
+  const document = chartDocument('z6nA_gmZcSM', [{ title: 'Ingênuo', range, timing }]);
   assert.equal(document.schemaVersion, 2);
   assert.equal(document.videoId, 'z6nA_gmZcSM');
   const [song] = document.songs;
@@ -211,6 +230,9 @@ test('documento no formato do acervo', () => {
   assert.equal(song.beats.length, BEATS.length);
   assert.deepEqual([song.start, song.end], [9, 41]);
   assert.equal(documentFileName('z6nA_gmZcSM'), 'z6nA_gmZcSM.chart.json');
-  assert.throws(() => chartDocument('z6nA_gmZcSM', { title: '', range, timing: { ...timing, beats: [2, 1] } }));
-  assert.throws(() => chartDocument('z6nA_gmZcSM', { title: '', range: { from: 20, to: 41 }, timing }), /entre/);
+  assert.throws(() => chartDocument('z6nA_gmZcSM', [{ title: '', range, timing: { ...timing, beats: [2, 1] } }]));
+  assert.throws(() => chartDocument('z6nA_gmZcSM', [{ title: '', range: { from: 20, to: 41 }, timing }]), /entre/);
+  const later = { title: 'Outra', range: { from: 50, to: 60 }, timing: { ...timing, beats: [51, 52], pickupBeats: 0 } };
+  assert.equal(chartDocument('z6nA_gmZcSM', [{ title: 'Ingênuo', range, timing }, later]).songs.length, 2);
+  assert.throws(() => chartDocument('z6nA_gmZcSM', [later, { title: 'Ingênuo', range, timing }]), /sobrepõem/);
 });

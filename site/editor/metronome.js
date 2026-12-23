@@ -44,9 +44,9 @@ export class Metronome {
 
   /**
    * A cada quadro: agenda os bipes até um pouco à frente de `time` (segundo do vídeo).
-   * `isDownbeat(i)` diz se o tempo de índice i é tempo 1.
+   * `kindOf(i)` diz o bipe do tempo de índice i: 'down' (tempo 1), 'beat' ou null (compasso livre).
    */
-  tick({ time, rate, playing, beats, isDownbeat }) {
+  tick({ time, rate, playing, beats, kindOf }) {
     const { context } = this;
     if (!this.on || !context || !playing) {
       this.lastTime = null;
@@ -61,7 +61,8 @@ export class Metronome {
     const horizon = time + (LOOKAHEAD_SECONDS + latency) * rate;
     for (let i = firstAfter(beats, this.scheduledUntil); i < beats.length && beats[i] <= horizon; i++) {
       const when = context.currentTime + (beats[i] - time) / rate - latency;
-      this.click(Math.max(context.currentTime, when), isDownbeat(i));
+      const kind = kindOf(i);
+      if (kind) this.click(Math.max(context.currentTime, when), kind === 'down');
       this.scheduledUntil = beats[i];
     }
   }

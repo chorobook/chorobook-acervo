@@ -186,9 +186,13 @@ export class TempoGrid {
       cell.dataset.index = String(measure.index);
       Object.assign(cell.style, { left: `${left}px`, width: `${width}px` });
       const bpm = Math.round(measure.rawBpm ?? 0);
+      if (measure.free) cell.classList.add('cell--free');
+      if (measure.meter) node('span', 'cell__meter', cell, measure.meter);
       node('span', 'cell__num', cell, String(measure.index + 1));
-      node('span', 'cell__bpm', cell, bpm ? `♩${bpm}` : '');
-      cell.setAttribute('aria-label', `Compasso ${measure.index + 1}, ♩ ${bpm}, ${STATUS_TEXT[status]}`);
+      node('span', 'cell__bpm', cell, measure.free ? 'livre' : bpm ? `♩${bpm}` : '');
+      const tempo = measure.free ? 'livre' : `♩ ${bpm}`;
+      const meter = measure.meter ? `, passa a ${measure.meter}` : '';
+      cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}`);
       cell.addEventListener('click', () => this.onSeek(measure.start));
       cells.push(cell);
     }
