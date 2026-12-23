@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bridge, BridgeError } from '../site/editor/bridge.js';
-import { formatClock, medianBpm, parseClock, parseVideoId } from '../site/editor/clock.js';
+import { formatClock, parseClock, parseVideoId } from '../site/editor/clock.js';
 import { embedUrl, Player, PLAYER_ORIGIN } from '../site/editor/player.js';
 
 test('lê o id do vídeo de endereços do YouTube', () => {
@@ -29,11 +29,6 @@ test('lê e escreve tempos em m:ss', () => {
   assert.equal(formatClock(232.54), '3:53');
   assert.equal(formatClock(62.04, 1), '1:02,0');
   assert.equal(formatClock(5.25, 1), '0:05,3');
-});
-
-test('andamento mediano', () => {
-  assert.equal(medianBpm([0, 0.5, 1, 1.5, 2.1]), 120);
-  assert.equal(medianBpm([1]), null);
 });
 
 /** Iframe de mentira: guarda o que a página mandou. */

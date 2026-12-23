@@ -38,8 +38,18 @@
           <span id="ext" class="ext" role="status">Procurando a extensão…</span>
         </div>
 
+        <label class="name"><span>Nome da música</span><input id="title" type="text" autocomplete="off" /></label>
+
         <h2>Tempos</h2>
         <div class="row">
+          <label>
+            <span>Compasso</span>
+            <select id="signature">
+              <option>2/4</option>
+              <option>3/4</option>
+              <option>4/4</option>
+            </select>
+          </label>
           <label><span>Início</span><input id="from" type="text" inputmode="decimal" placeholder="0:00" autocomplete="off" /></label>
           <label><span>Fim</span><input id="to" type="text" inputmode="decimal" placeholder="fim do vídeo" autocomplete="off" /></label>
           <button id="compute" class="button" type="button">Calcular</button>
@@ -48,7 +58,32 @@
         <p id="hint" class="hint">Ouvir o trecho leva metade da duração dele: o vídeo toca em velocidade dobrada e sem som.</p>
         <div id="progress" class="progress" hidden><div id="progress-bar"></div></div>
         <p id="result" class="result" role="status"></p>
-        <div id="ruler" class="ruler" hidden aria-label="Tempos encontrados"><div id="needle" class="needle"></div></div>
+
+        <div id="grade" hidden>
+          <div class="toolbar" role="toolbar" aria-label="Música toda">
+            <span id="average" class="toolbar__value"></span>
+            <span class="toolbar__group" role="group" aria-label="Andamento">
+              <span class="toolbar__label">Andamento</span>
+              <button id="half" type="button" title="Metade dos tempos: cada tempo da grade vale dois do modelo">÷2</button>
+              <button id="double" type="button" title="O dobro dos tempos: um tempo a mais entre cada dois">×2</button>
+            </span>
+            <span class="toolbar__group" role="group" aria-label="Tempo 1">
+              <span class="toolbar__label">Tempo 1</span>
+              <button id="pickup-back" type="button" aria-label="Tempo 1 um tempo antes">‹</button>
+              <button id="pickup-next" type="button" aria-label="Tempo 1 um tempo depois">›</button>
+            </span>
+            <span class="toolbar__group" role="group" aria-label="Sincronia">
+              <span class="toolbar__label">Sincronia</span>
+              <button id="earlier" type="button">−10 ms</button>
+              <button id="later" type="button">+10 ms</button>
+            </span>
+            <button id="repair" type="button">Refazer os em dúvida</button>
+            <button id="undo" type="button" title="Desfazer (Ctrl+Z)">Desfazer</button>
+            <button id="download" type="button">Baixar documento</button>
+          </div>
+          <div id="strip" class="strip" aria-label="Compassos: clique para ir ao ponto"></div>
+          <p id="draft" class="hint"></p>
+        </div>
       </section>
     </main>
 
