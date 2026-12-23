@@ -36,7 +36,21 @@ export function toEnd(timing, { from, to }) {
 }
 
 /** Quantos tempos do fim olhar para achar o andamento dos compassos acrescentados. */
-const END_GAPS = 8;
+/** Quantos intervalos de uma ponta da música dizem o andamento dela. */
+const EDGE_GAPS = 8;
+
+/** O intervalo entre tempos numa ponta (mediana dos primeiros ou dos últimos, fora dos livres), ou null. */
+function edgeGap(timing, grid, atEnd) {
+  const { beats } = timing;
+  // O intervalo que começa num tempo de compasso livre não diz o andamento.
+  const inFree = (index) => timing.freeMeasures.some((m) => index >= downbeatIndex(m, grid) && index < downbeatIndex(m + 1, grid));
+  const gaps = [];
+  for (let k = 0; k < beats.length - 1 && gaps.length < EDGE_GAPS; k++) {
+    const i = atEnd ? beats.length - 2 - k : k;
+    if (!inFree(i)) gaps.push(beats[i + 1] - beats[i]);
+  }
+  return gaps.length > 0 ? median(gaps) : null;
+}
 
 /**
  * `count` compassos no fim, no andamento dos últimos tempos (fora dos livres) e na fórmula do
@@ -48,18 +62,40 @@ export function withMeasuresAtEnd(timing, count = 1) {
   const { beats } = timing;
   const last = measureCount(grid) - 1;
   if (last < 0) return error('Ainda não há compassos.');
-  // O intervalo que começa num tempo de compasso livre não diz o andamento.
-  const inFree = (index) => timing.freeMeasures.some((m) => index >= downbeatIndex(m, grid) && index < downbeatIndex(m + 1, grid));
-  const gaps = [];
-  for (let i = beats.length - 1; i > 0 && gaps.length < END_GAPS; i--) {
-    if (!inFree(i - 1)) gaps.push(beats[i] - beats[i - 1]);
-  }
-  if (gaps.length === 0) return error('Não há andamento para seguir: os últimos compassos são livres.');
-  const gap = median(gaps);
+  const gap = edgeGap(timing, grid, true);
+  if (gap === null) return error('Não há andamento para seguir: os últimos compassos são livres.');
   const newLast = last + count;
   const total = downbeatIndex(newLast, grid) + beatsInMeasure(newLast, grid);
   const added = Array.from({ length: total - beats.length }, (_, k) => roundTime(beats.at(-1) + (k + 1) * gap));
   return { timing: { ...timing, beats: [...beats, ...added] }, end: roundTime(beats.at(-1) + (added.length + 1) * gap) };
+}
+
+/**
+ * Um compasso antes do compasso 1, no andamento dos primeiros tempos (fora dos livres) e na fórmula
+ * da música; a anacruse, se houver, vira o fim dele. Os compassos passam a contar de 2: as mudanças
+ * de fórmula e os livres andam um. Devolve { timing, start }, com `start` onde o novo começa.
+ */
+export function withMeasureAtStart(timing) {
+  const grid = gridOf(timing);
+  const { beats, pickupBeats } = timing;
+  if (measureCount(grid) < 1) return error('Ainda não há compassos.');
+  const gap = edgeGap(timing, grid, false);
+  if (gap === null) return error('Não há andamento para seguir: os primeiros compassos são livres.');
+  const missing = beatsPerMeasure(timing.timeSignature) - pickupBeats;
+  if (missing < 1) return error('A anacruse já tem o tamanho de um compasso.');
+  const added = Array.from({ length: missing }, (_, k) => roundTime(beats[0] - (missing - k) * gap));
+  if (added[0] < 0) return error('Não cabe um compasso antes: o vídeo começa logo ali.');
+  const next = (m) => m + 1;
+  return {
+    timing: {
+      ...timing,
+      beats: [...added, ...beats],
+      pickupBeats: 0,
+      meterChanges: timing.meterChanges.map((c) => ({ ...c, measure: next(c.measure) })),
+      freeMeasures: timing.freeMeasures.map(next),
+    },
+    start: added[0],
+  };
 }
 
 /** Os compassos da seleção ficam com o andamento dado; os de antes não mudam, os seguintes só deslocam. */

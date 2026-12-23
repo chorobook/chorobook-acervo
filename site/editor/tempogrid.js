@@ -40,14 +40,16 @@ export class TempoGrid {
    * `onSelect(from, to)` quando a seleção de compassos muda (null, null: sem seleção); `onMenu(x, y)` no clique direito
    * num compasso (que entra na seleção, se ainda não estava); `onTempo(text)` quando o andamento
    * escrito na célula (clique duplo) é aplicado aos compassos selecionados; `onAddEnd()` no
-   * compasso tracejado depois do último; `onLocked(index)` no clique duplo num compasso travado.
+   * compasso tracejado depois do último, `onAddStart()` no de antes do primeiro; `onLocked(index)`
+   * no clique duplo num compasso travado.
    */
-  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, onLocked, limits }) {
+  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, onAddStart, onLocked, limits }) {
     this.onSeek = onSeek;
     this.onSelect = onSelect;
     this.onMenu = onMenu;
     this.onTempo = onTempo;
     this.onAddEnd = onAddEnd;
+    this.onAddStart = onAddStart;
     this.onLocked = onLocked;
     this.reclick = new Reclick(() => {
       this.anchor = null;
@@ -263,17 +265,27 @@ export class TempoGrid {
     return (real.findLast((m) => m.start <= time) ?? real[0]).index;
   }
 
-  /** O compasso tracejado depois do último, `last`: um clique acrescenta um compasso. */
-  addCell(last) {
-    const width = (last.end - last.start) * this.pxPerSecond - 1;
+  /**
+   * Um compasso tracejado de `seconds`, a partir de `from` (s): um clique acrescenta um compasso ali.
+   * `atStart`: antes do compasso 1 (senão, depois do último).
+   */
+  addCell(from, seconds, atStart) {
     const add = node('button', 'cell-add');
     add.type = 'button';
-    add.title = 'Mais um compasso no fim, no andamento e na fórmula do último';
-    add.setAttribute('aria-label', 'Acrescentar um compasso no fim');
-    Object.assign(add.style, { left: `${this.x(last.end)}px`, width: `${width}px` });
+    add.title = atStart ? 'Mais um compasso no início, no andamento dos primeiros e na fórmula da música' : 'Mais um compasso no fim, no andamento e na fórmula do último';
+    add.setAttribute('aria-label', atStart ? 'Acrescentar um compasso no início' : 'Acrescentar um compasso no fim');
+    Object.assign(add.style, { left: `${this.x(from)}px`, width: `${seconds * this.pxPerSecond - 1}px` });
     add.append(icon('plus', 20));
-    add.addEventListener('click', () => this.onAddEnd());
+    add.addEventListener('click', () => (atStart ? this.onAddStart() : this.onAddEnd()));
     return add;
+  }
+
+  /** A duração do primeiro e do último compasso (sem a anacruse): o tamanho dos tracejados. */
+  edgeSeconds(measures) {
+    const real = measures.filter((m) => m.index >= 0);
+    const first = real[0] ?? measures[0];
+    const last = measures.at(-1);
+    return { head: first.end - first.start, tail: last.end - last.start };
   }
 
   /** Marca a seleção nos compassos já desenhados. */
@@ -337,10 +349,9 @@ export class TempoGrid {
     this.zoomOut.disabled = this.zoom === ZOOMS[0];
     this.zoomIn.disabled = this.zoom === ZOOMS.at(-1);
     if (measures.length === 0) return;
-    const last = measures.at(-1);
-    // Destravada, a grade guarda depois do último compasso o lugar do tracejado, da largura dele.
-    const tail = this.data.locked ? 0 : last.end - last.start;
-    this.view = { from: measures[0].start - MARGIN_SECONDS, to: last.end + tail + MARGIN_SECONDS };
+    // Destravada, a grade guarda antes do primeiro e depois do último o lugar dos tracejados.
+    const { head, tail } = this.data.locked ? { head: 0, tail: 0 } : this.edgeSeconds(measures);
+    this.view = { from: measures[0].start - head - MARGIN_SECONDS, to: measures.at(-1).end + tail + MARGIN_SECONDS };
     const width = `${this.x(this.view.to)}px`;
     for (const part of [this.inner, this.scrub, this.cells]) part.style.width = width;
     this.drawRuler();
@@ -416,7 +427,10 @@ export class TempoGrid {
       cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}${pinned ? ', travado' : ''}`);
       cells.push(cell);
     }
-    if (!this.data.locked) cells.push(this.addCell(measures.at(-1)));
+    if (!this.data.locked) {
+      const { head, tail } = this.edgeSeconds(measures);
+      cells.push(this.addCell(measures[0].start - head, head, true), this.addCell(measures.at(-1).end, tail, false));
+    }
     this.cells.replaceChildren(...cells);
   }
 

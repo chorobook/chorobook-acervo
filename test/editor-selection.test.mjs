@@ -7,6 +7,7 @@ import {
   selectionBpm,
   toEnd,
   withFree,
+  withMeasureAtStart,
   withMeasuresAtEnd,
   withMeterFrom,
   withoutSelection,
@@ -142,4 +143,16 @@ test('seleção: compasso no fim, no andamento e na fórmula do último', () => 
   const slow = timing({ beats: [...beatsFrom(10, 18), 20, 26], freeMeasures: [8] });
   assert.equal(withMeasuresAtEnd(slow).timing.beats.at(-1) - 26, 1, 'dois tempos de 0,5 s depois do livre');
   assert.match(withMeasuresAtEnd(timing({ beats: [10, 14], freeMeasures: [0] })).error, /livres/);
+});
+
+test('seleção: compasso no início', () => {
+  const { timing: next, start } = withMeasureAtStart(timing({ freeMeasures: [5], meterChanges: [{ measure: 4, timeSignature: '3/4' }] }));
+  assert.deepEqual(next.beats.slice(0, 3), [9, 9.5, 10], 'dois tempos antes, no ♩ do começo');
+  assert.equal(start, 9);
+  assert.equal(measureStarts(next)[1], 10, 'o antigo compasso 1 vira o 2, no mesmo lugar');
+  assert.deepEqual(next.freeMeasures, [6]);
+  assert.deepEqual(next.meterChanges, [{ measure: 5, timeSignature: '3/4' }]);
+  const pickup = withMeasureAtStart(timing({ pickupBeats: 1 })).timing;
+  assert.deepEqual([pickup.pickupBeats, pickup.beats.length, measureStarts(pickup)[0]], [0, 21, 9.5], 'a anacruse vira o fim do compasso novo');
+  assert.match(withMeasureAtStart(timing({ beats: beatsFrom(0.4, 20) })).error, /não cabe/i);
 });
