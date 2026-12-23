@@ -258,8 +258,16 @@
             <p id="r-gate" class="intro"></p>
             <div id="r-area" hidden>
               <ul id="r-stats" class="rstats" aria-label="Resumo da música"></ul>
-              <div class="rsheet__head"><strong>A música em leitura</strong><span class="small muted">Clique num compasso para pôr a agulha nele. Tocando, o compasso da agulha acende.</span></div>
+              <div class="rsheet__head">
+                <strong>A música em leitura</strong>
+                <span id="r-view-hint" class="small muted grow"></span>
+                <div id="r-views" class="meters meters--small" role="group" aria-label="Como ver a música">
+                  <button type="button" data-view="grid" title="Grade: a música toda de uma vez, uma linha por parte">Grade</button>
+                  <button type="button" data-view="linear" title="Linear: a trilha como aparece na extensão, embaixo do vídeo no YouTube">Linear</button>
+                </div>
+              </div>
               <div id="r-sheet" class="rsheet"></div>
+              <div id="r-track" hidden></div>
               <div id="r-issues" class="rissues" role="region" aria-label="Pontos a conferir">
                 <strong id="r-issues-title" class="rissues__title"></strong>
                 <ul id="r-issue-list" class="rissues__list"></ul>

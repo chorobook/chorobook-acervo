@@ -731,6 +731,30 @@ function cleanModelBeats(beats, analysis) {
   }
   return result;
 }
+
+// src/chart/layout.ts
+function chordKey(measure, beat) {
+  return `${measure}:${beat}`;
+}
+function layoutMeasures(chords, options) {
+  const { beatsIn, padding } = options;
+  const spans = chords.map((chord) => {
+    const n = beatsIn(chord.measure);
+    const next = chords.filter((c) => c.measure === chord.measure && c.beat > chord.beat).reduce((min, c) => Math.min(min, c.beat), n);
+    return { chord, fraction: (next - chord.beat) / n };
+  });
+  let needed = options.min;
+  for (const { chord, fraction } of spans) needed = Math.max(needed, (chord.width + padding) / fraction);
+  const measureWidth = Math.ceil(Math.min(options.max, needed));
+  const scales = /* @__PURE__ */ new Map();
+  for (const { chord, fraction } of spans) {
+    const available = measureWidth * fraction - padding;
+    if (chord.width > available) {
+      scales.set(chordKey(chord.measure, chord.beat), Math.max(options.minScale, available / chord.width));
+    }
+  }
+  return { measureWidth, scales };
+}
 export {
   CHART_SCHEMA_VERSION,
   TIME_SIGNATURES,
@@ -739,6 +763,7 @@ export {
   beatsPerMeasure,
   bpmOfMeasures,
   chartOf,
+  chordKey,
   cleanModelBeats,
   decodeFloats,
   distribute,
@@ -751,6 +776,7 @@ export {
   gridOf,
   hasFixedMeter,
   irregularBeats,
+  layoutMeasures,
   measureCount,
   meterAt,
   normalizeKey,
