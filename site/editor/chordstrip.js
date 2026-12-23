@@ -7,7 +7,8 @@
 // ao tempo seguinte, Esc desiste); fora dele, o duplo clique escreve o compasso todo. Clique direito
 // abre as ações dos compassos. Clique numa parte seleciona a parte.
 
-import { drawSignature, drawSlots, measureWidth, slotsOf } from './measurebox.js';
+import { measureWidth, slotsOf } from '../vendor/chorobook.js';
+import { drawSignature, drawSlots } from './measurebox.js';
 import { partClass } from './partcolor.js';
 import { Reclick } from './reclick.js';
 

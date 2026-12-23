@@ -4,7 +4,7 @@
 // Os pontos a conferir são sugestões: não impedem concluir. Cada um diz onde está (`where`: tempo,
 // cifras ou dados) e, quando é de compassos, quais (`from` e `to`, a partir de 0).
 
-import { meterAt, normalizeKey } from '../vendor/chorobook.js';
+import { meterAt, normalizeKey, readingLines as songReadingLines } from '../vendor/chorobook.js';
 import { measureBeats, partsOf, textOfChords } from './cifras.js';
 import { measuresOf } from './timing.js';
 
@@ -148,55 +148,11 @@ export function reviewOf({ timing, cifra }, transcriber, statuses) {
 }
 
 /**
- * A música em leitura: uma linha por parte (sem cifra, por trecho de mesma fórmula). Cada compasso:
- * { index, start, chords, bpm (o ♩ só onde muda), meter (onde começa, muda, é livre ou volta de um
- * livre), ending e endingStart (a casa e se ela começa ali), beats e marks (os acordes com o tempo
- * em que caem, para a faixa das cifras), barline ('double' onde a parte muda, 'final' no último, ou
- * null) e repeat (os mesmos acordes do anterior na mesma linha: a grade mostra "%") }.
+ * A música em leitura (a mesma que a extensão mostra, pelo vendor): uma linha por parte; sem cifra,
+ * por trecho de mesma fórmula. Cada compasso traz o ♩ onde muda, a fórmula, a casa, os acordes com
+ * o tempo em que caem, a barra dupla ou final e o "%".
  */
 export function readingLines({ timing, cifra }) {
-  const measures = measuresOf(timing).filter((m) => m.index >= 0);
-  const count = measures.length;
-  const beatsOf = measureBeats(timing);
-  const texts = cifra ? chordTexts(cifra, beatsOf) : [];
-  const parts = cifra ? partsOf(cifra, count) : [];
-  const runs = meterRuns(timing, count);
-  const endingAt = (m) => cifra?.endings.find((e) => e.measure === m)?.number ?? 0;
-  const lineOf = (m) => {
-    if (!cifra) {
-      const run = runs.find((r) => m >= r.from && m <= r.to);
-      return { key: `r${run.from}`, label: run.meter, part: null };
-    }
-    const part = parts.findLast((p) => p.start <= m && m < p.end);
-    return part ? { key: `p${part.start}`, label: part.name, part: part.label } : { key: `-${parts.findLast((p) => p.start <= m)?.start ?? -1}`, label: '—', part: null };
-  };
-  const marksOf = (m) => (cifra?.chords ?? []).filter((c) => c.measure === m).map(({ beat, name }) => ({ beat, name }));
-  const sameAs = (a, b) => a.length === b.length && a.every((x, k) => x.beat === b[k].beat && x.name === b[k].name);
-  // Barra dupla onde a parte muda (o próximo compasso é de outra parte), final no último.
-  const changesAfter = (m) => parts.some((p) => p.start === m + 1 || p.end === m + 1);
-  const lines = [];
-  measures.forEach((measure, m) => {
-    const line = lineOf(m);
-    const first = lines.at(-1)?.key !== line.key;
-    if (first) lines.push({ ...line, bars: [] });
-    const marks = marksOf(m);
-    const previousFree = m > 0 && measures[m - 1].free;
-    const showMeter = m === 0 || measure.meter !== null || measure.free || previousFree;
-    const ending = endingAt(m);
-    lines.at(-1).bars.push({
-      index: m,
-      start: measure.start,
-      chords: texts[m] ?? '',
-      bpm: measure.bpm,
-      meter: !showMeter ? null : measure.free ? 'livre' : meterAt(timing, m),
-      ending,
-      endingStart: ending > 0 && endingAt(m - 1) !== ending,
-      beats: beatsOf[m],
-      marks,
-      barline: m === count - 1 ? 'final' : changesAfter(m) ? 'double' : null,
-      // Os mesmos acordes do compasso anterior, na mesma linha: a grade mostra "%".
-      repeat: !first && marks.length > 0 && beatsOf[m] === beatsOf[m - 1] && sameAs(marks, marksOf(m - 1)),
-    });
-  });
-  return lines.map(({ key, ...line }) => line);
+  const song = { meterChanges: [], freeMeasures: [], ...timing, ...(cifra ?? { parts: [], chords: [], endings: [] }) };
+  return songReadingLines(song, { byPart: Boolean(cifra) });
 }
