@@ -1111,10 +1111,25 @@ async function listenTo(span, index, say, selection = undefined) {
   }
 }
 
+/** Onde fica guardado que a pessoa já leu o aviso sobre o som (a loja pede o aviso na própria tela). */
+const SOUND_KEY = 'chorobook-editor:aviso-do-som';
+
+/** Na primeira vez, explica o que acontece com o som do vídeo e só segue se a pessoa aceitar. */
+async function soundAccepted() {
+  if (localStorage.getItem(SOUND_KEY) === '1') return true;
+  const ok = await ask.confirm(
+    'Para encontrar os tempos, a extensão ouve o trecho do vídeo: ele toca acelerado e sem som, e o áudio é analisado só neste computador. Nada é gravado em arquivo nem enviado a ninguém; ficam guardados só os tempos encontrados.',
+    'Entendi, calcular',
+  );
+  if (ok) localStorage.setItem(SOUND_KEY, '1');
+  return ok;
+}
+
 ui.compute.addEventListener('click', async () => {
   const index = doc.current;
   const { range, timing, timeSignature } = song();
   const unlocks = song().locks.length > 0 ? ' Os cadeados dos compassos saem.' : '';
+  if (!(await soundAccepted())) return;
   if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular de novo'))) return;
   ui.compute.disabled = true;
   const result = await listenTo(range, index, (text) => {

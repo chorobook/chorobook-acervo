@@ -1079,6 +1079,13 @@ var ReadingStrip = class {
     this.measures = el("div", "cby-lin__measures", void 0, this.track);
     this.needle = el("span", "cby-lin__needle", void 0, this.track);
     this.needle.hidden = true;
+    element.addEventListener("scroll", () => this.scroll = Math.round(element.scrollLeft), { passive: true });
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(([entry]) => {
+        this.view = entry.contentRect.width;
+        this.layout();
+      }).observe(element);
+    }
   }
   track;
   parts;
@@ -1089,6 +1096,11 @@ var ReadingStrip = class {
   slotNodes = [];
   width = 0;
   lead = 0;
+  /** A largura visível e a rolagem, guardadas para não medir a cada quadro. */
+  view = 0;
+  scroll = 0;
+  /** Quanto a faixa está deslocada (transform) além da rolagem de verdade, enquanto segue o vídeo. */
+  shift = 0;
   offset = null;
   lit = { measure: null, slot: null };
   /** Os compassos desenhados, na ordem (o índice é o do compasso). */
@@ -1117,6 +1129,9 @@ var ReadingStrip = class {
     this.parts.replaceChildren(...lines.filter((line) => line.part !== null).map((line) => this.band(line)));
     this.drawMeasures(drawings);
     this.lead = -1;
+    this.view = this.element.clientWidth;
+    this.scroll = Math.round(this.element.scrollLeft);
+    this.shiftBy(0);
     this.layout();
     this.offset = null;
     this.lit = { measure: null, slot: null };
@@ -1172,7 +1187,7 @@ var ReadingStrip = class {
   }
   /** O espaço antes do compasso 1 e a largura da faixa, pela largura visível (que muda ao mostrar). */
   layout() {
-    const view = this.element.clientWidth;
+    const { view } = this;
     const lead = Math.max(MIN_LEAD_PX, Math.round(view * NEEDLE_AT));
     if (lead === this.lead) return;
     this.lead = lead;
@@ -1201,22 +1216,40 @@ var ReadingStrip = class {
    */
   follow(offset, keepInView) {
     if (this.bars.length === 0) return;
-    this.layout();
     const measure = offset === null ? null : Math.min(this.bars.length - 1, Math.floor(offset));
-    this.needle.hidden = measure === null || measure < 0;
-    if (measure === null || measure < 0) {
+    const outside = measure === null || measure < 0;
+    if (this.needle.hidden !== outside) this.needle.hidden = outside;
+    if (outside) {
       this.light(null, null);
       return;
     }
     const x = this.lead + offset * this.width;
-    this.needle.style.left = `${x}px`;
-    const view = this.element.clientWidth;
-    const left = this.element.scrollLeft;
+    this.needle.style.transform = `translateX(${x}px)`;
+    const { view } = this;
+    const target = Math.max(0, x - view * NEEDLE_AT);
     const moved = offset !== this.offset;
     this.offset = offset;
-    if (keepInView || moved && (x < left || x > left + view)) this.element.scrollLeft = x - view * NEEDLE_AT;
+    if (keepInView) {
+      this.shiftBy(target - this.scroll);
+    } else {
+      if (this.shift !== 0) this.scrollTo(Math.round(this.scroll + this.shift));
+      if (moved && (x < this.scroll || x > this.scroll + view)) this.scrollTo(Math.round(target));
+    }
     const slots = this.slotNodes[measure];
     this.light(measure, Math.min(slots.length - 1, Math.max(0, Math.floor((offset - measure) * slots.length))));
+  }
+  /** Rola de verdade (sem deslocamento), só quando muda de pixel. */
+  scrollTo(left) {
+    this.shiftBy(0);
+    const target = Math.max(0, left);
+    if (target === this.scroll) return;
+    this.scroll = target;
+    this.element.scrollLeft = target;
+  }
+  shiftBy(shift) {
+    if (shift === this.shift) return;
+    this.shift = shift;
+    this.track.style.transform = shift === 0 ? "" : `translateX(${-shift}px)`;
   }
   light(measure, slot) {
     if (measure === this.lit.measure && slot === this.lit.slot) return;
