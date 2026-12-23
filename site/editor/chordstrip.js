@@ -4,9 +4,8 @@
 //
 // Clique seleciona um compasso (Shift+clique ou arrastar estende; de novo no único selecionado, tira
 // a seleção). Num acorde (a casa de um tempo), o duplo clique escreve ali mesmo (Enter grava, Tab vai
-// ao tempo seguinte, Esc desiste) e o clique direito mostra as ações do acorde; na linha do número,
-// o duplo clique escreve o compasso todo e o clique direito mostra as ações dos compassos. Clique
-// numa parte seleciona a parte.
+// ao tempo seguinte, Esc desiste); fora dele, o duplo clique escreve o compasso todo. Clique direito
+// abre as ações dos compassos. Clique numa parte seleciona a parte.
 
 import { drawSlots, measureWidth, slotsOf } from './measurebox.js';
 import { partClass } from './partcolor.js';
@@ -31,7 +30,9 @@ function node(tag, className, parent, text = '') {
 export class ChordStrip {
   /**
    * `onSelect(from, to)` ao selecionar compassos; `onPickPart(start)` numa parte; `onEdit(measure)`
-   * no duplo clique; `onMenu(x, y)` no clique direito; `onSeek(time)` leva a agulha.
+   * no duplo clique fora de um acorde; `onEditChord(measure, beat)` no duplo clique num acorde;
+   * `onChord(measure, beat, text)` ao gravar o acorde da casa (text null: desistiu); `onMenu(x, y)`
+   * no clique direito; `onSeek(time)` leva a agulha.
    */
   constructor(root, { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onSeek }) {
     this.callbacks = { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onSeek };
@@ -103,10 +104,8 @@ export class ChordStrip {
       if (index === null) return;
       event.preventDefault();
       const inside = this.selection && index >= this.selection.from && index <= this.selection.to;
-      const beat = beatAt(event);
-      // No acorde, as ações são dele: o compasso dele fica selecionado sozinho.
-      if (!inside || (beat !== null && this.selection.from !== this.selection.to)) this.pick(index);
-      onMenu(event.clientX, event.clientY, beat === null ? null : { measure: index, beat });
+      if (!inside) this.pick(index);
+      onMenu(event.clientX, event.clientY);
     });
     this.partRow.addEventListener('click', (event) => {
       const start = Number(event.target.closest('.cpart')?.dataset.start);
