@@ -1,0 +1,1422 @@
+{
+  "schemaVersion": 2,
+  "videoId": "h7j5bvbhBKs",
+  "transcriber": "chorobook",
+  "version": 1,
+  "songs": [
+    {
+      "title": "Três estrelinhas | Anacleto Medeiros",
+      "composers": [
+        "Anacleto de Medeiros"
+      ],
+      "artist": "Xeina Barros, Rodrigo Y Castro, Danilo Brito, Guilherme Girardi e Carlos Moura",
+      "key": "Dm",
+      "start": 0,
+      "end": 262,
+      "timeSignature": "2/4",
+      "meterChanges": [],
+      "freeMeasures": [],
+      "beats": [
+        0.413,
+        1.373,
+        2.333,
+        3.273,
+        4.213,
+        5.193,
+        6.153,
+        7.153,
+        8.133,
+        9.133,
+        10.113,
+        11.093,
+        12.053,
+        13.033,
+        14.013,
+        14.993,
+        15.973,
+        16.973,
+        17.973,
+        18.973,
+        19.953,
+        20.953,
+        21.953,
+        22.973,
+        23.953,
+        24.953,
+        25.933,
+        26.913,
+        27.933,
+        28.913,
+        30.013,
+        31.013,
+        31.993,
+        32.993,
+        33.973,
+        34.973,
+        35.953,
+        36.953,
+        37.953,
+        38.933,
+        39.893,
+        40.873,
+        41.913,
+        42.913,
+        43.873,
+        44.873,
+        45.873,
+        46.853,
+        47.853,
+        48.853,
+        49.853,
+        50.853,
+        51.853,
+        52.853,
+        53.853,
+        54.853,
+        55.853,
+        56.837,
+        57.82,
+        58.804,
+        59.787,
+        60.767,
+        61.747,
+        62.747,
+        63.747,
+        64.781,
+        65.816,
+        66.836,
+        67.836,
+        68.836,
+        69.816,
+        70.796,
+        71.756,
+        72.776,
+        73.776,
+        74.796,
+        75.776,
+        76.796,
+        77.796,
+        78.796,
+        79.816,
+        80.816,
+        81.816,
+        82.836,
+        83.836,
+        84.856,
+        85.856,
+        86.876,
+        87.876,
+        88.896,
+        89.936,
+        90.936,
+        91.956,
+        92.956,
+        93.976,
+        94.996,
+        96.016,
+        97.016,
+        98.036,
+        99.056,
+        100.116,
+        101.136,
+        102.136,
+        103.136,
+        104.136,
+        105.156,
+        106.156,
+        107.176,
+        108.176,
+        109.176,
+        110.176,
+        111.176,
+        112.176,
+        113.176,
+        114.156,
+        115.156,
+        116.136,
+        117.136,
+        118.136,
+        119.116,
+        120.116,
+        121.116,
+        122.116,
+        123.116,
+        124.116,
+        125.096,
+        126.076,
+        127.076,
+        128.176,
+        129.176,
+        130.176,
+        131.156,
+        132.136,
+        133.136,
+        134.136,
+        135.116,
+        136.116,
+        137.096,
+        138.136,
+        139.136,
+        140.136,
+        141.216,
+        142.176,
+        143.176,
+        144.156,
+        145.136,
+        146.136,
+        147.136,
+        148.116,
+        149.116,
+        150.096,
+        151.096,
+        152.076,
+        153.036,
+        154.036,
+        155.016,
+        155.996,
+        157.016,
+        158.056,
+        159.056,
+        160.016,
+        161.016,
+        161.996,
+        162.956,
+        163.936,
+        164.916,
+        165.876,
+        166.836,
+        167.836,
+        168.816,
+        169.816,
+        170.816,
+        171.816,
+        172.796,
+        173.776,
+        174.796,
+        175.796,
+        176.816,
+        177.756,
+        178.896,
+        179.916,
+        180.896,
+        181.916,
+        182.916,
+        183.896,
+        184.896,
+        185.896,
+        186.896,
+        187.896,
+        188.876,
+        189.876,
+        190.856,
+        191.876,
+        192.956,
+        193.956,
+        194.956,
+        195.956,
+        196.936,
+        197.936,
+        198.896,
+        199.896,
+        200.896,
+        201.876,
+        202.876,
+        203.876,
+        204.856,
+        205.836,
+        206.836,
+        207.876,
+        208.896,
+        209.916,
+        210.916,
+        211.896,
+        212.876,
+        213.876,
+        214.876,
+        215.876,
+        216.876,
+        217.916,
+        218.936,
+        219.916,
+        220.896,
+        221.896,
+        222.856,
+        223.836,
+        224.816,
+        225.816,
+        226.816,
+        227.816,
+        228.776,
+        229.756,
+        230.776,
+        231.776,
+        232.816,
+        233.816,
+        234.836,
+        235.836,
+        236.856,
+        237.836,
+        238.816,
+        239.836,
+        240.836,
+        241.816,
+        242.816,
+        243.816,
+        244.816,
+        245.816,
+        246.816,
+        247.816,
+        250.038,
+        252.26,
+        253.294,
+        254.329,
+        255.389,
+        256.389,
+        257.409
+      ],
+      "pickupBeats": 0,
+      "parts": [
+        {
+          "label": "A",
+          "startMeasure": 0,
+          "length": 16
+        },
+        {
+          "label": "A",
+          "startMeasure": 16,
+          "length": 16
+        },
+        {
+          "label": "B",
+          "startMeasure": 32,
+          "length": 8
+        },
+        {
+          "label": "B",
+          "startMeasure": 40,
+          "length": 8
+        },
+        {
+          "label": "B",
+          "startMeasure": 48,
+          "length": 8
+        },
+        {
+          "label": "B",
+          "startMeasure": 56,
+          "length": 8
+        },
+        {
+          "label": "A",
+          "startMeasure": 64,
+          "length": 16
+        },
+        {
+          "label": "C",
+          "startMeasure": 80,
+          "length": 16
+        },
+        {
+          "label": "C",
+          "startMeasure": 96,
+          "length": 16
+        },
+        {
+          "label": "A",
+          "startMeasure": 112,
+          "length": 16
+        }
+      ],
+      "chords": [
+        {
+          "measure": 0,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 0,
+          "beat": 1,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 1,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 2,
+          "beat": 0,
+          "name": "F7/C"
+        },
+        {
+          "measure": 2,
+          "beat": 1,
+          "name": "F7"
+        },
+        {
+          "measure": 3,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 4,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 4,
+          "beat": 1,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 5,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 6,
+          "beat": 0,
+          "name": "A7/E"
+        },
+        {
+          "measure": 6,
+          "beat": 1,
+          "name": "A7"
+        },
+        {
+          "measure": 7,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 8,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 8,
+          "beat": 1,
+          "name": "A/G"
+        },
+        {
+          "measure": 9,
+          "beat": 0,
+          "name": "Cm6/G"
+        },
+        {
+          "measure": 9,
+          "beat": 1,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 10,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 10,
+          "beat": 1,
+          "name": "D7/A"
+        },
+        {
+          "measure": 11,
+          "beat": 0,
+          "name": "Gm/Bb"
+        },
+        {
+          "measure": 12,
+          "beat": 0,
+          "name": "Em7(b5)"
+        },
+        {
+          "measure": 13,
+          "beat": 0,
+          "name": "Dm/F"
+        },
+        {
+          "measure": 14,
+          "beat": 0,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 14,
+          "beat": 1,
+          "name": "A7"
+        },
+        {
+          "measure": 15,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 16,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 16,
+          "beat": 1,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 17,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 18,
+          "beat": 0,
+          "name": "F7/C"
+        },
+        {
+          "measure": 18,
+          "beat": 1,
+          "name": "F7"
+        },
+        {
+          "measure": 19,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 20,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 20,
+          "beat": 1,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 21,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 22,
+          "beat": 0,
+          "name": "A7/E"
+        },
+        {
+          "measure": 22,
+          "beat": 1,
+          "name": "A7"
+        },
+        {
+          "measure": 23,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 24,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 24,
+          "beat": 1,
+          "name": "A/G"
+        },
+        {
+          "measure": 25,
+          "beat": 0,
+          "name": "Cm6/G"
+        },
+        {
+          "measure": 25,
+          "beat": 1,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 26,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 26,
+          "beat": 1,
+          "name": "D7/A"
+        },
+        {
+          "measure": 27,
+          "beat": 0,
+          "name": "Gm/Bb"
+        },
+        {
+          "measure": 28,
+          "beat": 0,
+          "name": "Em7(b5)"
+        },
+        {
+          "measure": 29,
+          "beat": 0,
+          "name": "Dm/F"
+        },
+        {
+          "measure": 30,
+          "beat": 0,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 30,
+          "beat": 1,
+          "name": "A7"
+        },
+        {
+          "measure": 31,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 32,
+          "beat": 0,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 33,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 34,
+          "beat": 0,
+          "name": "E7/G#"
+        },
+        {
+          "measure": 34,
+          "beat": 1,
+          "name": "E7"
+        },
+        {
+          "measure": 35,
+          "beat": 0,
+          "name": "Am"
+        },
+        {
+          "measure": 36,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 36,
+          "beat": 1,
+          "name": "B°"
+        },
+        {
+          "measure": 37,
+          "beat": 0,
+          "name": "F/C"
+        },
+        {
+          "measure": 37,
+          "beat": 0.5,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 37,
+          "beat": 1,
+          "name": "Dm"
+        },
+        {
+          "measure": 37,
+          "beat": 1.5,
+          "name": "D/C"
+        },
+        {
+          "measure": 38,
+          "beat": 0,
+          "name": "G7/B"
+        },
+        {
+          "measure": 38,
+          "beat": 1,
+          "name": "C7"
+        },
+        {
+          "measure": 39,
+          "beat": 0,
+          "name": "F"
+        },
+        {
+          "measure": 40,
+          "beat": 0,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 41,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 42,
+          "beat": 0,
+          "name": "E7/G#"
+        },
+        {
+          "measure": 42,
+          "beat": 1,
+          "name": "E7"
+        },
+        {
+          "measure": 43,
+          "beat": 0,
+          "name": "Am"
+        },
+        {
+          "measure": 44,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 44,
+          "beat": 1,
+          "name": "B°"
+        },
+        {
+          "measure": 45,
+          "beat": 0,
+          "name": "F/C"
+        },
+        {
+          "measure": 45,
+          "beat": 0.5,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 45,
+          "beat": 1,
+          "name": "Dm"
+        },
+        {
+          "measure": 45,
+          "beat": 1.5,
+          "name": "D/C"
+        },
+        {
+          "measure": 46,
+          "beat": 0,
+          "name": "G7/B"
+        },
+        {
+          "measure": 46,
+          "beat": 1,
+          "name": "C7"
+        },
+        {
+          "measure": 47,
+          "beat": 0,
+          "name": "F"
+        },
+        {
+          "measure": 48,
+          "beat": 0,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 49,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 50,
+          "beat": 0,
+          "name": "E7/G#"
+        },
+        {
+          "measure": 50,
+          "beat": 1,
+          "name": "E7"
+        },
+        {
+          "measure": 51,
+          "beat": 0,
+          "name": "Am"
+        },
+        {
+          "measure": 52,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 52,
+          "beat": 1,
+          "name": "B°"
+        },
+        {
+          "measure": 53,
+          "beat": 0,
+          "name": "F/C"
+        },
+        {
+          "measure": 53,
+          "beat": 0.5,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 53,
+          "beat": 1,
+          "name": "Dm"
+        },
+        {
+          "measure": 53,
+          "beat": 1.5,
+          "name": "D/C"
+        },
+        {
+          "measure": 54,
+          "beat": 0,
+          "name": "G7/B"
+        },
+        {
+          "measure": 54,
+          "beat": 1,
+          "name": "C7"
+        },
+        {
+          "measure": 55,
+          "beat": 0,
+          "name": "F"
+        },
+        {
+          "measure": 56,
+          "beat": 0,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 57,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 58,
+          "beat": 0,
+          "name": "E7/G#"
+        },
+        {
+          "measure": 58,
+          "beat": 1,
+          "name": "E7"
+        },
+        {
+          "measure": 59,
+          "beat": 0,
+          "name": "Am"
+        },
+        {
+          "measure": 60,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 60,
+          "beat": 1,
+          "name": "B°"
+        },
+        {
+          "measure": 61,
+          "beat": 0,
+          "name": "F/C"
+        },
+        {
+          "measure": 61,
+          "beat": 0.5,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 61,
+          "beat": 1,
+          "name": "Dm"
+        },
+        {
+          "measure": 61,
+          "beat": 1.5,
+          "name": "D/C"
+        },
+        {
+          "measure": 62,
+          "beat": 0,
+          "name": "G7/B"
+        },
+        {
+          "measure": 62,
+          "beat": 1,
+          "name": "C7"
+        },
+        {
+          "measure": 63,
+          "beat": 0,
+          "name": "F"
+        },
+        {
+          "measure": 64,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 64,
+          "beat": 1,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 65,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 66,
+          "beat": 0,
+          "name": "F7/C"
+        },
+        {
+          "measure": 66,
+          "beat": 1,
+          "name": "F7"
+        },
+        {
+          "measure": 67,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 68,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 68,
+          "beat": 1,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 69,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 70,
+          "beat": 0,
+          "name": "A7/E"
+        },
+        {
+          "measure": 70,
+          "beat": 1,
+          "name": "A7"
+        },
+        {
+          "measure": 71,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 72,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 72,
+          "beat": 1,
+          "name": "A/G"
+        },
+        {
+          "measure": 73,
+          "beat": 0,
+          "name": "Cm6/G"
+        },
+        {
+          "measure": 73,
+          "beat": 1,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 74,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 74,
+          "beat": 1,
+          "name": "D7/A"
+        },
+        {
+          "measure": 75,
+          "beat": 0,
+          "name": "Gm/Bb"
+        },
+        {
+          "measure": 76,
+          "beat": 0,
+          "name": "Em7(b5)"
+        },
+        {
+          "measure": 77,
+          "beat": 0,
+          "name": "Dm/F"
+        },
+        {
+          "measure": 78,
+          "beat": 0,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 78,
+          "beat": 1,
+          "name": "A7"
+        },
+        {
+          "measure": 79,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 80,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 80,
+          "beat": 1,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 81,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 81,
+          "beat": 1,
+          "name": "Bb/Ab"
+        },
+        {
+          "measure": 82,
+          "beat": 0,
+          "name": "Eb/Bb"
+        },
+        {
+          "measure": 82,
+          "beat": 1,
+          "name": "G7/B"
+        },
+        {
+          "measure": 83,
+          "beat": 0,
+          "name": "Cm"
+        },
+        {
+          "measure": 84,
+          "beat": 0,
+          "name": "Ebm6"
+        },
+        {
+          "measure": 84,
+          "beat": 1,
+          "name": "Cm7(b5)"
+        },
+        {
+          "measure": 85,
+          "beat": 0,
+          "name": "Bb6/D"
+        },
+        {
+          "measure": 85,
+          "beat": 1,
+          "name": "Bb6"
+        },
+        {
+          "measure": 86,
+          "beat": 0,
+          "name": "Am7(b5)"
+        },
+        {
+          "measure": 86,
+          "beat": 1,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 87,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 88,
+          "beat": 0,
+          "name": "C7/E"
+        },
+        {
+          "measure": 88,
+          "beat": 1,
+          "name": "C7"
+        },
+        {
+          "measure": 89,
+          "beat": 0,
+          "name": "F"
+        },
+        {
+          "measure": 89,
+          "beat": 1,
+          "name": "F/Eb"
+        },
+        {
+          "measure": 90,
+          "beat": 0,
+          "name": "Bb7/D"
+        },
+        {
+          "measure": 90,
+          "beat": 1,
+          "name": "Bb/Ab"
+        },
+        {
+          "measure": 91,
+          "beat": 0,
+          "name": "Eb/G"
+        },
+        {
+          "measure": 92,
+          "beat": 0,
+          "name": "Eb6"
+        },
+        {
+          "measure": 92,
+          "beat": 1,
+          "name": "E°"
+        },
+        {
+          "measure": 93,
+          "beat": 0,
+          "name": "Bb/F"
+        },
+        {
+          "measure": 93,
+          "beat": 1,
+          "name": "G7(9)"
+        },
+        {
+          "measure": 94,
+          "beat": 0,
+          "name": "C7"
+        },
+        {
+          "measure": 94,
+          "beat": 1,
+          "name": "F7"
+        },
+        {
+          "measure": 95,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 96,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 96,
+          "beat": 1,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 97,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 97,
+          "beat": 1,
+          "name": "Bb/Ab"
+        },
+        {
+          "measure": 98,
+          "beat": 0,
+          "name": "Eb/Bb"
+        },
+        {
+          "measure": 98,
+          "beat": 1,
+          "name": "G7/B"
+        },
+        {
+          "measure": 99,
+          "beat": 0,
+          "name": "Cm"
+        },
+        {
+          "measure": 100,
+          "beat": 0,
+          "name": "Ebm6"
+        },
+        {
+          "measure": 100,
+          "beat": 1,
+          "name": "Cm7(b5)"
+        },
+        {
+          "measure": 101,
+          "beat": 0,
+          "name": "Bb6/D"
+        },
+        {
+          "measure": 101,
+          "beat": 1,
+          "name": "Bb6"
+        },
+        {
+          "measure": 102,
+          "beat": 0,
+          "name": "Am7(b5)"
+        },
+        {
+          "measure": 102,
+          "beat": 1,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 103,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 104,
+          "beat": 0,
+          "name": "C7/E"
+        },
+        {
+          "measure": 104,
+          "beat": 1,
+          "name": "C7"
+        },
+        {
+          "measure": 105,
+          "beat": 0,
+          "name": "F"
+        },
+        {
+          "measure": 105,
+          "beat": 1,
+          "name": "F/Eb"
+        },
+        {
+          "measure": 106,
+          "beat": 0,
+          "name": "Bb7/D"
+        },
+        {
+          "measure": 106,
+          "beat": 1,
+          "name": "Bb/Ab"
+        },
+        {
+          "measure": 107,
+          "beat": 0,
+          "name": "Eb/G"
+        },
+        {
+          "measure": 108,
+          "beat": 0,
+          "name": "Eb6"
+        },
+        {
+          "measure": 108,
+          "beat": 1,
+          "name": "E°"
+        },
+        {
+          "measure": 109,
+          "beat": 0,
+          "name": "Bb/F"
+        },
+        {
+          "measure": 109,
+          "beat": 1,
+          "name": "G7(9)"
+        },
+        {
+          "measure": 110,
+          "beat": 0,
+          "name": "C7"
+        },
+        {
+          "measure": 110,
+          "beat": 1,
+          "name": "F7"
+        },
+        {
+          "measure": 111,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 112,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 112,
+          "beat": 1,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 113,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 114,
+          "beat": 0,
+          "name": "F7/C"
+        },
+        {
+          "measure": 114,
+          "beat": 1,
+          "name": "F7"
+        },
+        {
+          "measure": 115,
+          "beat": 0,
+          "name": "Bb6"
+        },
+        {
+          "measure": 116,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 116,
+          "beat": 1,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 117,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 118,
+          "beat": 0,
+          "name": "A7/E"
+        },
+        {
+          "measure": 118,
+          "beat": 1,
+          "name": "A7"
+        },
+        {
+          "measure": 119,
+          "beat": 0,
+          "name": "Dm"
+        },
+        {
+          "measure": 120,
+          "beat": 0,
+          "name": "A7"
+        },
+        {
+          "measure": 120,
+          "beat": 1,
+          "name": "A/G"
+        },
+        {
+          "measure": 121,
+          "beat": 0,
+          "name": "Cm6/G"
+        },
+        {
+          "measure": 121,
+          "beat": 1,
+          "name": "D7/F#"
+        },
+        {
+          "measure": 122,
+          "beat": 0,
+          "name": "Gm"
+        },
+        {
+          "measure": 122,
+          "beat": 1,
+          "name": "D7/A"
+        },
+        {
+          "measure": 123,
+          "beat": 0,
+          "name": "Gm/Bb"
+        },
+        {
+          "measure": 124,
+          "beat": 0,
+          "name": "Gm/Bb"
+        },
+        {
+          "measure": 124,
+          "beat": 0.5,
+          "name": "Em7(b5)"
+        },
+        {
+          "measure": 125,
+          "beat": 0,
+          "name": "Dm/F"
+        },
+        {
+          "measure": 126,
+          "beat": 0,
+          "name": "A7/C#"
+        },
+        {
+          "measure": 126,
+          "beat": 1,
+          "name": "A7"
+        },
+        {
+          "measure": 127,
+          "beat": 0,
+          "name": "Dm"
+        }
+      ],
+      "endings": [
+        {
+          "measure": 15,
+          "number": 1
+        },
+        {
+          "measure": 31,
+          "number": 2
+        },
+        {
+          "measure": 39,
+          "number": 1
+        },
+        {
+          "measure": 47,
+          "number": 2
+        },
+        {
+          "measure": 55,
+          "number": 2
+        },
+        {
+          "measure": 63,
+          "number": 1
+        },
+        {
+          "measure": 79,
+          "number": 1
+        },
+        {
+          "measure": 95,
+          "number": 1
+        },
+        {
+          "measure": 111,
+          "number": 2
+        }
+      ],
+      "completed": [
+        "tempo",
+        "chart",
+        "review"
+      ]
+    }
+  ]
+}
