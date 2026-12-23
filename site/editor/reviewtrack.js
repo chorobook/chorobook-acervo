@@ -1,15 +1,11 @@
-// A música em leitura como o usuário da extensão vê no YouTube: uma trilha de compassos da mesma
-// largura (a de layoutMeasures, a mesma da extensão), os acordes no tempo em que caem, a agulha
-// parada a 30% e a trilha andando com o vídeo. Clicar num compasso leva a agulha.
+// A música em leitura numa trilha (painel 4, visão linear): a mesma faixa das cifras, completa e só
+// para ler. Em cima as partes; embaixo os compassos, todos da mesma largura, com o número, a casa, o
+// ♩ onde muda, a fórmula onde começa ou muda e os acordes nas casas. A agulha fica parada a 30% e a
+// trilha anda com o vídeo; o tempo da agulha acende. Clicar num compasso leva a agulha.
 
-import { chordKey, layoutMeasures } from '../vendor/chorobook.js';
+import { drawSlots, measureWidth, slotsOf } from './measurebox.js';
+import { partClass } from './partcolor.js';
 
-const PART_KEYS = new Set(['A', 'B', 'C', 'D', 'E']);
-/** Os mesmos números da trilha da extensão (src/content/strip.ts). */
-const MEASURE_MIN_WIDTH = 132;
-const MEASURE_MAX_WIDTH = 260;
-const CHORD_FONT = '700 24px Roboto, Arial, sans-serif';
-const CHORD_PADDING = 8 + 8;
 const PLAYHEAD_AT = 0.3;
 
 function node(tag, className, parent, text = '') {
@@ -20,79 +16,60 @@ function node(tag, className, parent, text = '') {
   return element;
 }
 
-function stacked(meter, className, parent) {
-  const box = node('span', className, parent);
-  for (const number of meter.split('/')) node('span', '', box, number);
-  return box;
-}
-
-let measureContext = null;
-function textWidth(text) {
-  measureContext ??= document.createElement('canvas').getContext('2d');
-  measureContext.font = CHORD_FONT;
-  return measureContext.measureText(text).width;
-}
-
 export class ReviewTrack {
   /** `onSeek(time)` num clique num compasso. */
   constructor(root, { onSeek }) {
     this.root = root;
     root.classList.add('ltrack');
     this.track = node('div', 'ltrack__bars', root);
+    this.partRow = node('div', 'ltrack__parts', this.track);
+    this.measureRow = node('div', 'ltrack__measures', this.track);
     node('div', 'ltrack__playhead', root);
     this.bars = [];
     this.cells = [];
-    this.width = MEASURE_MIN_WIDTH;
-    this.active = { measure: null, beat: null };
-    root.addEventListener('click', (event) => {
-      const cell = event.target.closest('.lbar');
-      const bar = cell && this.bars[this.cells.indexOf(cell)];
+    this.width = 0;
+    this.active = { measure: null, slot: null };
+    this.measureRow.addEventListener('click', (event) => {
+      const bar = this.bars[this.cells.indexOf(event.target.closest('.cbar'))];
       if (bar) onSeek(bar.start + 0.001);
     });
   }
 
   /** `lines` de readingLines. */
   render(lines) {
-    this.bars = lines.flatMap((line) => line.bars.map((bar, i) => ({ ...bar, part: line.part, label: i === 0 ? line.label : null })));
-    const beatsIn = (m) => this.bars[m]?.beats ?? 2;
-    const layout = layoutMeasures(
-      this.bars.flatMap((bar) => bar.marks.map((mark) => ({ measure: bar.index, beat: mark.beat, width: textWidth(mark.name) }))),
-      { beatsIn, padding: CHORD_PADDING, min: MEASURE_MIN_WIDTH, max: MEASURE_MAX_WIDTH, minScale: 0.6 },
-    );
-    this.width = layout.measureWidth;
+    this.bars = lines.flatMap((line) => line.bars.map((bar) => ({ ...bar, part: line.part, slots: slotsOf(bar.beats, bar.marks) })));
+    this.width = measureWidth(this.bars.map((bar) => bar.slots));
     this.root.style.setProperty('--measure-width', `${this.width}px`);
-    this.active = { measure: null, beat: null };
-    this.cells = this.bars.map((bar) => this.cellOf(bar, layout.scales));
-    this.track.replaceChildren(...this.cells);
-    if (this.bars[0]?.meter && this.bars[0].meter !== 'livre') stacked(this.bars[0].meter, 'ltrack__signature', this.track);
+    this.active = { measure: null, slot: null };
+    this.partRow.replaceChildren(...lines.filter((line) => line.part !== null).map((line) => this.partOf(line)));
+    this.cells = this.bars.map((bar) => this.cellOf(bar));
+    this.measureRow.replaceChildren(...this.cells);
   }
 
-  cellOf(bar, scales) {
-    const cell = node('div', 'lbar');
-    cell.dataset.part = bar.part === null ? 'none' : PART_KEYS.has(bar.part) ? bar.part : 'other';
-    if (bar.label !== null) {
-      cell.classList.add('lbar--part-start');
-      if (bar.part !== null) node('span', 'lbar__part', cell, bar.label);
+  partOf({ part, label, bars }) {
+    const first = bars[0].index;
+    const last = bars.at(-1).index;
+    const box = node('span', `cpart ${partClass(part)}`);
+    Object.assign(box.style, { left: `${first * this.width}px`, width: `${(last - first + 1) * this.width - 2}px` });
+    node('strong', '', box, label);
+    node('span', 'cpart__range', box, last > first ? `${first + 1}–${last + 1}` : `${first + 1}`);
+    return box;
+  }
+
+  cellOf(bar) {
+    const cell = node('div', 'cbar');
+    if (bar.part !== null) cell.classList.add('cbar--in-part', partClass(bar.part));
+    const head = node('span', 'cbar__head', cell);
+    node('span', 'cbar__num', head, String(bar.index + 1));
+    if (bar.ending) {
+      cell.classList.add('cbar--ending');
+      if (bar.endingStart) node('strong', 'cbar__ending', head, `${bar.ending}.`);
     }
-    if (bar.meter === 'livre') {
-      cell.classList.add('lbar--free');
-      node('span', 'lbar__free', cell, 'livre');
-    } else if (bar.meter && bar.index > 0) {
-      stacked(bar.meter, 'lbar__meter', cell);
-    }
-    if (bar.bpm) node('span', 'lbar__bpm', cell, `♩ ${bar.bpm}`);
-    node('span', 'lbar__num', cell, String(bar.index + 1));
-    if (bar.ending) node('span', bar.endingStart ? 'lbar__ending' : 'lbar__ending lbar__ending--continued', cell, bar.endingStart ? `${bar.ending}.` : '');
-    const chords = node('div', 'lbar__chords', cell);
-    for (const mark of bar.marks) {
-      const chord = node('span', 'lbar__chord', chords, mark.name);
-      chord.style.left = `${(mark.beat / bar.beats) * 100}%`;
-      const scale = scales.get(chordKey(bar.index, mark.beat));
-      if (scale !== undefined) chord.style.fontSize = `${scale}em`;
-    }
-    const beats = node('div', 'lbar__beats', cell);
-    for (let b = 0; b < bar.beats; b++) node('span', b === 0 ? 'lbar__beat lbar__beat--down' : 'lbar__beat', beats);
-    cell.title = `Compasso ${bar.index + 1}: pôr a agulha aqui`;
+    if (bar.bpm) node('span', 'cbar__bpm', head, `♩ ${bar.bpm}`);
+    if (bar.meter) node('span', 'cbar__meter', head, bar.meter);
+    drawSlots(bar.slots, cell);
+    const names = bar.marks.map((mark) => mark.name).join(' ');
+    cell.title = `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ''}: ${names || 'sem acorde'}. Clique para pôr a agulha aqui.`;
     return cell;
   }
 
@@ -102,17 +79,18 @@ export class ReviewTrack {
     const offset = Math.max(0, position?.offset ?? 0);
     this.track.style.transform = `translateX(${this.root.clientWidth * PLAYHEAD_AT - offset * this.width}px)`;
     const measure = position && position.measure >= 0 ? position.measure : null;
-    const beat = measure === null ? null : position.beat;
-    if (measure === this.active.measure && beat === this.active.beat) return;
-    this.dot(this.active, false);
-    this.cells[this.active.measure]?.classList.remove('lbar--active');
-    this.cells[measure]?.classList.add('lbar--active');
-    this.dot({ measure, beat }, true);
-    this.active = { measure, beat };
+    const bar = this.bars[measure];
+    const slot = bar ? Math.min(bar.slots.length - 1, Math.floor((position.offset - measure) * bar.slots.length)) : null;
+    if (measure === this.active.measure && slot === this.active.slot) return;
+    this.light(this.active, false);
+    this.light({ measure, slot }, true);
+    this.active = { measure, slot };
   }
 
-  dot({ measure, beat }, on) {
-    if (measure === null || beat === null) return;
-    this.cells[measure]?.querySelectorAll('.lbar__beat')[beat]?.classList.toggle('lbar__beat--active', on);
+  light({ measure, slot }, on) {
+    const cell = this.cells[measure];
+    if (!cell) return;
+    cell.classList.toggle('cbar--current', on);
+    cell.querySelector('.cbar__slots')?.children[slot]?.classList.toggle('cbar__slot--now', on);
   }
 }
