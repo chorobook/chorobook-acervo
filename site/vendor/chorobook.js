@@ -160,7 +160,7 @@ function beatsPerMeasure(timeSignature) {
 var SIGNATURE = /^\d+\/\d+$/;
 function parseChart(data) {
   if (!isObject(data)) throw new SchemaError("O documento deve ser um objeto JSON.");
-  if (data.schemaVersion !== 1 && data.schemaVersion !== CHART_SCHEMA_VERSION) {
+  if (data.schemaVersion !== CHART_SCHEMA_VERSION) {
     throw new SchemaError(`Versão de formato não suportada: ${String(data.schemaVersion)}.`);
   }
   if (typeof data.videoId !== "string" || data.videoId === "") throw new SchemaError("Falta o id do vídeo.");
@@ -168,7 +168,7 @@ function parseChart(data) {
   if (typeof transcriber !== "string") throw new SchemaError('"transcriber" deve ser texto.');
   const version = data.version ?? 0;
   if (!isNonNegativeInteger(version)) throw new SchemaError('"version" deve ser um inteiro ≥ 0.');
-  const songsData = data.schemaVersion === 1 ? [fromVersion1(data)] : data.songs;
+  const songsData = data.songs;
   if (!Array.isArray(songsData) || songsData.length === 0) throw new SchemaError('"songs" deve listar pelo menos uma música.');
   const songs = songsData.map((song, i) => parseSong(song, songsData.length > 1 ? `Música ${i + 1}: ` : ""));
   for (let i = 1; i < songs.length; i++) {
@@ -177,12 +177,6 @@ function parseChart(data) {
     }
   }
   return { schemaVersion: CHART_SCHEMA_VERSION, videoId: data.videoId, transcriber, version, songs };
-}
-function fromVersion1(data) {
-  const beats = Array.isArray(data.beats) ? data.beats : [];
-  const first = typeof beats[0] === "number" ? beats[0] : 0;
-  const last = typeof beats.at(-1) === "number" ? beats.at(-1) : first;
-  return { ...data, start: first, end: last };
 }
 function parseSong(data, where) {
   const fail = (message) => {

@@ -23,7 +23,7 @@ test('metrônomo: agenda à frente, sem repetir e sem tocar o passado depois de 
   const metronome = new Metronome(() => context);
   metronome.click = (when, downbeat) => clicks.push({ when, downbeat });
   const beats = [1, 1.5, 2, 2.5, 3, 10, 10.5];
-  const tick = (time, playing = true) => metronome.tick({ time, rate: 1, playing, beats, isDownbeat: (i) => i % 2 === 0 });
+  const tick = (time, playing = true) => metronome.tick({ time, rate: 1, playing, beats, kindOf: (i) => (i === 3 ? null : i % 2 === 0 ? 'down' : 'beat') });
 
   tick(1.4);
   assert.equal(clicks.length, 0, 'desligado não toca');
@@ -34,6 +34,8 @@ test('metrônomo: agenda à frente, sem repetir e sem tocar o passado depois de 
   assert.equal(clicks.length, 1, 'não agenda de novo');
   tick(1.9);
   assert.equal(clicks.length, 2);
+  tick(2.4);
+  assert.equal(clicks.length, 2, 'tempo sem bipe (dentro de compasso livre)');
   tick(9.9);
   assert.equal(clicks.length, 3, 'depois do salto, só o que vem à frente');
   assert.equal(clicks.at(-1).downbeat, false);
@@ -55,8 +57,29 @@ test('acervo: acha o vídeo no índice e traz os tempos validados', async () => 
   const loaded = await loadFromAcervo('z6nA_gmZcSM', fetchJson);
   assert.deepEqual(timingOf(loaded.songs[0]), { timeSignature: '2/4', beats: [1, 1.5, 2], pickupBeats: 1 });
   await assert.rejects(loadFromAcervo('z6nA_gmZcSM', async () => ({ ...chart, songs: [{ ...song, beats: 'x' }] })));
-  // Um arquivo do formato 1 ainda abre, como uma música.
-  const { songs: _songs, ...rest } = chart;
-  const v1 = { ...rest, ...song, schemaVersion: 1 };
-  assert.equal((await loadFromAcervo('z6nA_gmZcSM', async () => v1)).songs[0].title, 'Ingênuo');
+});
+
+test('músicas no vídeo: espaços livres, música nova, limites, ordem e onde a agulha está', async () => {
+  const { fitsBetween, gapsOf, insertSong, limitsOf, newSongRange, songIndexAt, songName } = await import('../site/editor/songs.js');
+  const songs = [
+    { title: 'Ingênuo', range: { from: 10, to: 100 } },
+    { title: '', range: { from: 150, to: 200 } },
+  ];
+  assert.deepEqual(gapsOf(songs, 300), [{ from: 0, to: 10 }, { from: 100, to: 150 }, { from: 200, to: 300 }]);
+  assert.deepEqual(newSongRange(songs, 300), { from: 200, to: 300 }, 'depois da última');
+  assert.deepEqual(newSongRange(songs, 202), { from: 100, to: 150 }, 'senão, o maior espaço');
+  assert.equal(newSongRange([{ range: { from: 0, to: 100 } }], 103), null);
+  assert.deepEqual(newSongRange([{ title: '', range: null }], 60), { from: 0, to: 60 });
+  assert.deepEqual(limitsOf(songs, 0, 300), { min: 0, max: 150 });
+  assert.deepEqual(limitsOf(songs, 1, 300), { min: 100, max: 300 });
+  assert.equal(fitsBetween(songs, 0, { from: 5, to: 150 }, 300), true);
+  assert.equal(fitsBetween(songs, 0, { from: 5, to: 151 }, 300), false);
+  assert.equal(fitsBetween(songs, 1, { from: 120, to: 123 }, 300), false, 'curto demais');
+  const added = insertSong(songs, { title: 'Meio', range: { from: 110, to: 140 } });
+  assert.equal(added.index, 1);
+  assert.deepEqual(added.songs.map((s) => s.title), ['Ingênuo', 'Meio', '']);
+  assert.equal(insertSong(songs, { title: 'Fim', range: { from: 250, to: 280 } }).index, 2);
+  assert.deepEqual([5, 50, 120, 160].map((t) => songIndexAt(songs, t)), [-1, 0, -1, 1]);
+  assert.equal(songName(songs, 1), 'Música 2');
+  assert.equal(songName(songs, 0), 'Ingênuo');
 });

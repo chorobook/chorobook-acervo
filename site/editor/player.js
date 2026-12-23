@@ -6,6 +6,9 @@ export const PLAYER_ORIGIN = 'https://www.youtube-nocookie.com';
 /** Estados do player na API do iframe. */
 export const PLAYING = 1;
 
+/** Folga de cue: o aviso de posição do player chega com atraso. */
+const CUE_SLACK_SECONDS = 0.5;
+
 export function embedUrl(videoId, pageOrigin) {
   const params = new URLSearchParams({ enablejsapi: '1', playsinline: '1', rel: '0', origin: pageOrigin });
   return `${PLAYER_ORIGIN}/embed/${encodeURIComponent(videoId)}?${params}`;
@@ -30,7 +33,6 @@ export class Player {
     this.duration = null;
     this.title = '';
     this.rate = 1;
-    this.started = false;
   }
 
   send(message) {
@@ -85,11 +87,9 @@ export class Player {
       if (typeof info.videoData?.title === 'string' && info.videoData.title) this.title = info.videoData.title;
       if (typeof info.playerState === 'number') {
         this.state = info.playerState;
-        if (info.playerState === PLAYING) this.started = true;
       }
     } else if (data?.event === 'onStateChange' && typeof data.info === 'number') {
       this.state = data.info;
-      if (data.info === PLAYING) this.started = true;
     } else if (data?.event !== 'onReady') {
       return true;
     }
@@ -98,17 +98,19 @@ export class Player {
   }
 
   /**
-   * Antes do primeiro play o vídeo não está carregado e a extensão não consegue ouvi-lo: toca sem
-   * som até começar e pausa.
+   * Deixa o vídeo pronto para a extensão ouvir a partir de `seconds`: posiciona pela API do iframe
+   * (só assim o player baixa o trecho; antes do primeiro play nem o vídeo está carregado), toca sem
+   * som até tocar ali e pausa. Devolve false se o player não começou a tempo.
    */
-  async warmUp({ timeout = 15000, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-    if (this.started) return true;
+  async cue(seconds, { timeout = 15000, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    const there = () => this.state === PLAYING && this.time >= seconds - CUE_SLACK_SECONDS;
     this.command('mute');
+    this.seek(seconds);
     this.play();
     const started = Date.now();
-    while (!this.started && Date.now() - started < timeout) await wait(100);
+    while (!there() && Date.now() - started < timeout) await wait(100);
     this.pause();
     this.command('unMute');
-    return this.started;
+    return there();
   }
 }

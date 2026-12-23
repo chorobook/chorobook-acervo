@@ -1,15 +1,14 @@
-// Faixa do vídeo (painel 1): o vídeo inteiro, com o trecho da música destacado entre duas alças.
-// Arrastar uma alça ajusta o início ou o fim; arrastar numa área vazia marca um trecho novo; clicar
-// põe a agulha.
+// Faixa do vídeo (painel 1): o vídeo inteiro, com as músicas marcadas. A música em edição tem alças
+// nas bordas para ajustar o trecho; clicar noutra passa a editar ela; arrastar num espaço vazio marca
+// uma música nova; clicar no resto põe a agulha.
 
 import { formatClock } from './clock.js';
+import { gapsOf, limitsOf, MIN_SONG_SECONDS } from './songs.js';
 
 /** Passos possíveis entre as marcas de tempo da régua (segundos). */
 const TICK_STEPS = [5, 10, 15, 30, 60, 120, 300, 600];
 /** Marcas que cabem, no máximo, na largura da faixa. */
 const MAX_TICKS = 12;
-/** Menor trecho que o arraste aceita (segundos). */
-const MIN_SONG_SECONDS = 5;
 /** Quanto o ponteiro precisa andar para um clique virar arraste (px). */
 const DRAG_PX = 4;
 
@@ -26,17 +25,21 @@ function el(className, parent) {
 }
 
 export class VideoTrack {
-  /** `onRange({ from, to })` ao soltar um arraste; `onSeek(time)` num clique. */
-  constructor(root, { onRange, onSeek }) {
+  /**
+   * Callbacks: `onRange(range)` ao soltar uma alça da música em edição; `onCreate(range)` ao marcar
+   * uma música nova num espaço vazio; `onSelect(index)` ao clicar noutra música; `onSeek(time)`.
+   */
+  constructor(root, { onRange, onCreate, onSelect, onSeek }) {
     this.root = root;
-    this.onRange = onRange;
-    this.onSeek = onSeek;
+    this.actions = { onRange, onCreate, onSelect, onSeek };
     this.duration = 0;
-    this.range = null;
-    this.gapBefore = el('vtrack__gap', root);
-    this.gapAfter = el('vtrack__gap', root);
-    this.song = el('vtrack__song', root);
-    this.label = el('vtrack__label', this.song);
+    this.songs = [];
+    this.segments = [];
+    this.current = 0;
+    el('vtrack__gap', root);
+    this.layer = el('vtrack__songs', root);
+    this.preview = el('vtrack__song vtrack__song--new', root);
+    this.preview.hidden = true;
     this.ruler = el('vtrack__ruler', root);
     this.edges = [el('vtrack__edge', root), el('vtrack__edge', root)];
     this.grips = [el('vtrack__grip', root), el('vtrack__grip', root)];
@@ -45,9 +48,7 @@ export class VideoTrack {
     root.addEventListener('pointerdown', (event) => this.down(event));
     root.addEventListener('pointermove', (event) => this.move(event));
     root.addEventListener('pointerup', (event) => this.up(event));
-    root.addEventListener('pointercancel', () => {
-      this.drag = null;
-    });
+    root.addEventListener('pointercancel', () => this.cancel());
   }
 
   percent(time) {
@@ -59,31 +60,46 @@ export class VideoTrack {
     return Math.min(this.duration, Math.max(0, ((clientX - box.left) / box.width) * this.duration));
   }
 
-  render({ duration, range, label }) {
+  get range() {
+    return this.songs[this.current]?.range ?? null;
+  }
+
+  /** `songs`: [{ range, label }] em ordem; `current`: a música em edição. */
+  render({ duration, songs, current }) {
     if (duration !== this.duration) {
       this.duration = duration;
       this.renderTicks();
     }
-    this.range = range;
-    this.label.textContent = label;
-    this.place(range);
+    this.songs = songs;
+    this.current = current;
+    this.segments = songs.map(({ range, label }, index) => {
+      if (!range) return null;
+      const segment = document.createElement('span');
+      segment.className = index === current ? 'vtrack__song' : 'vtrack__song vtrack__song--other';
+      segment.dataset.index = String(index);
+      el('vtrack__label', segment).textContent = label;
+      if (index !== current) segment.title = `Editar ${label}`;
+      this.placeSegment(segment, range);
+      return segment;
+    });
+    this.layer.replaceChildren(...this.segments.filter(Boolean));
+    this.placeEdges(this.range);
   }
 
-  place(range) {
-    const visible = this.duration > 0 && range !== null;
-    for (const node of [this.song, ...this.edges, ...this.grips, this.gapBefore, this.gapAfter]) node.hidden = !visible;
-    if (!visible) return;
+  placeSegment(node, range) {
     const from = this.percent(range.from);
-    const to = this.percent(range.to);
-    this.gapBefore.style.left = '0';
-    this.gapBefore.style.width = `${from}%`;
-    this.gapAfter.style.left = `${to}%`;
-    this.gapAfter.style.width = `${100 - to}%`;
-    this.song.style.left = `${from}%`;
-    this.song.style.width = `${to - from}%`;
-    [from, to].forEach((x, k) => {
-      this.edges[k].style.left = `${x}%`;
-      this.grips[k].style.left = `${x}%`;
+    node.style.left = `${from}%`;
+    node.style.width = `${this.percent(range.to) - from}%`;
+  }
+
+  /** As alças e as bordas da música em edição (ou de um arraste dela). */
+  placeEdges(range) {
+    const visible = this.duration > 0 && range !== null;
+    for (const node of [...this.edges, ...this.grips]) node.hidden = !visible;
+    if (!visible) return;
+    [range.from, range.to].forEach((time, k) => {
+      this.edges[k].style.left = `${this.percent(time)}%`;
+      this.grips[k].style.left = `${this.percent(time)}%`;
     });
   }
 
@@ -106,41 +122,62 @@ export class VideoTrack {
     this.head.style.left = `${this.percent(time)}%`;
   }
 
+  /** O que um toque faz, pelo lugar: alça, outra música, espaço vazio ou o resto (agulha). */
+  kindAt(event, time) {
+    const grip = this.grips.indexOf(event.target);
+    if (grip >= 0) return { kind: 'edge', grip };
+    const segment = event.target.closest?.('.vtrack__song');
+    const index = segment ? Number(segment.dataset.index) : this.current;
+    if (segment && index !== this.current) return { kind: 'select', index };
+    if (segment || event.target === this.ruler) return { kind: 'seek' };
+    const gap = gapsOf(this.songs, this.duration).find((g) => time >= g.from && time <= g.to);
+    return gap ? { kind: 'create', gap } : { kind: 'seek' };
+  }
+
   down(event) {
     if (this.duration <= 0 || event.button !== 0) return;
-    const grip = this.grips.indexOf(event.target);
     const time = this.timeAt(event.clientX);
-    const insideSong = this.range && time > this.range.from && time < this.range.to;
-    // Alça: ajusta aquela borda. Vazio: marca um trecho novo. Dentro da música ou na régua: só agulha.
-    const kind = grip >= 0 ? 'edge' : insideSong || event.target === this.ruler ? 'seek' : 'create';
-    this.drag = { kind, grip, startX: event.clientX, anchor: time, moved: false };
+    this.drag = { ...this.kindAt(event, time), startX: event.clientX, anchor: time, moved: false };
     this.root.setPointerCapture(event.pointerId);
   }
 
   move(event) {
     const drag = this.drag;
-    if (!drag) return;
+    if (!drag || (drag.kind !== 'edge' && drag.kind !== 'create')) return;
     if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX) return;
     drag.moved = true;
     const time = this.timeAt(event.clientX);
     if (drag.kind === 'edge') {
       const { from, to } = this.range;
-      drag.range = drag.grip === 0 ? { from: Math.min(time, to - MIN_SONG_SECONDS), to } : { from, to: Math.max(time, from + MIN_SONG_SECONDS) };
-    } else if (drag.kind === 'create') {
-      drag.range = { from: Math.min(drag.anchor, time), to: Math.max(drag.anchor, time) };
+      const { min, max } = limitsOf(this.songs, this.current, this.duration);
+      drag.range =
+        drag.grip === 0
+          ? { from: Math.max(min, Math.min(time, to - MIN_SONG_SECONDS)), to }
+          : { from, to: Math.min(max, Math.max(time, from + MIN_SONG_SECONDS)) };
+      this.placeSegment(this.segments[this.current], drag.range);
+      this.placeEdges(drag.range);
     } else {
-      return;
+      const clamped = Math.max(drag.gap.from, Math.min(drag.gap.to, time));
+      drag.range = { from: Math.min(drag.anchor, clamped), to: Math.max(drag.anchor, clamped) };
+      this.preview.hidden = false;
+      this.placeSegment(this.preview, drag.range);
     }
-    this.place(drag.range);
   }
 
   up(event) {
     const drag = this.drag;
-    this.drag = null;
+    this.cancel();
     if (!drag) return;
-    const valid = drag.range && drag.range.to - drag.range.from >= MIN_SONG_SECONDS;
-    if (drag.moved && valid) this.onRange(drag.range);
-    else if (drag.moved) this.place(this.range);
-    else this.onSeek(this.timeAt(event.clientX));
+    const long = drag.range && drag.range.to - drag.range.from >= MIN_SONG_SECONDS;
+    if (drag.kind === 'select') this.actions.onSelect(drag.index);
+    else if (!drag.moved) this.actions.onSeek(this.timeAt(event.clientX));
+    else if (long && drag.kind === 'edge') this.actions.onRange(drag.range);
+    else if (long) this.actions.onCreate(drag.range);
+    else this.render({ duration: this.duration, songs: this.songs, current: this.current });
+  }
+
+  cancel() {
+    this.drag = null;
+    this.preview.hidden = true;
   }
 }

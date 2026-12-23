@@ -32,15 +32,6 @@ test('aceita uma transcrição completa, com ou sem artista e tom', () => {
   assert.equal(songErrors({ artist: undefined, key: undefined }), '');
 });
 
-test('aceita o formato 1, que sai migrado', () => {
-  const { songs: _songs, ...rest } = valid;
-  const v1 = { ...rest, ...song, schemaVersion: 1 };
-  const { document, errors } = checkChart(FILE, JSON.stringify(v1));
-  assert.deepEqual(errors, []);
-  assert.equal(document.schemaVersion, 2);
-  assert.equal(document.songs[0].title, 'Exemplo');
-});
-
 test('recusa o que falta ou não bate', () => {
   assert.match(errorsOf({}, 'exemplo.chart.json'), /deve se chamar/);
   assert.match(errorsOf({ videoId: '../../fora' }), /ID de vídeo/);

@@ -1,15 +1,19 @@
 // Rascunhos do editor no navegador (localStorage), um por vídeo. Nada sai do computador.
 
 const PREFIX = 'chorobook-editor:';
-/** Sobe quando o formato do rascunho muda de um jeito que os antigos não servem mais. */
-const DRAFT_VERSION = 1;
-const FIELDS = ['title', 'range', 'timeSignature', 'timing', 'model', 'completed'];
+/** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
+const DRAFT_VERSION = 2;
+const SONG_FIELDS = ['title', 'range', 'timeSignature', 'timing', 'model', 'completed'];
 
-/** Guarda o que o editor tem do vídeo; devolve o instante salvo, ou null se não deu. */
-export function saveDraft(storage, videoId, doc) {
+/** Guarda as músicas do vídeo; devolve o instante salvo, ou null se não deu. */
+export function saveDraft(storage, videoId, { songs, current }) {
   const savedAt = new Date().toISOString();
-  const draft = { version: DRAFT_VERSION, savedAt };
-  for (const field of FIELDS) draft[field] = doc[field] ?? null;
+  const draft = {
+    version: DRAFT_VERSION,
+    savedAt,
+    current,
+    songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
+  };
   try {
     storage.setItem(PREFIX + videoId, JSON.stringify(draft));
     return savedAt;
@@ -22,7 +26,21 @@ export function saveDraft(storage, videoId, doc) {
 const validTiming = (timing) => Array.isArray(timing?.beats) && typeof timing.timeSignature === 'string';
 const validRange = (range) => Number.isFinite(range?.from) && Number.isFinite(range?.to) && range.to > range.from;
 
-/** O rascunho do vídeo, ou null se não houver um válido. Campos ausentes vêm como null. */
+/** Uma música do rascunho, com os campos ausentes preenchidos; null se ela não serve. */
+function readSong(song) {
+  if (song?.timing != null && !validTiming(song.timing)) return null;
+  if (song?.model != null && !Array.isArray(song.model.beats)) return null;
+  return {
+    title: typeof song.title === 'string' ? song.title : '',
+    range: validRange(song.range) ? song.range : null,
+    timeSignature: song.timeSignature ?? song.timing?.timeSignature ?? null,
+    timing: song.timing ?? null,
+    model: song.model ?? null,
+    completed: Array.isArray(song.completed) ? song.completed : [],
+  };
+}
+
+/** O rascunho do vídeo ({ savedAt, songs, current }), ou null se não houver um válido. */
 export function loadDraft(storage, videoId) {
   let draft;
   try {
@@ -30,18 +48,12 @@ export function loadDraft(storage, videoId) {
   } catch {
     return null;
   }
-  if (draft?.version !== DRAFT_VERSION) return null;
-  if (draft.timing != null && !validTiming(draft.timing)) return null;
-  if (draft.model != null && !Array.isArray(draft.model.beats)) return null;
-  return {
-    savedAt: draft.savedAt,
-    title: typeof draft.title === 'string' ? draft.title : '',
-    range: validRange(draft.range) ? draft.range : null,
-    timeSignature: draft.timeSignature ?? draft.timing?.timeSignature ?? null,
-    timing: draft.timing ?? null,
-    model: draft.model ?? null,
-    completed: Array.isArray(draft.completed) ? draft.completed : [],
-  };
+  const stored = draft?.version === DRAFT_VERSION ? draft.songs : null;
+  if (!Array.isArray(stored) || stored.length === 0) return null;
+  const songs = stored.map(readSong);
+  if (songs.includes(null)) return null;
+  const current = Number.isInteger(draft.current) && draft.current < songs.length ? draft.current : 0;
+  return { savedAt: draft.savedAt, songs, current };
 }
 
 export function removeDraft(storage, videoId) {

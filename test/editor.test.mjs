@@ -52,15 +52,17 @@ test('player: comandos e avisos pela API do iframe', async () => {
   assert.equal(info({ currentTime: 12.5, duration: 257.6, playerState: 2 }), true);
   assert.equal(player.time, 12.5);
   assert.equal(player.duration, 257.6);
-  assert.equal(player.started, false);
 
-  // Aquecer: toca sem som até começar e pausa.
+  // Preparar o trecho: posiciona, toca sem som até tocar ali e pausa.
   frame.sent.length = 0;
-  let waits = 0;
-  const ok = await player.warmUp({ wait: async () => (++waits === 3 ? info({ playerState: 1 }) : null) });
+  const steps = [{ playerState: 1, currentTime: 12.6 }, { playerState: 3, currentTime: 69 }, { playerState: 1, currentTime: 69.1 }];
+  const ok = await player.cue(69, { wait: async () => info(steps.shift()) });
   assert.equal(ok, true);
-  assert.deepEqual(frame.sent.map((s) => JSON.parse(s.message).func), ['mute', 'playVideo', 'pauseVideo', 'unMute']);
-  assert.equal(await player.warmUp(), true, 'já começou: não toca de novo');
+  assert.equal(steps.length, 0, 'espera tocar no ponto, não só tocar');
+  const sent = frame.sent.map((s) => JSON.parse(s.message));
+  assert.deepEqual(sent.map((s) => s.func), ['mute', 'seekTo', 'playVideo', 'pauseVideo', 'unMute']);
+  assert.deepEqual(sent[1].args, [69, true]);
+  assert.equal(await player.cue(100, { timeout: 0 }), false, 'não chegou ao ponto');
 });
 
 test('ponte: escuta, progresso, resultado e erros', async () => {
