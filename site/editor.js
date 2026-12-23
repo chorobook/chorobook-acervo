@@ -52,6 +52,7 @@ import {
   selectionBpm,
   toEnd,
   withFree,
+  withMeasuresAtEnd,
   withMeterFrom,
   withoutSelection,
   withTempo,
@@ -154,6 +155,7 @@ const ui = {
   selMeters: byId('sel-meters'),
   selFree: byId('sel-free'),
   selDelete: byId('sel-delete'),
+  selAddEnd: byId('sel-add-end'),
   selScope: byId('sel-scope'),
   cGate: byId('c-gate'),
   cArea: byId('c-area'),
@@ -785,6 +787,7 @@ const SCOPE = {
   meter: (sel) => `Fórmula a partir do compasso ${sel.from + 1}, até a próxima mudança; os compassos dali se reagrupam.`,
   free: () => 'Livre: sem andamento e sem metrônomo; contam só o início e o fim (fermata, cadência, breque).',
   delete: () => 'Apagar: tira os tempos destes compassos da grade (só no começo ou no fim da música).',
+  addEnd: () => '+ compasso no fim: mais um compasso depois do último, no andamento e na fórmula dele, sem ouvir de novo; o fim da música estica se precisar.',
 };
 
 /** A barra dos compassos selecionados. */
@@ -828,6 +831,8 @@ function renderSelection(scope = null) {
   ui.selFree.setAttribute('aria-pressed', String(free));
   ui.selDelete.textContent = sel.from === sel.to ? 'Apagar compasso' : 'Apagar compassos';
   ui.selDelete.disabled = listening || !edge;
+  ui.selAddEnd.hidden = sel.to !== last;
+  ui.selAddEnd.disabled = listening;
   ui.selDelete.title = edge ? 'Tira os tempos destes compassos da grade (Delete)' : 'Só no começo ou no fim da música: no meio o som continua';
   ui.selScope.textContent = scope ? SCOPE[scope](sel, last) : view.selNote;
 }
@@ -1129,6 +1134,29 @@ function applyBpm(text, target) {
   editSelection(withTempo(timing, from, to, bpm), `${measuresText(from, to)} agora a ♩ ${Math.round(bpm)}.`);
 }
 
+/** Um compasso depois do último, sem ouvir de novo; estica o fim da música se ele passar. */
+function addMeasureAtEnd() {
+  const { timing, range } = song();
+  if (!timing || tempoDone()) return;
+  const result = withMeasuresAtEnd(timing);
+  if (result.error) {
+    editSelection(result);
+    return;
+  }
+  // O fim da música vai até onde o compasso novo termina, arredondado para cima em décimos.
+  const to = Math.max(range.to, Math.ceil(result.end * 10) / 10);
+  if (to > range.to && !fitsBetween(doc.songs, doc.current, { ...range, to }, videoDuration())) {
+    view.selNote = 'Não cabe mais um compasso: o vídeo acaba ou começa a próxima música logo depois. Nada mudou.';
+    renderSelection();
+    return;
+  }
+  const added = measuresOf(result.timing).filter((m) => m.index >= 0).length - 1;
+  view.sel = { from: added, to: added };
+  const longer = to > range.to ? ` A música agora termina em ${formatClock(to)}.` : '';
+  editSelection(result.timing, `Compasso ${added + 1} acrescentado no fim.${longer}`);
+  if (to > range.to) updateSong({ range: { ...range, to } });
+}
+
 function deleteSelection() {
   const { from, to, timing } = selected();
   if (from === 0 && song().cifra?.chords.length) {
@@ -1178,6 +1206,7 @@ ui.selFree.addEventListener('click', () => {
   editSelection(result, on ? `${measuresText(from, to)} livre: sem andamento e sem metrônomo.` : `${measuresText(from, to)} deixou de ser livre.`);
 });
 ui.selDelete.addEventListener('click', deleteSelection);
+ui.selAddEnd.addEventListener('click', addMeasureAtEnd);
 // A linha de baixo da barra explica o botão em foco ou sob o mouse.
 for (const [control, scope] of [
   [ui.selApply, 'apply'],
@@ -1186,6 +1215,7 @@ for (const [control, scope] of [
   [ui.selMeters, 'meter'],
   [ui.selFree, 'free'],
   [ui.selDelete, 'delete'],
+  [ui.selAddEnd, 'addEnd'],
 ]) {
   for (const name of ['mouseenter', 'focusin']) control.addEventListener(name, () => renderSelection(scope));
   for (const name of ['mouseleave', 'focusout']) control.addEventListener(name, () => renderSelection());
@@ -1498,6 +1528,7 @@ function tempoMenu(x, y) {
     { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
     'sep',
     { label: sel.from === sel.to ? 'Apagar compasso' : 'Apagar compassos', key: 'Delete', run: deleteSelection, disabled: ui.selDelete.disabled, title: ui.selDelete.title },
+    ...(ui.selAddEnd.hidden ? [] : [{ label: '+ compasso no fim', run: addMeasureAtEnd, disabled: ui.selAddEnd.disabled, title: 'No andamento e na fórmula do último, sem ouvir de novo' }]),
     'sep',
     { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
     { label: 'Tirar a seleção', key: 'Esc', run: clearSelection },

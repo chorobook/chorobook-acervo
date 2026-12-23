@@ -35,6 +35,33 @@ export function toEnd(timing, { from, to }) {
   return { from, to: to === last ? from : last };
 }
 
+/** Quantos tempos do fim olhar para achar o andamento dos compassos acrescentados. */
+const END_GAPS = 8;
+
+/**
+ * `count` compassos no fim, no andamento dos últimos tempos (fora dos livres) e na fórmula do
+ * último compasso; um último compasso incompleto é completado antes. Devolve { timing, end }, com
+ * `end` onde o novo último compasso termina (estimado), para esticar o fim da música.
+ */
+export function withMeasuresAtEnd(timing, count = 1) {
+  const grid = gridOf(timing);
+  const { beats } = timing;
+  const last = measureCount(grid) - 1;
+  if (last < 0) return error('Ainda não há compassos.');
+  // O intervalo que começa num tempo de compasso livre não diz o andamento.
+  const inFree = (index) => timing.freeMeasures.some((m) => index >= downbeatIndex(m, grid) && index < downbeatIndex(m + 1, grid));
+  const gaps = [];
+  for (let i = beats.length - 1; i > 0 && gaps.length < END_GAPS; i--) {
+    if (!inFree(i - 1)) gaps.push(beats[i] - beats[i - 1]);
+  }
+  if (gaps.length === 0) return error('Não há andamento para seguir: os últimos compassos são livres.');
+  const gap = median(gaps);
+  const newLast = last + count;
+  const total = downbeatIndex(newLast, grid) + beatsInMeasure(newLast, grid);
+  const added = Array.from({ length: total - beats.length }, (_, k) => roundTime(beats.at(-1) + (k + 1) * gap));
+  return { timing: { ...timing, beats: [...beats, ...added] }, end: roundTime(beats.at(-1) + (added.length + 1) * gap) };
+}
+
 /** Os compassos da seleção ficam com o andamento dado; os de antes não mudam, os seguintes só deslocam. */
 export function withTempo(timing, from, to, bpm) {
   if (!(bpm >= MIN_BPM && bpm <= MAX_BPM)) return error(`Escreva um andamento entre ${MIN_BPM} e ${MAX_BPM}.`);
