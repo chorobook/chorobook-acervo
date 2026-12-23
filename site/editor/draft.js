@@ -34,7 +34,8 @@ function readSong(song) {
     title: typeof song.title === 'string' ? song.title : '',
     range: validRange(song.range) ? song.range : null,
     timeSignature: song.timeSignature ?? song.timing?.timeSignature ?? null,
-    timing: song.timing ?? null,
+    // Rascunhos de antes do compasso variável não têm as mudanças nem os livres.
+    timing: song.timing && { meterChanges: [], freeMeasures: [], ...song.timing },
     model: song.model ?? null,
     completed: Array.isArray(song.completed) ? song.completed : [],
   };

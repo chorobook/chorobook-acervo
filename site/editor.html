@@ -104,7 +104,7 @@
             </div>
             <div id="grid-area" hidden>
               <div class="grid-info">
-                <p class="small"><strong id="aligned" class="strong"></strong> · clique num compasso ou na régua para pôr a agulha<span id="undo-hint">; Ctrl+Z desfaz</span>.</p>
+                <p class="small"><strong id="aligned" class="strong"></strong> · clique num compasso para selecionar (Shift+clique ou arraste para vários) ou na régua para pôr a agulha<span id="undo-hint">; Ctrl+Z desfaz</span>.</p>
                 <p class="small muted">Agulha em <strong id="needle-text" class="strong"></strong></p>
               </div>
               <div id="toolbar" class="toolbar" role="group" aria-label="Ferramentas da música toda">
@@ -128,6 +128,33 @@
                 </div>
               </div>
               <div id="tempo-grid" class="tgrid"></div>
+              <div id="sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
+                <div class="selbar__head">
+                  <strong id="sel-title" class="selbar__title"></strong>
+                  <span id="sel-now" class="muted small"></span>
+                  <label class="selbar__check small" title="Estende a seleção até o último compasso; desmarque para voltar a um só"><input id="sel-to-end" type="checkbox" /> até o fim</label>
+                  <button id="sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                </div>
+                <div class="selbar__tools">
+                  <div class="toolbar__group">
+                    <label for="sel-bpm" class="toolbar__label">♩ =</label>
+                    <input id="sel-bpm" class="field field--bpm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="sel-scope" />
+                    <button id="sel-apply" class="btn btn--small" type="button" title="Os compassos selecionados ficam com esse andamento; os seguintes só deslocam (Enter no campo)">Aplicar</button>
+                  </div>
+                  <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está">Recalcular</button>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <div id="sel-meters" class="meters meters--small" role="group" aria-label="Fórmula a partir do 1º compasso selecionado" title="Fórmula a partir do 1º compasso selecionado, até a próxima mudança">
+                    <span class="toolbar__label">Compasso</span>
+                    <button type="button" data-meter="2/4">2/4</button>
+                    <button type="button" data-meter="3/4">3/4</button>
+                    <button type="button" data-meter="4/4">4/4</button>
+                  </div>
+                  <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <button id="sel-delete" class="btn btn--small" type="button">Apagar</button>
+                </div>
+              </div>
+              <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
               <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
               <div id="conclude-row" class="conclude">
                 <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo ouviu">Refazer os em dúvida</button>

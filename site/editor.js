@@ -14,6 +14,17 @@ import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
 import { PlayerBar } from './editor/playerbar.js';
+import {
+  listenSpan,
+  measuresText,
+  relistened,
+  selectionBpm,
+  toEnd,
+  withFree,
+  withMeterFrom,
+  withoutSelection,
+  withTempo,
+} from './editor/selection.js';
 import { fitsBetween, insertSong, MIN_SONG_SECONDS, newSongRange, songIndexAt, songName } from './editor/songs.js';
 import { TempoGrid } from './editor/tempogrid.js';
 import {
@@ -36,6 +47,7 @@ import {
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
+import { meterAt } from './vendor/chorobook.js';
 
 placeIcons();
 const byId = (id) => document.getElementById(id);
@@ -88,6 +100,18 @@ const ui = {
   undoHint: byId('undo-hint'),
   concludeRow: byId('conclude-row'),
   conclude: byId('conclude'),
+  selBar: byId('sel-bar'),
+  selTitle: byId('sel-title'),
+  selNow: byId('sel-now'),
+  selToEnd: byId('sel-to-end'),
+  selClear: byId('sel-clear'),
+  selBpm: byId('sel-bpm'),
+  selApply: byId('sel-apply'),
+  selRecalc: byId('sel-recalc'),
+  selMeters: byId('sel-meters'),
+  selFree: byId('sel-free'),
+  selDelete: byId('sel-delete'),
+  selScope: byId('sel-scope'),
 };
 
 /** Quanto esperar a extensão responder antes de avisar que ela não está lá. */
@@ -127,6 +151,7 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
     view.showBeats = show;
     renderTempo();
   },
+  onSelect: (from, to) => select({ from, to }),
 });
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
@@ -163,9 +188,12 @@ const playerBar = new PlayerBar({
  * As músicas ficam em ordem de início, sem se sobrepor; `current` é a que está em edição.
  */
 let doc = null;
-/** O que é só da tela: modo do player, loop, batidas visíveis, velocidade e o rascunho retomado. */
-const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: null, savedAt: null };
-/** Escuta em andamento: { id, index } (a música que vai receber os tempos). */
+/**
+ * O que é só da tela: modo do player, loop, batidas visíveis, velocidade, o rascunho retomado e os
+ * compassos selecionados na grade ({ from, to } ou null), com o aviso da barra da seleção.
+ */
+const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
+/** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
 let job = null;
 let handshake = 0;
 let acervoEntry = null;
@@ -199,6 +227,8 @@ function open(videoId) {
     current: draft?.current ?? 0,
   };
   view.mode = 'song';
+  view.sel = null;
+  view.selNote = '';
   view.resumedAt = draft?.savedAt ?? null;
   view.savedAt = draft?.savedAt ?? null;
   ui.result.textContent = '';
@@ -301,6 +331,8 @@ function undo() {
 function selectSong(index) {
   if (index === doc.current || !doc.songs[index]) return;
   doc = { ...doc, current: index };
+  view.sel = null;
+  view.selNote = '';
   panels.open('trechos', !song().timing);
   save();
 }
@@ -325,6 +357,8 @@ function addSong(range = newSongRange(doc.songs, videoDuration())) {
   // Os índices guardados para desfazer mudariam de música.
   history.clear();
   doc = { ...doc, songs: added.songs, current: added.index };
+  view.sel = null;
+  view.selNote = '';
   panels.open('trechos', true);
   save(`${nameOf(added.index)} marcada de ${formatClock(range.from)} a ${formatClock(range.to)}.`);
 }
@@ -335,6 +369,8 @@ function removeSong() {
   history.clear();
   const songs = doc.songs.filter((_, i) => i !== doc.current);
   doc = { ...doc, songs, current: Math.min(doc.current, songs.length - 1) };
+  view.sel = null;
+  view.selNote = '';
   save(`${name} removida.`);
 }
 
@@ -456,6 +492,8 @@ function renderTempo() {
   ui.gridArea.hidden = !timing;
   ui.frozen.hidden = !timing || !locked;
   if (!timing) {
+    view.sel = null;
+    ui.selBar.hidden = true;
     panels.set('tempo', { done: false, summary: `calcule ${nameOf(doc.current)} primeiro` });
     return;
   }
@@ -479,12 +517,77 @@ function renderTempo() {
   ui.repair.disabled = doubts.length === 0;
   ui.repair.textContent = doubts.length > 0 ? `Refazer os em dúvida (${doubts.length})` : 'Refazer os em dúvida';
   ui.undo.disabled = !history.canUndo;
-  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), showBeats: view.showBeats, locked });
+  if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
+  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), showBeats: view.showBeats, locked, selection: view.sel });
+  renderSelection();
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {
     done: locked,
     summary: `${nameOf(doc.current)}: ${count} compassos · ${[...meters].join(', ')}${bpm ? ` · ♩ ${Math.round(bpm)}` : ''}${doubts.length ? ` · ${doubts.length} em dúvida` : ''}${locked ? ' · concluído' : ''}`,
   });
+}
+
+/** O que cada botão da barra faz, para a linha de baixo dela (no foco ou com o mouse em cima). */
+const SCOPE = {
+  apply: (sel, last) => `Aplicar: ${measuresText(sel.from, sel.to)} com o ♩ escrito; os de antes não mudam${sel.to === last ? '' : ', os seguintes só deslocam'}.`,
+  recalc: (sel, last) =>
+    sel.to === last
+      ? `Recalcular: a extensão ouve de novo do compasso ${sel.from + 1} ao fim; os de antes não mudam.`
+      : `Recalcular: a extensão ouve de novo ${measuresText(sel.from, sel.to)}; os de antes não mudam, os seguintes acompanham o fim da seleção.`,
+  meter: (sel) => `Fórmula a partir do compasso ${sel.from + 1}, até a próxima mudança; os compassos dali se reagrupam.`,
+  free: () => 'Livre: sem andamento e sem metrônomo; contam só o início e o fim (fermata, cadência, breque).',
+  delete: () => 'Apagar: tira os tempos destes compassos da grade (só no começo ou no fim da música).',
+};
+
+/** A barra dos compassos selecionados. */
+function renderSelection(scope = null) {
+  const { timing } = song();
+  const sel = view.sel;
+  ui.selBar.hidden = !sel || !timing;
+  if (ui.selBar.hidden) {
+    ui.selScope.textContent = timing ? view.selNote : '';
+    return;
+  }
+  const count = measuresOf(timing).filter((m) => m.index >= 0).length;
+  const last = count - 1;
+  const bpm = selectionBpm(timing, sel.from, sel.to);
+  const edge = (sel.from === 0) !== (sel.to === last);
+  const listening = job !== null;
+  const recalculating = job?.selection !== undefined;
+  const free = sel.from <= sel.to && Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => timing.freeMeasures.includes(m));
+  ui.selTitle.textContent = sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
+  ui.selNow.textContent = bpm ? `agora ♩ ${Math.round(bpm)}` : 'livre';
+  ui.selToEnd.checked = sel.to === last && sel.from < last;
+  ui.selToEnd.disabled = sel.from === last || listening;
+  if (document.activeElement !== ui.selBpm) ui.selBpm.value = bpm ? String(Math.round(bpm)) : '';
+  for (const control of [ui.selBpm, ui.selApply, ui.selFree, ...ui.selMeters.querySelectorAll('button')]) control.disabled = listening;
+  ui.selApply.disabled = listening || bpm === null;
+  ui.selRecalc.textContent = recalculating ? 'Cancelar' : 'Recalcular';
+  ui.selRecalc.disabled = !recalculating && (listening || !bridge.connected);
+  ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão do ChoroBook' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
+  const meter = meterAt(timing, sel.from);
+  for (const button of ui.selMeters.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.meter === meter));
+  ui.selFree.setAttribute('aria-pressed', String(free));
+  ui.selDelete.textContent = sel.from === sel.to ? 'Apagar compasso' : 'Apagar compassos';
+  ui.selDelete.disabled = listening || !edge;
+  ui.selDelete.title = edge ? 'Tira os tempos destes compassos da grade (Delete)' : 'Só no começo ou no fim da música: no meio o som continua';
+  ui.selScope.textContent = scope ? SCOPE[scope](sel, last) : view.selNote;
+}
+
+/** Seleciona compassos na grade (nada com o tempo concluído). */
+function select(selection) {
+  if (tempoDone() || !song().timing) return;
+  view.sel = selection;
+  view.selNote = '';
+  tempoGrid.select(selection);
+  renderSelection();
+}
+
+function clearSelection() {
+  view.sel = null;
+  view.selNote = '';
+  tempoGrid.select(null);
+  renderSelection();
 }
 
 /** O trecho que o player toca: a música em edição, ou o vídeo todo. */
@@ -600,49 +703,58 @@ ui.meters.addEventListener('click', (event) => {
   else updateSong({ timeSignature: meter });
 });
 
-ui.compute.addEventListener('click', async () => {
-  const index = doc.current;
-  const { range, timing, timeSignature } = song();
-  if (timing && !window.confirm('Os tempos atuais serão substituídos pelos calculados. Continuar?')) return;
-  ui.compute.disabled = true;
-  ui.result.textContent = 'Preparando o vídeo…';
+/**
+ * Pede à ponte para ouvir `span` para a música `index` (e, ao recalcular, os compassos `selection`).
+ * `say` mostra o andamento e os erros. Devolve o resultado da ponte, ou null.
+ */
+async function listenTo(span, index, say, selection = undefined) {
+  say('Preparando o vídeo…');
   // O clique libera o som; o player precisa ter tocado no trecho para a extensão ouvir.
-  if (!(await player.cue(Math.max(0, range.from - 1)))) {
-    ui.result.textContent = 'O vídeo não tocou no começo do trecho. Dê play nele uma vez e tente de novo.';
-    renderSong();
-    return;
+  if (!(await player.cue(Math.max(0, span.from - 1)))) {
+    say('O vídeo não tocou no começo do trecho. Dê play nele uma vez e tente de novo.');
+    return null;
   }
-  const { id, promise } = bridge.listen(range.from, range.to, showHeard);
-  job = { id, index };
+  const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
+    const percent = Math.round(heard * 100);
+    ui.progressBar.style.width = `${percent}%`;
+    say(heard < 1 ? `Ouvindo: ${percent}%` : 'Calculando os tempos…');
+  });
+  job = { id, index, selection };
   showProgress(true);
+  say('Ouvindo…');
   render();
   try {
-    const result = await promise;
-    const placed = placeAndRepair(newModel(result), timeSignature);
-    const seconds = (result.millis / 1000).toFixed(1).replace('.', ',');
-    const fixed = placed.changed > 0 ? `, ${placed.changed} trechos corrigidos` : '';
-    change(placed, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.`, index);
-    panels.open('trechos', false);
+    return await promise;
   } catch (error) {
-    ui.result.textContent = error instanceof BridgeError ? error.message : String(error);
+    say(error instanceof BridgeError ? error.message : String(error));
+    return null;
   } finally {
     job = null;
     showProgress(false);
     render();
   }
-});
-
-function showHeard(heard) {
-  const percent = Math.round(heard * 100);
-  ui.progressBar.style.width = `${percent}%`;
-  ui.result.textContent = heard < 1 ? `Ouvindo: ${percent}%` : 'Calculando os tempos…';
 }
+
+ui.compute.addEventListener('click', async () => {
+  const index = doc.current;
+  const { range, timing, timeSignature } = song();
+  if (timing && !window.confirm('Os tempos atuais serão substituídos pelos calculados. Continuar?')) return;
+  ui.compute.disabled = true;
+  const result = await listenTo(range, index, (text) => {
+    ui.result.textContent = text;
+  });
+  if (!result) return;
+  const placed = placeAndRepair(newModel(result), timeSignature);
+  const seconds = (result.millis / 1000).toFixed(1).replace('.', ',');
+  const fixed = placed.changed > 0 ? `, ${placed.changed} trechos corrigidos` : '';
+  change(placed, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.`, index);
+  panels.open('trechos', false);
+});
 
 function showProgress(visible) {
   ui.cancel.hidden = !visible;
   ui.progress.hidden = !visible;
   ui.progressBar.style.width = '0';
-  if (visible) ui.result.textContent = 'Ouvindo…';
 }
 
 ui.cancel.addEventListener('click', () => {
@@ -696,11 +808,108 @@ ui.repair.addEventListener('click', () => {
 ui.undo.addEventListener('click', undo);
 document.addEventListener('keydown', (event) => {
   const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z' && !typing && doc) {
+  if (typing || !doc) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     undo();
+  } else if (event.key === 'Escape' && view.sel) {
+    event.preventDefault();
+    clearSelection();
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && !ui.selDelete.disabled) {
+    event.preventDefault();
+    deleteSelection();
   }
 });
+
+// ---------------------------------------------------------------------------
+// Painel 2: os compassos selecionados
+
+/**
+ * Uma operação de selection.js nos tempos da música em edição: os tempos novos entram no histórico
+ * (o modelo fica, sem as estimativas antigas), null não muda nada e { error } só avisa.
+ */
+function editSelection(result, note, index = doc.current) {
+  if (!result) return;
+  if (result.error) {
+    view.selNote = `${result.error} Nada mudou.`;
+    renderSelection();
+    return;
+  }
+  const { model } = doc.songs[index];
+  view.selNote = note;
+  change({ timing: result, model: model && { ...model, estimated: [] } }, '', index);
+}
+
+const selected = () => ({ ...view.sel, timing: song().timing });
+
+function applyBpm() {
+  const { from, to, timing } = selected();
+  const bpm = Number(ui.selBpm.value.replace(',', '.'));
+  editSelection(withTempo(timing, from, to, bpm), `${measuresText(from, to)} agora a ♩ ${Math.round(bpm)}.`);
+}
+
+function deleteSelection() {
+  const { from, to, timing } = selected();
+  const result = withoutSelection(timing, from, to);
+  if (!result.error) view.sel = null;
+  editSelection(result, `${measuresText(from, to)}: os tempos saíram da grade.`);
+}
+
+async function recalcSelection() {
+  if (job?.selection) {
+    bridge.cancel(job.id);
+    return;
+  }
+  const index = doc.current;
+  const { from, to, timing } = selected();
+  const { range } = song();
+  const say = (text) => {
+    view.selNote = text;
+    renderSelection();
+  };
+  const result = await listenTo(listenSpan(timing, from, to, range), index, say, { from, to });
+  if (!result) return;
+  // Os tempos de agora (a música pode ter mudado durante a escuta).
+  const now = doc.songs[index].timing;
+  const done = to === measuresOf(timing).filter((m) => m.index >= 0).length - 1 ? `do compasso ${from + 1} ao fim` : measuresText(from, to);
+  editSelection(relistened(now, from, to, newModel(result).beats), `Ouvido de novo: ${done}.`, index);
+}
+
+ui.selClear.addEventListener('click', clearSelection);
+ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.sel)));
+ui.selApply.addEventListener('click', applyBpm);
+ui.selBpm.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    applyBpm();
+  }
+});
+ui.selRecalc.addEventListener('click', recalcSelection);
+ui.selMeters.addEventListener('click', (event) => {
+  const meter = event.target.closest('[data-meter]')?.dataset.meter;
+  if (!meter) return;
+  const { from, timing } = selected();
+  editSelection(withMeterFrom(timing, from, meter), `A partir do compasso ${from + 1}, ${meter}.`);
+});
+ui.selFree.addEventListener('click', () => {
+  const { from, to, timing } = selected();
+  const result = withFree(timing, from, to);
+  const on = result.freeMeasures.length > timing.freeMeasures.length;
+  editSelection(result, on ? `${measuresText(from, to)} livre: sem andamento e sem metrônomo.` : `${measuresText(from, to)} deixou de ser livre.`);
+});
+ui.selDelete.addEventListener('click', deleteSelection);
+// A linha de baixo da barra explica o botão em foco ou sob o mouse.
+for (const [control, scope] of [
+  [ui.selApply, 'apply'],
+  [ui.selBpm, 'apply'],
+  [ui.selRecalc, 'recalc'],
+  [ui.selMeters, 'meter'],
+  [ui.selFree, 'free'],
+  [ui.selDelete, 'delete'],
+]) {
+  for (const name of ['mouseenter', 'focusin']) control.addEventListener(name, () => renderSelection(scope));
+  for (const name of ['mouseleave', 'focusout']) control.addEventListener(name, () => renderSelection());
+}
 
 ui.conclude.addEventListener('click', () => {
   history.clear();
