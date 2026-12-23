@@ -1029,10 +1029,21 @@ ui.compute.addEventListener('click', async () => {
 });
 
 
+/** O que se perde ao trocar o rascunho, em palavras ('trechos, tempos e cifras'), ou '' se não há nada. */
+function draftWork(songs) {
+  const kinds = [
+    ['trechos', (item) => item.range],
+    ['títulos', (item) => item.title || item.artist || item.key],
+    ['tempos', (item) => item.timing],
+    ['cifras', (item) => item.cifra?.chords.length],
+  ].filter(([, has]) => songs.some(has)).map(([name]) => name);
+  return kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} e ${kinds.at(-1)}` : kinds.join('');
+}
+
 /** Troca as músicas do rascunho pelas do acervo, com os tempos de cada uma. */
 ui.importButton.addEventListener('click', async () => {
-  const worked = doc.songs.some((item) => item.timing);
-  if (worked && !window.confirm('As músicas e os tempos do rascunho serão trocados pelos do acervo. Continuar?')) return;
+  const lost = draftWork(doc.songs);
+  if (lost && !window.confirm(`O rascunho será trocado pela versão do acervo: ${lost} saem, e o Desfazer não volta. Trazer do acervo?`)) return;
   try {
     const document = await loadFromAcervo(doc.videoId);
     const { songs, transcriber, version } = document;
