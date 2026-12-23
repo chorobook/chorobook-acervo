@@ -1714,9 +1714,11 @@ input:focus-visible,
   margin-bottom: 8px;
 }
 
-/* A grade em leitura vem do vendor (reading.css), a mesma da extensão; aqui, só a altura. */
+/* A grade em leitura vem do vendor (reading.css), a mesma da extensão; aqui, a altura e a largura:
+   mesmo com a largura total, a grade fica do tamanho de antes (8 compassos por linha), à esquerda. */
 #r-sheet {
   --cby-sheet-height: 460px;
+  max-width: 1132px;
 }
 
 .rissues {

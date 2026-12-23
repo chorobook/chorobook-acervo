@@ -360,6 +360,7 @@ const playerBar = new PlayerBar({
     metronome.toggle();
     renderPlayer();
   },
+  onMute: toggleMute,
   onSpeed: (rate) => {
     player.setRate(rate);
     view.rate = rate;
@@ -574,7 +575,7 @@ function onPlayerChange() {
   }
   // Os avisos chegam várias vezes por segundo tocando; a tela só depende da duração e do título
   // (a posição e o play vão a cada quadro).
-  const seen = `${player.duration}|${player.title}`;
+  const seen = `${player.duration}|${player.title}|${player.muted}`;
   if (seen === playerSeen) return;
   playerSeen = seen;
   render();
@@ -946,6 +947,11 @@ function span() {
   return view.mode === 'all' || !range ? { from: 0, to: videoDuration() } : range;
 }
 
+function toggleMute() {
+  player.setMuted(!player.muted);
+  renderPlayer();
+}
+
 function renderPlayer() {
   playerBar.render({
     mode: view.mode,
@@ -954,6 +960,7 @@ function renderPlayer() {
     duration: player.duration,
     loop: view.loop,
     metronome: metronome.on,
+    muted: player.muted,
     rate: view.rate,
     parts: playerParts(),
   });
@@ -1195,6 +1202,12 @@ document.addEventListener('keydown', (event) => {
   if (event.code === 'Space' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]')) {
     event.preventDefault();
     if (!event.repeat) togglePlay();
+    return;
+  }
+  // M: tira ou devolve o som do vídeo, como no YouTube.
+  if (event.key.toLowerCase() === 'm' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    toggleMute();
     return;
   }
   // ← e →: 5 s para trás e para a frente, como no YouTube (a trilha do player, em foco, já trata).
