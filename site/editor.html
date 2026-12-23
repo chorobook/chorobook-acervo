@@ -44,7 +44,11 @@
             <button id="add-song" class="tab-add" type="button" aria-label="Adicionar música" title="Adicionar música: no espaço livre depois da última ou no maior que sobrar"><span data-icon="plus" data-size="16"></span></button>
           </div>
           <div class="state" role="group" aria-label="Situação do vídeo">
-            <button id="send" class="btn send" type="button" aria-haspopup="dialog" disabled><span id="send-icon" class="send__icon"></span><span id="send-text">Enviar ao acervo</span></button>
+            <div class="state__actions">
+              <button id="preview" class="btn send" type="button" disabled><span data-icon="video" data-size="16"></span>Prévia no YouTube</button>
+              <button id="send" class="btn send" type="button" aria-haspopup="dialog" disabled><span id="send-icon" class="send__icon"></span><span id="send-text">Enviar ao acervo</span></button>
+            </div>
+            <p id="preview-note" class="small muted preview-note" role="status"></p>
             <div class="state__line">
               <span id="state-text" class="state__text" aria-live="polite"></span>
               <button id="discard" class="link" type="button" hidden>Descartar o rascunho</button>
@@ -294,9 +298,7 @@
                   <button type="button" data-size="full" title="Completa: todos os compassos, na ordem do vídeo (para conferir)">Completa</button>
                   <button type="button" data-size="compact" title="Compacta: como num caderno de cifras, com ritornelos, casas e partes repetidas uma vez só">Compacta</button>
                 </div>
-                <button id="r-preview" class="btn btn--small" type="button"><span data-icon="video" data-size="14"></span>Prévia no YouTube</button>
               </div>
-              <p id="r-preview-note" class="small muted rpreview-note" role="status"></p>
               <div id="r-sheet"></div>
               <div id="r-issues" class="rissues" role="region" aria-label="Pontos a conferir">
                 <strong id="r-issues-title" class="rissues__title"></strong>

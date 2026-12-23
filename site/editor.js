@@ -102,6 +102,8 @@ const ui = {
   tabs: byId('song-tabs'),
   addSong: byId('add-song'),
   send: byId('send'),
+  preview: byId('preview'),
+  previewNote: byId('preview-note'),
   sendText: byId('send-text'),
   sendIcon: byId('send-icon'),
   envioBar: byId('envio-bar'),
@@ -207,8 +209,6 @@ const ui = {
   rArea: byId('r-area'),
   rStats: byId('r-stats'),
   rSizes: byId('r-sizes'),
-  rPreview: byId('r-preview'),
-  rPreviewNote: byId('r-preview-note'),
   rSuggest: byId('r-suggest'),
   rViewHint: byId('r-view-hint'),
   rSheet: byId('r-sheet'),
@@ -706,11 +706,7 @@ function renderExt(missing = false) {
     : missing
       ? 'A extensão do ChoroBook não respondeu: instale ou atualize, e recarregue a página.'
       : 'Procurando a extensão…';
-  ui.rPreview.disabled = !bridge.canPreview;
-  ui.rPreview.title = bridge.canPreview
-    ? 'Abre o vídeo no YouTube com esta cifra na extensão, como o leitor vai ver. Só neste computador: nada é publicado.'
-    : 'Precisa da extensão do ChoroBook atualizada';
-  if (doc) renderSong();
+  render();
 }
 
 const clockOfDate = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -750,6 +746,13 @@ function renderTop() {
   ui.send.title = pending.length
     ? `Para enviar, falta concluir o tempo, as cifras e a revisão de ${pending.join(', ')}.`
     : 'Baixar o arquivo e abrir o formulário de envio do acervo';
+  const computed = doc.songs.some((item) => item.timing && item.range);
+  ui.preview.disabled = job !== null || !bridge.canPreview || !computed;
+  ui.preview.title = !bridge.canPreview
+    ? 'Precisa da extensão do ChoroBook atualizada'
+    : !computed
+      ? 'Calcule uma música primeiro: a prévia mostra os compassos e as cifras dela no YouTube'
+      : 'Abre o vídeo no YouTube com esta cifra na extensão, como o leitor vai ver. Só neste computador: nada é publicado.';
   const done = doc.songs.length - pending.length;
   const progress =
     doc.songs.length > 1
@@ -1948,18 +1951,18 @@ const watchUrl = (videoId, from) => `https://www.youtube.com/watch?v=${encodeURI
 
 /** Manda as músicas calculadas para a extensão e abre o vídeo no YouTube, onde ela as mostra. */
 async function previewOnYoutube() {
-  ui.rPreviewNote.textContent = '';
+  ui.previewNote.textContent = '';
   try {
     const songs = doc.songs.filter((item) => item.timing && item.range);
     await bridge.preview(chartDocument(doc.videoId, songs, doc.transcriber, doc.acervoVersion));
     window.open(watchUrl(doc.videoId, song().range?.from ?? 0), '_blank', 'noopener');
-    ui.rPreviewNote.textContent = 'Prévia aberta numa aba nova. Mudou algo aqui? Clique de novo para atualizar.';
+    ui.previewNote.textContent = 'Prévia aberta numa aba nova. Mudou algo aqui? Clique de novo para atualizar.';
   } catch (error) {
-    ui.rPreviewNote.textContent = `Não deu para abrir a prévia: ${error.message}`;
+    ui.previewNote.textContent = `Não deu para abrir a prévia: ${error.message}`;
   }
 }
 
-ui.rPreview.addEventListener('click', previewOnYoutube);
+ui.preview.addEventListener('click', previewOnYoutube);
 ui.rSizes.addEventListener('click', (event) => {
   const size = event.target.closest('button')?.dataset.size;
   if (!size || (size === 'compact') === rview.compact) return;
