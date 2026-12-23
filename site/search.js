@@ -28,7 +28,7 @@ export function select(charts, { query = '', key = '', time = '', letter = '', o
     if (key && chart.key !== key) return false;
     if (time && chart.timeSignature !== time) return false;
     if (letter && initialOf(chart.title) !== letter) return false;
-    const text = fold(`${chart.title} ${(chart.composers ?? []).join(' ')} ${chart.artist} ${chart.transcriber}`);
+    const text = fold(`${chart.title} ${(chart.composers ?? []).join(' ')} ${chart.artist} ${chart.transcriber} ${(chart.revisers ?? []).join(' ')}`);
     return words.every((word) => text.includes(word));
   });
   const byTitle = (a, b) => songName(a.title).localeCompare(songName(b.title), 'pt');

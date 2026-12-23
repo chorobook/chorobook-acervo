@@ -9,7 +9,7 @@ const SONG_FIELDS = ['title', 'composers', 'artist', 'key', 'range', 'timeSignat
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
  * devolve o instante salvo, ou null se não deu.
  */
-export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0 }) {
+export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '' }) {
   const savedAt = new Date().toISOString();
   const draft = {
     version: DRAFT_VERSION,
@@ -17,6 +17,8 @@ export function saveDraft(storage, videoId, { songs, current, transcriber = '', 
     current,
     transcriber,
     acervoVersion,
+    revisers,
+    reviser,
     songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
   };
   try {
@@ -52,7 +54,7 @@ function readSong(song) {
   };
 }
 
-/** O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion }), ou null se não houver um válido. */
+/** O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion, revisers, reviser }), ou null se não houver um válido. */
 export function loadDraft(storage, videoId) {
   let draft;
   try {
@@ -71,6 +73,8 @@ export function loadDraft(storage, videoId) {
     current,
     transcriber: typeof draft.transcriber === 'string' ? draft.transcriber : '',
     acervoVersion: Number.isInteger(draft.acervoVersion) ? draft.acervoVersion : 0,
+    revisers: Array.isArray(draft.revisers) ? draft.revisers.filter((name) => typeof name === 'string') : [],
+    reviser: typeof draft.reviser === 'string' ? draft.reviser : '',
   };
 }
 

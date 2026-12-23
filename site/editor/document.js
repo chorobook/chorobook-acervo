@@ -7,10 +7,10 @@ const STAGES = ['tempo', 'chart', 'review'];
 
 /**
  * Monta e valida o documento com as músicas do editor ({ title, composers, artist, key, range, timing, cifra,
- * completed }, em ordem; `cifra` opcional), quem transcreveu e a versão; lança erro com o motivo se
- * algo não estiver no formato.
+ * completed }, em ordem; `cifra` opcional), quem transcreveu, a versão e quem corrigiu; lança erro com o
+ * motivo se algo não estiver no formato.
  */
-export function chartDocument(videoId, songs, transcriber = '', version = 0) {
+export function chartDocument(videoId, songs, transcriber = '', version = 0, revisers = []) {
   const toSong = ({ title, composers = [], artist = '', key = '', range, timing, cifra, completed = [] }) => ({
     ...emptySong(title, timing.timeSignature),
     composers,
@@ -25,7 +25,7 @@ export function chartDocument(videoId, songs, transcriber = '', version = 0) {
     ...(cifra && { parts: cifra.parts, chords: cifra.chords, endings: cifra.endings }),
     completed: STAGES.filter((stage) => completed.includes(stage)),
   });
-  return parseChart({ ...emptyDocument(videoId), transcriber, version, songs: songs.map(toSong) });
+  return parseChart({ ...emptyDocument(videoId), transcriber, revisers, version, songs: songs.map(toSong) });
 }
 
 export const documentFileName = (videoId) => `${videoId}.chart.json`;

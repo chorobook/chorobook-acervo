@@ -32,8 +32,8 @@ export function rememberExport(storage, videoId, record) {
  * O que enviar: o documento com a versão nova, o nome do arquivo, se é igual ao último enviado
  * (`unchanged`) e o registro a lembrar depois de baixar. Lança erro se o documento não valida.
  */
-export function prepareSend({ videoId, songs, transcriber, acervoVersion }, last, now = new Date()) {
-  const draft = chartDocument(videoId, songs, transcriber, acervoVersion);
+export function prepareSend({ videoId, songs, transcriber, acervoVersion, revisers = [] }, last, now = new Date()) {
+  const draft = chartDocument(videoId, songs, transcriber, acervoVersion, revisers);
   const { version, unchanged } = nextExport(draft, last);
   const document = { ...draft, version };
   return {

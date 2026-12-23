@@ -4,6 +4,7 @@ import { startDemo } from './demo.js';
 import { buildFeatured } from './featured.js';
 import { buildNews } from './news.js';
 import { lettersOf, namesText, pageOf, select, songName, valuesOf } from './search.js';
+import { creditText } from './vendor/chorobook.js';
 
 /** Músicas por página da lista. */
 const PER_PAGE = 25;
@@ -61,7 +62,9 @@ function row(chart) {
   // No celular, a coluna do compositor some: ele vem embaixo do nome.
   if (chart.composers?.length) name.append(el('span', 'songs__composer', namesText(chart.composers)));
   const date = new Date(chart.updatedAt).toLocaleDateString('pt-BR');
-  const details = [chart.artist, `transcrição de ${chart.transcriber}, ${date}`].filter(Boolean).join(' · ');
+  // Quem transcreveu fica sempre; quem corrigiu vem depois (índices antigos não têm revisers).
+  const credit = creditText({ transcriber: chart.transcriber, revisers: chart.revisers ?? [] });
+  const details = [chart.artist, credit && `${credit}, ${date}`].filter(Boolean).join(' · ');
   name.append(el('span', 'songs__detail', details));
   const play = videoLink(chart, 'button button--dark button--small', 'Tocar');
   play.prepend(playIcon(12));

@@ -1805,6 +1805,11 @@ input:focus-visible,
   border-radius: 10px;
 }
 
+/* O nome da música: da largura da caixa de quem compôs. */
+.rtitle {
+  max-width: 680px;
+}
+
 /* Quem compôs: as etiquetas dos nomes e a busca na lista do acervo, numa caixa só. */
 .rcomposers__box {
   display: flex;

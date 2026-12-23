@@ -27,6 +27,7 @@ export function checkChart(fileName, text) {
   if (fileName !== document.videoId + SUFFIX) errors.push(`o arquivo deve se chamar ${document.videoId}${SUFFIX}.`);
   if (document.transcriber.trim() === '') errors.push('falta quem fez a transcrição.');
   if (document.transcriber.length > MAX_TEXT) errors.push(`"transcriber" passa de ${MAX_TEXT} caracteres.`);
+  for (const name of document.revisers) if (name.length > MAX_TEXT) errors.push(`um nome em "revisers" passa de ${MAX_TEXT} caracteres.`);
   const many = document.songs.length > 1;
   document.songs.forEach((song, i) => {
     for (const error of songErrors(song)) errors.push(many ? `música ${i + 1}: ${error}` : error);

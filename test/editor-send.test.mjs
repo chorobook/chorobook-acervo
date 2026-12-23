@@ -58,3 +58,10 @@ test('envio: formulário do GitHub preenchido', () => {
   assert.equal(fix.searchParams.get('title'), 'Correção: Ingênuo, Conjunto');
   assert.match(fix.searchParams.get('notas'), /^Correção de uma transcrição/);
 });
+
+test('a correção leva quem corrigiu no documento, sem tirar o autor', () => {
+  const sent = prepareSend({ ...input, acervoVersion: 3, revisers: ['Bruno', 'Carla'] }, null);
+  assert.equal(sent.document.transcriber, 'Ana');
+  assert.deepEqual(sent.document.revisers, ['Bruno', 'Carla']);
+  assert.equal(sent.document.version, 4);
+});
