@@ -918,7 +918,7 @@ function signature(meter, className, parent) {
 // src/reading/chord.ts
 var musical = (accidental) => accidental === "b" || accidental === "♭" ? "♭" : accidental === "" ? "" : "♯";
 function chordParts(name) {
-  const match = name.trim().match(/^([A-G])([#b♯♭]?)([^/\s]*)(?:\/([A-G])([#b♯♭]?))?$/);
+  const match = name.trim().match(/^([A-G])([#b♯♭]?)(\S*?)(?:\/([A-G])([#b♯♭]?))?$/);
   if (!match) return null;
   const [, root, accidental, quality, bassRoot, bassAccidental] = match;
   return {
