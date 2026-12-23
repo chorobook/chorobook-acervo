@@ -674,19 +674,6 @@ input:focus-visible,
   color: var(--ground);
 }
 
-.progress {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--raised);
-  overflow: hidden;
-}
-
-#progress-bar {
-  width: 0;
-  height: 100%;
-  background: var(--accent);
-}
-
 .result {
   font-size: 14px;
   color: var(--soft);
@@ -2274,4 +2261,84 @@ input:focus-visible,
 
 .send__icon {
   display: inline-flex;
+}
+
+/* Calculando: janela modal com o andamento */
+/* Embaixo, perto da barra do player: o vídeo que está sendo ouvido fica à vista. */
+.busy {
+  width: min(420px, calc(100vw - 32px));
+  inset: auto 0 132px;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.busy::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.busy__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 22px 18px;
+  text-align: center;
+}
+
+.busy__body .small {
+  margin: 0;
+}
+
+.busy__spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid var(--raised);
+  border-top-color: var(--accent);
+  animation: busy-spin 0.9s linear infinite;
+}
+
+@keyframes busy-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy__spinner { animation-duration: 3s; }
+}
+
+.busy__text {
+  margin: 0;
+  min-height: 1.4em;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.busy__track {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.busy__track > div {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  transition: width 200ms linear;
+}
+
+/* Sem medida: uma faixa que vai e volta */
+.busy__track--waiting > div {
+  width: 30%;
+  animation: busy-wait 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes busy-wait {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(333%); }
 }

@@ -29,6 +29,7 @@ import {
 import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
 import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
+import { Busy } from './editor/busy.js';
 import { History } from './editor/history.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
@@ -113,12 +114,9 @@ const ui = {
   songStatus: byId('song-status'),
   compute: byId('compute'),
   computeText: byId('compute-text'),
-  cancel: byId('cancel'),
   importButton: byId('import'),
   noAcervo: byId('no-acervo'),
   removeSong: byId('remove-song'),
-  progress: byId('progress'),
-  progressBar: byId('progress-bar'),
   result: byId('result'),
   noGrid: byId('no-grid'),
   frozen: byId('frozen'),
@@ -320,6 +318,14 @@ const VIEW_HINTS = {
 };
 /** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
 let job = null;
+/** Cancelar pedido antes de a escuta começar (enquanto o vídeo se prepara). */
+let cancelRequested = false;
+const busy = new Busy(byId('busy'), {
+  onCancel: () => {
+    cancelRequested = true;
+    if (job) bridge.cancel(job.id);
+  },
+});
 let handshake = 0;
 /** Duração e título do vídeo da última vez que a tela foi redesenhada por um aviso do player. */
 let playerSeen = '';
@@ -934,29 +940,40 @@ ui.meters.addEventListener('click', (event) => {
  * `say` mostra o andamento e os erros. Devolve o resultado da ponte, ou null.
  */
 async function listenTo(span, index, say, selection = undefined) {
-  say('Preparando o vídeo…');
-  // O clique libera o som; o player precisa ter tocado no trecho para a extensão ouvir.
-  if (!(await player.cue(Math.max(0, span.from - 1)))) {
-    say('O vídeo não tocou no começo do trecho. Dê play nele uma vez e tente de novo.');
-    return null;
-  }
-  const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
-    const percent = Math.round(heard * 100);
-    ui.progressBar.style.width = `${percent}%`;
-    say(heard < 1 ? `Ouvindo: ${percent}%` : 'Calculando os tempos…');
-  });
-  job = { id, index, selection };
-  showProgress(true);
-  say('Ouvindo…');
-  render();
+  cancelRequested = false;
+  const what = selection ? `${measuresText(selection.from, selection.to)} de ${nameOf(index)}` : nameOf(index);
+  busy.show(selection ? `Ouvindo de novo: ${what}` : `Calculando ${what}`);
+  const tell = (text) => {
+    busy.say(text);
+    say(text);
+  };
   try {
+    tell('Preparando o vídeo…');
+    // O clique libera o som; o player precisa ter tocado no trecho para a extensão ouvir.
+    const ready = await player.cue(Math.max(0, span.from - 1));
+    if (cancelRequested) {
+      say('Cancelado.');
+      return null;
+    }
+    if (!ready) {
+      say('O vídeo não tocou no começo do trecho. Dê play nele uma vez e tente de novo.');
+      return null;
+    }
+    const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
+      busy.progress(heard < 1 ? heard : null);
+      tell(heard < 1 ? `Ouvindo: ${Math.round(heard * 100)}% (${formatClock(span.from + heard * (span.to - span.from))} de ${formatClock(span.to)})` : 'Calculando os tempos…');
+    });
+    job = { id, index, selection };
+    busy.progress(0);
+    tell('Ouvindo…');
+    render();
     return await promise;
   } catch (error) {
     say(error instanceof BridgeError ? error.message : String(error));
     return null;
   } finally {
     job = null;
-    showProgress(false);
+    busy.hide();
     render();
   }
 }
@@ -977,15 +994,6 @@ ui.compute.addEventListener('click', async () => {
   panels.open('trechos', false);
 });
 
-function showProgress(visible) {
-  ui.cancel.hidden = !visible;
-  ui.progress.hidden = !visible;
-  ui.progressBar.style.width = '0';
-}
-
-ui.cancel.addEventListener('click', () => {
-  if (job) bridge.cancel(job.id);
-});
 
 /** Troca as músicas do rascunho pelas do acervo, com os tempos de cada uma. */
 ui.importButton.addEventListener('click', async () => {
@@ -1034,7 +1042,7 @@ ui.repair.addEventListener('click', () => {
 ui.undo.addEventListener('click', undo);
 document.addEventListener('keydown', (event) => {
   const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
-  if (typing || !doc || menu.open) return;
+  if (typing || !doc || menu.open || busy.open) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     undo();
