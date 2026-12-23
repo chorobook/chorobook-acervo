@@ -3,7 +3,8 @@
 // barra onde começa ou muda; a casa, num colchete em cima; os acordes no meio, cada um no tempo em
 // que cai (como no linear); embaixo o ♩ (só onde
 // muda) e o número do compasso, pequeno, à direita. Clicar num compasso leva a agulha; tocando, o
-// compasso da agulha acende e a grade rola para ele não ficar escondido.
+// compasso da agulha acende e a grade rola para ele não ficar escondido. Como nas partituras: barra
+// dupla onde a parte muda, barra final no fim e "%" no compasso que repete os acordes do anterior.
 
 import { slotsOf } from './measurebox.js';
 import { partClass } from './partcolor.js';
@@ -69,8 +70,13 @@ export class ReviewSheet {
     if (bar.meter) meterNode(bar.meter, button);
     const body = node('span', 'rbar__body', button);
     node('strong', 'rbar__ending', body, bar.endingStart ? `${bar.ending}.` : '');
+    if (bar.barline) button.classList.add(`rbar--${bar.barline}`);
     const chords = node('span', bar.chords ? 'rbar__chords' : 'rbar__chords rbar__chords--empty', body, bar.chords ? '' : '·');
-    if (bar.chords) {
+    if (bar.repeat) {
+      chords.classList.add('rbar__chords--repeat');
+      chords.textContent = '%';
+      chords.title = `Os mesmos acordes do compasso ${bar.index}: ${bar.chords}`;
+    } else if (bar.chords) {
       chords.title = bar.chords;
       for (const { name } of slotsOf(bar.beats, bar.marks)) node('span', 'rbar__chord', chords, name);
     }

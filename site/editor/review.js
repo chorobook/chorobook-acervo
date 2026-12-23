@@ -141,7 +141,8 @@ export function reviewOf({ timing, cifra }, transcriber, statuses) {
  * A música em leitura: uma linha por parte (sem cifra, por trecho de mesma fórmula). Cada compasso:
  * { index, start, chords, bpm (o ♩ só onde muda), meter (onde começa, muda, é livre ou volta de um
  * livre), ending e endingStart (a casa e se ela começa ali), beats e marks (os acordes com o tempo
- * em que caem, para a trilha linear) }.
+ * em que caem, para a trilha linear), barline ('double' onde a parte muda, 'final' no último, ou
+ * null) e repeat (os mesmos acordes do anterior na mesma linha: a grade mostra "%") }.
  */
 export function readingLines({ timing, cifra }) {
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
@@ -159,10 +160,16 @@ export function readingLines({ timing, cifra }) {
     const part = parts.findLast((p) => p.start <= m && m < p.end);
     return part ? { key: `p${part.start}`, label: part.name, part: part.label } : { key: `-${parts.findLast((p) => p.start <= m)?.start ?? -1}`, label: '—', part: null };
   };
+  const marksOf = (m) => (cifra?.chords ?? []).filter((c) => c.measure === m).map(({ beat, name }) => ({ beat, name }));
+  const sameAs = (a, b) => a.length === b.length && a.every((x, k) => x.beat === b[k].beat && x.name === b[k].name);
+  // Barra dupla onde a parte muda (o próximo compasso é de outra parte), final no último.
+  const changesAfter = (m) => parts.some((p) => p.start === m + 1 || p.end === m + 1);
   const lines = [];
   measures.forEach((measure, m) => {
     const line = lineOf(m);
-    if (lines.at(-1)?.key !== line.key) lines.push({ ...line, bars: [] });
+    const first = lines.at(-1)?.key !== line.key;
+    if (first) lines.push({ ...line, bars: [] });
+    const marks = marksOf(m);
     const previousFree = m > 0 && measures[m - 1].free;
     const showMeter = m === 0 || measure.meter !== null || measure.free || previousFree;
     const ending = endingAt(m);
@@ -175,7 +182,10 @@ export function readingLines({ timing, cifra }) {
       ending,
       endingStart: ending > 0 && endingAt(m - 1) !== ending,
       beats: beatsOf[m],
-      marks: (cifra?.chords ?? []).filter((c) => c.measure === m).map(({ beat, name }) => ({ beat, name })),
+      marks,
+      barline: m === count - 1 ? 'final' : changesAfter(m) ? 'double' : null,
+      // Os mesmos acordes do compasso anterior, na mesma linha: a grade mostra "%".
+      repeat: !first && marks.length > 0 && beatsOf[m] === beatsOf[m - 1] && sameAs(marks, marksOf(m - 1)),
     });
   });
   return lines.map(({ key, ...line }) => line);

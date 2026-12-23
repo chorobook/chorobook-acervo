@@ -70,6 +70,7 @@ export class ReviewTrack {
     const cell = node('div', 'cbar');
     if (bar.part !== null) cell.classList.add('cbar--in-part', partClass(bar.part));
     if (bar.partStart) cell.classList.add('cbar--part-start');
+    if (bar.barline) cell.classList.add(`cbar--${bar.barline}`);
     const head = node('span', 'cbar__head', cell);
     node('span', 'cbar__num', head, String(bar.index + 1));
     if (bar.ending) {
