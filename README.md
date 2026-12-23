@@ -12,9 +12,9 @@ No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preench
 
 Ninguém publica sozinho: o envio vira uma issue, e só quem tem permissão de escrita põe o arquivo na `main`.
 
-1. Quando a issue do formulário é aberta ou editada, a automação **Envio** (`scripts/envio.mjs`) baixa o arquivo anexado, confere como o `npm run validate` confere e, se estiver certo, põe em `charts/` num branch `envio/<nº da issue>` e abre um PR para a `main`. Ela comenta na issue o resultado e o link **avaliar no editor**. Envio sem arquivo, inválido ou de quem já tem 3 abertos é fechado com a explicação; quem envia pela primeira vez ganha o rótulo `primeiro envio`.
+1. Escolha um envio e rode a automação **Envio** com o número da issue: no GitHub, Actions → Envio → *Run workflow*, ou `gh workflow run envio.yml -f issue=<nº>`. Ela só roda quando você manda, para você escolher quantos envios avaliar. A automação (`scripts/envio.mjs`) baixa o arquivo anexado, confere como o `npm run validate` confere e, se estiver certo, põe em `charts/` num branch `envio/<nº da issue>` e abre um PR para a `main`. Ela comenta na issue o resultado e o link **avaliar no editor**. Envio sem arquivo, inválido ou de quem já tem 3 abertos é fechado com a explicação; quem envia pela primeira vez ganha o rótulo `primeiro envio`.
 2. Abra o link: o editor traz o envio já completo (`editor.html?v=<vídeo>&envio=<nº>`), num rascunho separado dos seus. Ouça e confira cada painel.
-3. Para publicar, faça o merge do PR: a página é publicada sozinha. Para recusar, feche o PR e a issue com um comentário. Para corrigir antes, reabra a etapa no editor, ajuste, clique em **Baixar o arquivo** e ponha o arquivo no branch do envio.
+3. Para publicar, faça o merge do PR: a página é publicada sozinha. Para recusar, feche o PR e a issue com um comentário. Para corrigir antes, reabra a etapa no editor, ajuste, clique em **Baixar o arquivo** e ponha o arquivo no branch do envio. Se quem enviou trocar o arquivo editando a issue, rode a automação de novo: o branch e o PR são atualizados.
 
 Há uma transcrição por vídeo: uma correção substitui o arquivo. Quem usa git também pode pôr o arquivo em `charts/` e fazer o commit na `main`, direto ou por pull request.
 

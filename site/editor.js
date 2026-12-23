@@ -332,8 +332,8 @@ const nameOf = (index) => songName(doc.songs, index);
 const tempoDone = (item = song()) => item.completed.includes('tempo');
 const cifraDone = (item = song()) => item.completed.includes('chart');
 const reviewDone = (item = song()) => item.completed.includes('review');
-/** Pronta para o acervo: o tempo e a revisão concluídos (as cifras são opcionais). */
-const songReady = (item) => tempoDone(item) && reviewDone(item);
+/** Pronta para o acervo: tempo, cifras e revisão concluídos. */
+const songReady = (item) => tempoDone(item) && cifraDone(item) && reviewDone(item);
 /** Sem as etapas dadas (e sem a revisão, que depende delas). */
 const without = (...stages) => song().completed.filter((stage) => !stages.includes(stage) && stage !== 'review');
 const videoDuration = () => player.duration ?? Math.max(0, ...doc.songs.map((item) => item.range?.to ?? 0));
@@ -628,7 +628,7 @@ function songTab(item, index) {
   if (songReady(item)) {
     const done = document.createElement('span');
     done.className = 'tab__done';
-    done.setAttribute('aria-label', 'tempo e revisão concluídos');
+    done.setAttribute('aria-label', 'tempo, cifras e revisão concluídos');
     done.append(icon('check', 12, 3));
     tab.append(done);
   }
@@ -649,7 +649,7 @@ function renderTop() {
   // Na moderação, baixar vale a qualquer momento depois que o envio chegou; enviar pede tudo concluído.
   ui.send.disabled = job !== null || (doc.envio ? !doc.songs.every((item) => item.timing) : pending.length > 0);
   ui.send.title = pending.length
-    ? `Para enviar, falta concluir o tempo e a revisão de ${pending.join(', ')}.`
+    ? `Para enviar, falta concluir o tempo, as cifras e a revisão de ${pending.join(', ')}.`
     : 'Baixar o arquivo e abrir o formulário de envio do acervo';
   const done = doc.songs.length - pending.length;
   const progress =
@@ -1571,7 +1571,7 @@ function renderReview() {
   ui.rDone.hidden = !done;
   ui.rDoneText.textContent = `Revisão de ${nameOf(doc.current)} concluída. Os dados estão travados.`;
   ui.rConclude.textContent = `Concluir a revisão de ${nameOf(doc.current)}`;
-  ui.rConclude.disabled = !tempoDone();
+  ui.rConclude.disabled = !tempoDone() || !cifraDone();
   if (!timing) {
     ui.rHint.textContent = '';
     panels.set('revisao', { done: false, summary: `${nameOf(doc.current)} · depois de calcular o tempo` });
@@ -1582,15 +1582,8 @@ function renderReview() {
   renderReviewView(readingLines(current));
   ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   renderIssues(issues);
-  const names = Object.fromEntries(META_FIELDS);
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
-  ui.rHint.textContent = !tempoDone()
-    ? `Conclua o tempo de ${nameOf(doc.current)} antes.`
-    : missing.length
-      ? `Falta preencher: ${missing.map((field) => names[field]).join(', ')}.`
-      : issues.length
-        ? `${issues.length === 1 ? '1 ponto ficou aberto' : `${issues.length} pontos ficaram abertos`}: dá para concluir mesmo assim.`
-        : 'Tudo certo para concluir.';
+  ui.rHint.textContent = reviewHint(missing, issues);
   const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
   panels.set('revisao', { done, summary: `${nameOf(doc.current)} · ${done ? 'concluída · ' : ''}${stats.slice(0, 2).join(' · ')} · ${open}` });
 }
@@ -1603,6 +1596,19 @@ function renderReviewView(lines) {
   ui.rSheet.hidden = linear;
   ui.rTrack.hidden = !linear;
   (linear ? reviewTrack : reviewSheet).render(lines);
+}
+
+/** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
+function reviewHint(missing, issues) {
+  const name = nameOf(doc.current);
+  if (!tempoDone()) return `Conclua o tempo de ${name} antes.`;
+  if (!cifraDone()) return `Conclua as cifras de ${name} antes: a revisão confere os acordes.`;
+  if (missing.length) {
+    const names = Object.fromEntries(META_FIELDS);
+    return `Falta preencher: ${missing.map((field) => names[field]).join(', ')}.`;
+  }
+  if (issues.length) return `${issues.length === 1 ? '1 ponto ficou aberto' : `${issues.length} pontos ficaram abertos`}: dá para concluir mesmo assim.`;
+  return 'Tudo certo para concluir.';
 }
 
 function renderIssues(issues) {
