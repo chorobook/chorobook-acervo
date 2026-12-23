@@ -170,6 +170,7 @@ export class ChordStrip {
         // A borda na cor da parte do compasso.
         const part = parts.findLast((p) => p.start <= box.index && box.index < p.end);
         if (part) bar.classList.add('cbar--in-part', partClass(part.label));
+        if (part?.start === box.index) bar.classList.add('cbar--part-start');
         bar.type = 'button';
         bar.dataset.index = String(box.index);
         Object.assign(bar.style, { left: `${box.x}px`, width: `${box.width - 2}px` });
