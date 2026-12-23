@@ -1,0 +1,134 @@
+// O player do YouTube embutido, controlado pela API do iframe por postMessage, sem carregar o
+// script do YouTube (a página tem CSP só com 'self'). Mensagens: JSON em texto nos dois sentidos.
+
+export const PLAYER_ORIGIN = 'https://www.youtube-nocookie.com';
+
+/** Estados do player na API do iframe. */
+export const PLAYING = 1;
+/** Não iniciado e carregado sem tocar (-1 e 5). */
+const NOT_STARTED = new Set([-1, 5]);
+
+/** Folga de cue: o aviso de posição do player chega com atraso. */
+const CUE_SLACK_SECONDS = 0.5;
+
+export function embedUrl(videoId, pageOrigin) {
+  const params = new URLSearchParams({ enablejsapi: '1', playsinline: '1', rel: '0', origin: pageOrigin });
+  return `${PLAYER_ORIGIN}/embed/${encodeURIComponent(videoId)}?${params}`;
+}
+
+export class Player {
+  /**
+   * `frameWindow()` devolve o contentWindow do iframe; `onChange` recebe cada mudança de estado.
+   * Quem cria chama `receive` com cada MessageEvent da página.
+   */
+  constructor(frameWindow, onChange = () => {}) {
+    this.frameWindow = frameWindow;
+    this.onChange = onChange;
+    this.reset();
+  }
+
+  /** Para um vídeo novo no iframe. */
+  reset() {
+    this.ready = false;
+    this.state = -1;
+    this.time = 0;
+    this.duration = null;
+    this.author = '';
+    this.title = '';
+    this.rate = 1;
+    this.muted = false;
+  }
+
+  send(message) {
+    this.frameWindow()?.postMessage(JSON.stringify(message), PLAYER_ORIGIN);
+  }
+
+  /** Pede ao player que mande os avisos (chamar no load do iframe, e de novo até ele responder). */
+  listen() {
+    this.send({ event: 'listening', id: 1, channel: 'widget' });
+  }
+
+  command(func, args = []) {
+    this.send({ event: 'command', func, args, id: 1, channel: 'widget' });
+  }
+
+  play() {
+    this.command('playVideo');
+  }
+
+  pause() {
+    this.command('pauseVideo');
+  }
+
+  /** Leva a agulha a `seconds`. Num vídeo que ainda não tocou, seekTo dá play: pausa de novo. */
+  seek(seconds) {
+    this.command('seekTo', [seconds, true]);
+    if (NOT_STARTED.has(this.state)) this.pause();
+  }
+
+  setRate(rate) {
+    this.command('setPlaybackRate', [rate]);
+  }
+
+  /** Tira ou devolve o som do vídeo. */
+  setMuted(muted) {
+    this.command(muted ? 'mute' : 'unMute');
+    this.muted = muted;
+  }
+
+  get playing() {
+    return this.state === PLAYING;
+  }
+
+  /** Trata um aviso do player; devolve true se era dele. */
+  receive(event) {
+    if (event.origin !== PLAYER_ORIGIN || typeof event.data !== 'string') return false;
+    let data;
+    try {
+      data = JSON.parse(event.data);
+    } catch {
+      return false;
+    }
+    if (data?.event === 'onReady') this.ready = true;
+    const info = data?.info;
+    if ((data?.event === 'infoDelivery' || data?.event === 'initialDelivery') && info && typeof info === 'object') {
+      this.ready = true;
+      if (typeof info.currentTime === 'number') this.time = info.currentTime;
+      if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
+      if (typeof info.playbackRate === 'number') this.rate = info.playbackRate;
+      if (typeof info.muted === 'boolean') this.muted = info.muted;
+      if (typeof info.videoData?.title === 'string' && info.videoData.title) this.title = info.videoData.title;
+      // O canal do vídeo: a sugestão de quem toca.
+      if (typeof info.videoData?.author === 'string' && info.videoData.author) this.author = info.videoData.author;
+      if (typeof info.playerState === 'number') {
+        this.state = info.playerState;
+      }
+    } else if (data?.event === 'onStateChange' && typeof data.info === 'number') {
+      this.state = data.info;
+    } else if (data?.event !== 'onReady') {
+      return true;
+    }
+    this.onChange(this);
+    return true;
+  }
+
+  /**
+   * Deixa o vídeo pronto para a extensão ouvir a partir de `seconds`: posiciona pela API do iframe
+   * (só assim o player baixa o trecho; antes do primeiro play nem o vídeo está carregado), toca sem
+   * som até tocar ali e pausa. Devolve false se o player não começou a tempo.
+   */
+  async cue(seconds, { timeout = 15000, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+    const there = () => this.state === PLAYING && this.time >= seconds - CUE_SLACK_SECONDS;
+    const wasMuted = this.muted;
+    this.command('mute');
+    this.command('seekTo', [seconds, true]);
+    this.play();
+    const started = Date.now();
+    while (!there() && Date.now() - started < timeout) await wait(100);
+    this.pause();
+    // O som volta só se estava ligado antes (quem tirou o som no player continua sem).
+    if (!wasMuted) this.command('unMute');
+    this.muted = wasMuted;
+    return there();
+  }
+}

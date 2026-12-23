@@ -1,11 +1,5 @@
 // Gerado pela extensão (npm run acervo:schema). Não edite à mão.
 
-// src/chart/grid.ts
-function measureCount(grid) {
-  const afterPickup = grid.beats.length - grid.pickupBeats;
-  return afterPickup > 0 ? Math.ceil(afterPickup / grid.beatsPerMeasure) : 0;
-}
-
 // src/schema/song.ts
 var SchemaError = class extends Error {
 };
@@ -14,8 +8,13 @@ function isObject(value) {
 }
 
 // src/schema/chart.ts
-var CHART_SCHEMA_VERSION = 1;
+var CHART_SCHEMA_VERSION = 2;
 var STAGES = ["tempo", "chart", "review"];
+function meterAt(song, measure) {
+  let meter = song.timeSignature;
+  for (const change of song.meterChanges) if (change.measure <= measure) meter = change.timeSignature;
+  return meter;
+}
 function normalizeKey(text) {
   const key = text.trim().replace("♭", "b").replace("♯", "#");
   if (key === "") return "";
@@ -28,78 +27,124 @@ function beatsPerMeasure(timeSignature) {
   const beats = Number(timeSignature?.split("/")[0]);
   return Number.isInteger(beats) && beats > 0 ? beats : 2;
 }
+var SIGNATURE = /^\d+\/\d+$/;
 function parseChart(data) {
   if (!isObject(data)) throw new SchemaError("O documento deve ser um objeto JSON.");
   if (data.schemaVersion !== CHART_SCHEMA_VERSION) {
     throw new SchemaError(`Versão de formato não suportada: ${String(data.schemaVersion)}.`);
   }
   if (typeof data.videoId !== "string" || data.videoId === "") throw new SchemaError("Falta o id do vídeo.");
-  if (typeof data.title !== "string") throw new SchemaError('"title" deve ser texto.');
-  if (typeof data.timeSignature !== "string" || !/^\d+\/\d+$/.test(data.timeSignature)) {
-    throw new SchemaError('"timeSignature" deve ser uma fórmula como "2/4".');
+  const transcriber = data.transcriber ?? "";
+  if (typeof transcriber !== "string") throw new SchemaError('"transcriber" deve ser texto.');
+  const version = data.version ?? 0;
+  if (!isNonNegativeInteger(version)) throw new SchemaError('"version" deve ser um inteiro ≥ 0.');
+  const songsData = data.songs;
+  if (!Array.isArray(songsData) || songsData.length === 0) throw new SchemaError('"songs" deve listar pelo menos uma música.');
+  const songs = songsData.map((song, i) => parseSong(song, songsData.length > 1 ? `Música ${i + 1}: ` : ""));
+  for (let i = 1; i < songs.length; i++) {
+    if (songs[i].start < songs[i - 1].end) {
+      throw new SchemaError(`As músicas ${i} e ${i + 1} se sobrepõem: cada uma começa depois do fim da anterior.`);
+    }
   }
+  return { schemaVersion: CHART_SCHEMA_VERSION, videoId: data.videoId, transcriber, version, songs };
+}
+function parseSong(data, where) {
+  const fail = (message) => {
+    throw new SchemaError(where + message);
+  };
+  if (!isObject(data)) return fail("a música deve ser um objeto.");
+  const { title, timeSignature, start, end, pickupBeats } = data;
+  if (typeof title !== "string") return fail('"title" deve ser texto.');
+  if (typeof timeSignature !== "string" || !SIGNATURE.test(timeSignature)) {
+    return fail('"timeSignature" deve ser uma fórmula como "2/4".');
+  }
+  const artist = data.artist ?? "";
+  if (typeof artist !== "string") return fail('"artist" deve ser texto.');
+  const composersData = data.composers ?? [];
+  if (!Array.isArray(composersData) || !composersData.every((name) => typeof name === "string" && name.trim() !== "")) {
+    return fail('"composers" deve ser uma lista de nomes.');
+  }
+  const composers = [...new Set(composersData.map((name) => name.trim()))];
+  const key = typeof (data.key ?? "") === "string" ? normalizeKey(data.key ?? "") : null;
+  if (key === null) return fail('"key" deve ser um tom como "Dm" ou "Bb".');
   const beats = data.beats;
-  if (!Array.isArray(beats) || !beats.every((t) => typeof t === "number" && Number.isFinite(t) && t >= 0)) {
-    throw new SchemaError('"beats" deve ser uma lista de segundos (números não negativos).');
+  if (!Array.isArray(beats) || !beats.every(isSeconds)) {
+    return fail('"beats" deve ser uma lista de segundos (números não negativos).');
   }
   for (let i = 1; i < beats.length; i++) {
-    if (beats[i] <= beats[i - 1]) throw new SchemaError(`"beats" deve ser crescente (posição ${i + 1}).`);
+    if (beats[i] <= beats[i - 1]) fail(`"beats" deve ser crescente (posição ${i + 1}).`);
   }
-  if (!isNonNegativeInteger(data.pickupBeats)) throw new SchemaError('"pickupBeats" deve ser um inteiro ≥ 0.');
-  if (!Array.isArray(data.parts)) throw new SchemaError('"parts" deve ser uma lista.');
+  if (!isSeconds(start) || !isSeconds(end) || end < start) {
+    return fail('"start" e "end" devem ser segundos, com o fim depois do início.');
+  }
+  if (beats.length > 0 && (beats[0] < start || beats.at(-1) > end)) fail('os tempos devem ficar entre "start" e "end".');
+  if (!isNonNegativeInteger(pickupBeats)) return fail('"pickupBeats" deve ser um inteiro ≥ 0.');
+  const changesData = data.meterChanges ?? [];
+  if (!Array.isArray(changesData)) return fail('"meterChanges" deve ser uma lista.');
+  const meterChanges = changesData.map((c, i) => {
+    if (!isObject(c) || !isNonNegativeInteger(c.measure) || c.measure === 0) {
+      return fail(`Mudança de compasso ${i + 1} inválida: "measure" deve ser um inteiro ≥ 1.`);
+    }
+    if (typeof c.timeSignature !== "string" || !SIGNATURE.test(c.timeSignature)) {
+      return fail(`Mudança de compasso ${i + 1} inválida: "timeSignature" deve ser uma fórmula como "3/4".`);
+    }
+    return { measure: c.measure, timeSignature: c.timeSignature };
+  });
+  for (let i = 1; i < meterChanges.length; i++) {
+    if (meterChanges[i].measure <= meterChanges[i - 1].measure) fail('"meterChanges" deve estar em ordem de compasso, sem repetir.');
+  }
+  const freeData = data.freeMeasures ?? [];
+  if (!Array.isArray(freeData) || !freeData.every(isNonNegativeInteger)) {
+    return fail('"freeMeasures" deve listar compassos (inteiros ≥ 0).');
+  }
+  if (!Array.isArray(data.parts)) return fail('"parts" deve ser uma lista.');
   const parts = data.parts.map((p, i) => {
     if (!isObject(p) || typeof p.label !== "string" || p.label === "" || !isNonNegativeInteger(p.startMeasure)) {
-      throw new SchemaError(`Parte ${i + 1} inválida: precisa de "label" e "startMeasure".`);
+      return fail(`Parte ${i + 1} inválida: precisa de "label" e "startMeasure".`);
     }
     if (p.length === void 0) return { label: p.label, startMeasure: p.startMeasure };
-    if (!isNonNegativeInteger(p.length) || p.length === 0) {
-      throw new SchemaError(`Parte ${i + 1} inválida: "length" deve ser um inteiro ≥ 1.`);
-    }
+    if (!isNonNegativeInteger(p.length) || p.length === 0) return fail(`Parte ${i + 1} inválida: "length" deve ser um inteiro ≥ 1.`);
     return { label: p.label, startMeasure: p.startMeasure, length: p.length };
   });
-  if (!Array.isArray(data.chords)) throw new SchemaError('"chords" deve ser uma lista.');
+  if (!Array.isArray(data.chords)) return fail('"chords" deve ser uma lista.');
   const chords = data.chords.map((c, i) => {
     if (!isObject(c) || !isNonNegativeInteger(c.measure) || !isHalfBeat(c.beat) || typeof c.name !== "string") {
-      throw new SchemaError(`Acorde ${i + 1} inválido: precisa de "measure", "beat" e "name".`);
+      return fail(`Acorde ${i + 1} inválido: precisa de "measure", "beat" e "name".`);
     }
     return { measure: c.measure, beat: c.beat, name: c.name };
   });
   const endingsData = data.endings ?? [];
-  if (!Array.isArray(endingsData)) throw new SchemaError('"endings" deve ser uma lista.');
+  if (!Array.isArray(endingsData)) return fail('"endings" deve ser uma lista.');
   const endings = endingsData.map((e, i) => {
     if (!isObject(e) || !isNonNegativeInteger(e.measure) || !isNonNegativeInteger(e.number) || e.number === 0) {
-      throw new SchemaError(`Casa ${i + 1} inválida: precisa de "measure" e "number" (1, 2...).`);
+      return fail(`Casa ${i + 1} inválida: precisa de "measure" e "number" (1, 2...).`);
     }
     return { measure: e.measure, number: e.number };
   });
-  const transcriber = data.transcriber ?? "";
-  if (typeof transcriber !== "string") throw new SchemaError('"transcriber" deve ser texto.');
-  const artist = data.artist ?? "";
-  if (typeof artist !== "string") throw new SchemaError('"artist" deve ser texto.');
-  const key = typeof (data.key ?? "") === "string" ? normalizeKey(data.key ?? "") : null;
-  if (key === null) throw new SchemaError('"key" deve ser um tom como "Dm" ou "Bb".');
-  const version = data.version ?? 0;
-  if (!isNonNegativeInteger(version)) throw new SchemaError('"version" deve ser um inteiro ≥ 0.');
-  const completedData = data.completed ?? [];
-  if (!Array.isArray(completedData) || !completedData.every((c) => STAGES.includes(c))) {
-    throw new SchemaError(`"completed" deve listar etapas (${STAGES.join(", ")}).`);
+  const completed = data.completed ?? [];
+  if (!Array.isArray(completed) || !completed.every((c) => STAGES.includes(c))) {
+    return fail(`"completed" deve listar etapas (${STAGES.join(", ")}).`);
   }
   return {
-    schemaVersion: CHART_SCHEMA_VERSION,
-    videoId: data.videoId,
-    title: data.title,
+    title,
+    composers,
     artist,
     key,
-    transcriber,
-    version,
-    timeSignature: data.timeSignature,
+    start,
+    end,
+    timeSignature,
+    meterChanges,
+    freeMeasures: [...new Set(freeData)].sort((a, b) => a - b),
     beats,
-    pickupBeats: data.pickupBeats,
+    pickupBeats,
     parts,
     chords,
     endings,
-    completed: completedData
+    completed
   };
+}
+function isSeconds(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 function isNonNegativeInteger(value) {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
@@ -107,8 +152,42 @@ function isNonNegativeInteger(value) {
 function isHalfBeat(value) {
   return typeof value === "number" && isNonNegativeInteger(value * 2);
 }
+
+// src/chart/grid.ts
+function gridOf(song) {
+  return {
+    beats: song.beats,
+    beatsPerMeasure: beatsPerMeasure(song.timeSignature),
+    pickupBeats: song.pickupBeats,
+    changes: song.meterChanges.map((c) => ({ measure: c.measure, beatsPerMeasure: beatsPerMeasure(c.timeSignature) })),
+    free: song.freeMeasures
+  };
+}
+function measureOfBeat(index, grid) {
+  let relative = index - grid.pickupBeats;
+  let at = 0;
+  let n = grid.beatsPerMeasure;
+  if (relative >= 0) {
+    for (const change of grid.changes ?? []) {
+      const span = (change.measure - at) * n;
+      if (relative < span) break;
+      relative -= span;
+      at = change.measure;
+      n = change.beatsPerMeasure;
+    }
+  }
+  const whole = Math.floor(relative / n);
+  return { measure: at + whole, beat: relative - whole * n };
+}
+function measureCount(grid) {
+  if (grid.beats.length <= grid.pickupBeats) return 0;
+  return measureOfBeat(grid.beats.length - 1, grid).measure + 1;
+}
 export {
+  CHART_SCHEMA_VERSION,
   beatsPerMeasure,
+  gridOf,
   measureCount,
+  meterAt,
   parseChart
 };

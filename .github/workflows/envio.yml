@@ -1,0 +1,38 @@
+name: Envio
+
+# Prepara para a moderação um envio do formulário "Enviar transcrição": valida o arquivo anexado,
+# abre um PR com ele e comenta o link para avaliar no editor. Ver scripts/envio.mjs.
+# Roda só quando quem modera manda (Actions → Envio → Run workflow, ou
+# gh workflow run envio.yml -f issue=<nº>): assim dá para escolher quais envios avaliar.
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Número da issue do envio
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: envio-${{ inputs.issue }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # O número vai por variável de ambiente, nunca dentro do comando; o script lê a issue pela API.
+      - run: node scripts/envio.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ inputs.issue }}

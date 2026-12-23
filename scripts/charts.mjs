@@ -1,7 +1,7 @@
 // Leitura e validação das transcrições em charts/.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beatsPerMeasure, measureCount, parseChart } from './vendor/chart.mjs';
+import { beatsPerMeasure, gridOf, measureCount, meterAt, parseChart } from './vendor/chart.mjs';
 
 const SUFFIX = '.chart.json';
 const MAX_TEXT = 120;
@@ -10,40 +10,52 @@ const MAX_BYTES = 500_000;
 
 /**
  * Confere um arquivo do acervo. O formato é o da extensão; o acervo exige mais: nome do arquivo,
- * título, transcritor e conteúdo completo.
- * @returns {{ chart: object | null, errors: string[] }}
+ * transcritor e, em cada música, título e conteúdo completo.
+ * @returns {{ document: object | null, errors: string[] }}
  */
 export function checkChart(fileName, text) {
-  if (Buffer.byteLength(text) > MAX_BYTES) return { chart: null, errors: ['arquivo grande demais.'] };
-  let chart;
+  if (Buffer.byteLength(text) > MAX_BYTES) return { document: null, errors: ['arquivo grande demais.'] };
+  let document;
   try {
-    chart = parseChart(JSON.parse(text));
+    document = parseChart(JSON.parse(text));
   } catch (error) {
-    return { chart: null, errors: [error instanceof SyntaxError ? 'não é um JSON válido.' : error.message] };
+    return { document: null, errors: [error instanceof SyntaxError ? 'não é um JSON válido.' : error.message] };
   }
 
   const errors = [];
-  if (!/^[\w-]{11}$/.test(chart.videoId)) errors.push(`"${chart.videoId}" não é um ID de vídeo do YouTube.`);
-  if (fileName !== chart.videoId + SUFFIX) errors.push(`o arquivo deve se chamar ${chart.videoId}${SUFFIX}.`);
-  if (chart.title.trim() === '') errors.push('falta o nome da música.');
-  if (chart.transcriber.trim() === '') errors.push('falta quem fez a transcrição.');
-  for (const field of ['title', 'artist', 'transcriber']) {
-    if (chart[field].length > MAX_TEXT) errors.push(`"${field}" passa de ${MAX_TEXT} caracteres.`);
-  }
+  if (!/^[\w-]{11}$/.test(document.videoId)) errors.push(`"${document.videoId}" não é um ID de vídeo do YouTube.`);
+  if (fileName !== document.videoId + SUFFIX) errors.push(`o arquivo deve se chamar ${document.videoId}${SUFFIX}.`);
+  if (document.transcriber.trim() === '') errors.push('falta quem fez a transcrição.');
+  if (document.transcriber.length > MAX_TEXT) errors.push(`"transcriber" passa de ${MAX_TEXT} caracteres.`);
+  const many = document.songs.length > 1;
+  document.songs.forEach((song, i) => {
+    for (const error of songErrors(song)) errors.push(many ? `música ${i + 1}: ${error}` : error);
+  });
+  return { document, errors };
+}
 
-  const perMeasure = beatsPerMeasure(chart.timeSignature);
-  const measures = measureCount({ beats: chart.beats, beatsPerMeasure: perMeasure, pickupBeats: chart.pickupBeats });
+/** O que falta ou não bate numa música. */
+function songErrors(song) {
+  const errors = [];
+  if (song.title.trim() === '') errors.push('falta o nome da música.');
+  for (const field of ['title', 'artist']) {
+    if (song[field].length > MAX_TEXT) errors.push(`"${field}" passa de ${MAX_TEXT} caracteres.`);
+  }
+  const measures = measureCount(gridOf(song));
   if (measures === 0) errors.push('nenhum compasso marcado.');
-  if (chart.parts.length === 0) errors.push('nenhuma parte marcada.');
-  if (chart.chords.length === 0) errors.push('nenhum acorde.');
+  if (song.parts.length === 0) errors.push('nenhuma parte marcada.');
+  if (song.chords.length === 0) errors.push('nenhum acorde.');
   const outside = (measure) => measure >= measures;
-  if (chart.parts.some((p) => outside(p.startMeasure))) errors.push('há parte depois do último compasso.');
-  if (chart.endings.some((e) => outside(e.measure))) errors.push('há casa depois do último compasso.');
-  if (chart.chords.some((c) => outside(c.measure) || c.beat >= perMeasure)) errors.push('há acorde fora dos compassos.');
-  if (chart.chords.some((c) => c.name.trim() === '' || c.name.length > MAX_CHORD)) {
+  if (song.parts.some((p) => outside(p.startMeasure))) errors.push('há parte depois do último compasso.');
+  if (song.endings.some((e) => outside(e.measure))) errors.push('há casa depois do último compasso.');
+  if (song.meterChanges.some((c) => outside(c.measure))) errors.push('há mudança de compasso depois do último compasso.');
+  if (song.freeMeasures.some(outside)) errors.push('há compasso livre depois do último compasso.');
+  const beatsOf = (measure) => beatsPerMeasure(meterAt(song, measure));
+  if (song.chords.some((c) => outside(c.measure) || c.beat >= beatsOf(c.measure))) errors.push('há acorde fora dos compassos.');
+  if (song.chords.some((c) => c.name.trim() === '' || c.name.length > MAX_CHORD)) {
     errors.push('há acorde vazio ou comprido demais.');
   }
-  return { chart, errors };
+  return errors;
 }
 
 /** Lê a pasta toda. Arquivo com outro nome também é erro: ficaria fora do índice sem ninguém notar. */
@@ -52,7 +64,7 @@ export function readCharts(folder) {
     .filter((name) => name !== '.gitkeep')
     .sort()
     .map((name) => {
-      if (!name.endsWith(SUFFIX)) return { name, chart: null, errors: [`só são aceitos arquivos ${SUFFIX}.`] };
+      if (!name.endsWith(SUFFIX)) return { name, document: null, errors: [`só são aceitos arquivos ${SUFFIX}.`] };
       return { name, ...checkChart(name, readFileSync(join(folder, name), 'utf8')) };
     });
 }

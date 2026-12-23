@@ -6,13 +6,19 @@ Transcrições de choro sincronizadas com vídeos do YouTube, feitas com a exten
 
 ## Enviar ou corrigir
 
-Use os formulários: [enviar transcrição](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml). Quem usa git pode abrir um pull request direto.
+No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml). Quem usa git pode abrir um pull request direto.
 
 ## Para quem mantém
 
-1. Baixe o arquivo do envio, renomeie para `<ID do vídeo>.chart.json` e ponha em `charts/`. Há uma transcrição por vídeo: uma correção substitui o arquivo.
-2. Confira com `npm run validate` e ouvindo na extensão (popup, **Importar documento de vídeo**).
-3. Faça o commit na `main`, direto ou por pull request. A validação roda de novo, e o índice e a página são publicados sozinhos.
+Ninguém publica sozinho: o envio vira uma issue, e só quem tem permissão de escrita põe o arquivo na `main`.
+
+1. Escolha um envio e rode a automação **Envio** com o número da issue: no GitHub, Actions → Envio → *Run workflow*, ou `gh workflow run envio.yml -f issue=<nº>`. Ela só roda quando você manda, para você escolher quantos envios avaliar. A automação (`scripts/envio.mjs`) baixa o arquivo anexado, confere como o `npm run validate` confere e, se estiver certo, põe em `charts/` num branch `envio/<nº da issue>` e abre um PR para a `main`. Ela comenta na issue o resultado e o link **avaliar no editor**. Envio sem arquivo, inválido ou de quem já tem 3 abertos é fechado com a explicação; quem envia pela primeira vez ganha o rótulo `primeiro envio`.
+2. Abra o link: o editor traz o envio já completo (`editor.html?v=<vídeo>&envio=<nº>`), num rascunho separado dos seus. Ouça e confira cada painel.
+3. Para publicar, faça o merge do PR: a página é publicada sozinha. Para recusar, feche o PR e a issue com um comentário. Para corrigir antes, reabra a etapa no editor, ajuste, clique em **Baixar o arquivo** e ponha o arquivo no branch do envio. Se quem enviou trocar o arquivo editando a issue, rode a automação de novo: o branch e o PR são atualizados.
+
+Há uma transcrição por vídeo: uma correção substitui o arquivo. Quem usa git também pode pôr o arquivo em `charts/` e fazer o commit na `main`, direto ou por pull request.
+
+A automação precisa que o repositório deixe o GitHub Actions criar pull requests (Settings → Actions → General → *Allow GitHub Actions to create and approve pull requests*). Os PRs abertos por ela não rodam a validação do `acervo.yml` (o GitHub não dispara workflows por ações do próprio token), mas o arquivo já foi conferido, e o merge na `main` roda tudo de novo antes de publicar.
 
 ### Novidades
 
@@ -25,8 +31,9 @@ As músicas novas e corrigidas aparecem sozinhas na página. Para dar outro avis
 ## O que é publicado
 
 - A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.
-- `index.json`: a lista, com `videoId`, `title`, `artist`, `key`, `transcriber`, `timeSignature`, `revision` e `updatedAt`.
-- `charts/<videoId>.chart.json`: cada transcrição.
+- `index.json`: a lista, com uma entrada por música: `videoId`, `song` (a posição dela no vídeo), `start` (onde ela começa, em segundos), `title`, `composers`, `artist`, `key`, `transcriber`, `timeSignature`, `revision` e `updatedAt`.
+- `compositores.json`: a lista de compositores, um nome por pessoa (com as outras grafias como apelidos), e as obras conhecidas com os seus compositores. O editor busca os nomes nela e sugere os compositores pelo título; o validador confere que não há nome repetido. Para acrescentar um compositor ou uma obra, abra um PR mudando este arquivo.
+- `charts/<videoId>.chart.json`: cada transcrição, no formato 2 da extensão (um vídeo, com uma ou mais músicas).
 
 `revision` conta quantas vezes o arquivo mudou na `main`. Não reescreva o histórico da `main`: a contagem voltaria atrás e as extensões não veriam a mudança.
 
@@ -40,5 +47,19 @@ npm run build      # gera dist/
 python3 -m http.server -d dist   # vê a página em http://localhost:8000
 npm test
 ```
+
+### Branches
+
+O código (página, editor, scripts) vai por pull request para a `develop`; a `develop` vai para a `main` quando estiver pronta para publicar. As transcrições continuam entrando direto na `main`, como descrito acima.
+
+### Editor (prévia)
+
+`site/editor.html` é o editor de transcrições, em construção. Ele mostra o vídeo embutido (youtube-nocookie) e conversa com a extensão pela ponte, que ouve o vídeo e calcula os tempos. O protocolo está em `docs/PONTE.md`, no repositório da extensão. Para testar em casa, gere a extensão aceitando a página local e carregue `dist/` dela no Chrome:
+
+```sh
+EDITOR_ORIGINS=http://localhost:8000 npm run build   # no repositório da extensão
+```
+
+Depois abra http://localhost:8000/editor.html.
 
 `scripts/vendor/chart.mjs` é a validação da própria extensão. Quando o formato mudar, rode `npm run acervo:schema` no repositório dela.

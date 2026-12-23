@@ -1,0 +1,62 @@
+// A transcrição do vídeo no acervo, se houver: o índice e os documentos são servidos pelo próprio site.
+
+import { parseChart } from '../vendor/chorobook.js';
+
+/** Os envios ficam em branches envio/<nº da issue> (scripts/envio.mjs); daqui dá para lê-los de outra página. */
+export const ENVIO_BASE = 'https://raw.githubusercontent.com/ricardo-kowalski/chorobook-acervo';
+
+/** A entrada do índice para o vídeo, ou null. */
+export async function findInAcervo(videoId, fetchJson = defaultFetch) {
+  const index = await fetchJson('index.json');
+  return index?.charts?.find((entry) => entry.videoId === videoId) ?? null;
+}
+
+/** O documento do vídeo no acervo, validado. */
+export async function loadFromAcervo(videoId, fetchJson = defaultFetch) {
+  return parseChart(await fetchJson(`charts/${encodeURIComponent(videoId)}.chart.json`));
+}
+
+/** O documento de um envio em moderação, validado. */
+export async function loadEnvio(issue, videoId, fetchJson = defaultFetch) {
+  return parseChart(await fetchJson(`${ENVIO_BASE}/envio/${issue}/charts/${encodeURIComponent(videoId)}.chart.json`));
+}
+
+/**
+ * As músicas do documento como o editor guarda. `keepCompleted`: com as etapas que vieram nele (um
+ * envio a avaliar, já completo); sem, tudo volta a ficar em edição (uma versão nova).
+ */
+export function songsFromDocument(document, { keepCompleted = false } = {}) {
+  return document.songs.map((song) => {
+    const timing = timingOf(song);
+    const { title, composers, artist, key } = song;
+    return {
+      title,
+      composers,
+      artist,
+      key,
+      range: { from: song.start, to: song.end },
+      timeSignature: timing.timeSignature,
+      timing,
+      model: null,
+      cifra: cifraOf(song),
+      completed: keepCompleted ? [...song.completed] : [],
+    };
+  });
+}
+
+/** A parte de tempos de uma música do documento, como o editor guarda. */
+export function timingOf(song) {
+  const { timeSignature, meterChanges, freeMeasures, beats, pickupBeats } = song;
+  return { timeSignature, meterChanges, freeMeasures, beats, pickupBeats };
+}
+
+/** As cifras de uma música do documento, ou null se ela não tem partes nem acordes. */
+export function cifraOf({ parts, chords, endings = [] }) {
+  return parts.length > 0 || chords.length > 0 ? { parts, chords, endings } : null;
+}
+
+async function defaultFetch(path) {
+  const response = await fetch(path, { cache: 'no-cache' });
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.json();
+}

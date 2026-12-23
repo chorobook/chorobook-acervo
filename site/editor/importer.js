@@ -1,0 +1,165 @@
+// Importar a cifra (painel 3), em duas etapas: 1. escolher a cifra (uma usada antes ou do
+// computador); 2. importar inteira, com a forma da gravação, ou uma parte de cada vez. As duas
+// começam no compasso selecionado; sem seleção, no 1 (inteira) ou logo depois do que já foi
+// importado (por partes).
+
+import { nextFreeMeasure, parseSong, songParts } from '../vendor/chorobook.js';
+import { formOf, recentSongs, rememberSong } from './songlib.js';
+
+function node(tag, className, parent, text = '') {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = text;
+  parent?.append(element);
+  return element;
+}
+
+function item(title, detail, onClick) {
+  const button = node('button', 'importer__item');
+  button.type = 'button';
+  node('span', 'importer__item-title', button, title);
+  node('span', 'importer__item-detail', button, detail);
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+const songTitle = (song) => (song.key ? `${song.title} (${song.key})` : song.title);
+const byId = (id) => document.getElementById(id);
+
+export class Importer {
+  /**
+   * `onSong(song, form, start)` importa inteira; `onPart(song, index, start)` põe uma parte e
+   * devolve o compasso seguinte a ela (ou null se não deu); `onBlank()` e `onClose()`.
+   */
+  constructor(storage, handlers) {
+    this.storage = storage;
+    this.handlers = handlers;
+    this.ui = {
+      root: byId('c-importer'),
+      title: byId('c-imp-title'),
+      close: byId('c-imp-close'),
+      songs: byId('c-imp-songs'),
+      file: byId('c-file'),
+      pick: byId('c-imp-pick'),
+      info: byId('c-file-info'),
+      step: byId('c-imp-step2'),
+      modes: byId('c-imp-modes'),
+      start: byId('c-imp-start'),
+      startHint: byId('c-imp-start-hint'),
+      whole: byId('c-imp-whole'),
+      form: byId('c-form'),
+      run: byId('c-do-import'),
+      parts: byId('c-imp-parts'),
+      blank: byId('c-blank'),
+      foot: byId('c-imp-foot'),
+    };
+    this.songs = recentSongs(storage);
+    this.song = null;
+    this.mode = 'song';
+    /** O compasso escrito à mão (1, 2...), ou null para seguir a sugestão. */
+    this.typed = null;
+    this.state = { available: false, open: false, cifra: null, count: 0, selection: null, title: '' };
+    this.bind();
+  }
+
+  bind() {
+    const { ui } = this;
+    ui.close.addEventListener('click', () => this.handlers.onClose());
+    ui.pick.addEventListener('click', () => ui.file.click());
+    ui.file.addEventListener('change', () => this.readFile());
+    ui.modes.addEventListener('click', (event) => {
+      const mode = event.target.closest('button')?.dataset.mode;
+      if (!mode) return;
+      this.mode = mode;
+      this.typed = null;
+      this.render(this.state);
+    });
+    ui.start.addEventListener('input', () => {
+      const value = Number.parseInt(ui.start.value, 10);
+      this.typed = Number.isInteger(value) && value >= 1 ? value : null;
+    });
+    ui.run.addEventListener('click', () => this.handlers.onSong(this.song, ui.form.value || ui.form.placeholder, this.start()));
+    ui.blank.addEventListener('click', () => this.handlers.onBlank());
+  }
+
+  async readFile() {
+    const [file] = this.ui.file.files;
+    this.ui.file.value = '';
+    if (!file) return;
+    try {
+      this.choose(parseSong(JSON.parse(await file.text())));
+      this.songs = rememberSong(this.storage, this.song);
+      this.ui.info.textContent = '';
+    } catch (error) {
+      this.ui.info.textContent = `Não consegui ler a cifra: ${error.message}`;
+    }
+    this.render(this.state);
+  }
+
+  choose(song) {
+    this.song = song;
+    this.typed = null;
+    this.ui.form.value = '';
+    this.ui.form.placeholder = formOf(song);
+  }
+
+  /** Onde começar, contado a partir de 0, e por quê. */
+  suggestion() {
+    const { cifra, selection } = this.state;
+    if (selection) return { measure: selection.from, why: 'Do compasso selecionado. Selecione outro para mudar.' };
+    if (this.mode === 'part' && cifra) {
+      const next = nextFreeMeasure(cifra);
+      if (next > 0) return { measure: next, why: 'Logo depois do que já foi importado.' };
+    }
+    return { measure: 0, why: this.mode === 'song' ? 'Mude para pular a introdução.' : 'Selecione um compasso para começar nele.' };
+  }
+
+  start() {
+    const measure = this.typed === null ? this.suggestion().measure : this.typed - 1;
+    return Math.min(Math.max(0, measure), Math.max(0, this.state.count - 1));
+  }
+
+  /** `available`: dá para importar agora; `open`: aberto pelo botão (sem cifra, fica sempre à vista). */
+  render(state) {
+    const selectionMoved = state.selection?.from !== this.state.selection?.from;
+    this.state = state;
+    if (selectionMoved && state.selection) this.typed = null;
+    const { ui } = this;
+    const visible = state.available && (state.open || !state.cifra);
+    ui.root.hidden = !visible;
+    if (!visible) return;
+    ui.title.textContent = state.cifra ? `Importar para ${state.title}` : `Importar a cifra de ${state.title}`;
+    ui.close.hidden = !state.cifra;
+    ui.foot.hidden = !!state.cifra;
+    ui.songs.replaceChildren(
+      ...this.songs.map((song) => {
+        const button = item(songTitle(song), formOf(song), () => {
+          this.choose(song);
+          this.songs = rememberSong(this.storage, song);
+          this.render(this.state);
+        });
+        button.setAttribute('aria-pressed', String(song.title === this.song?.title));
+        return button;
+      }),
+    );
+    ui.pick.textContent = this.songs.length ? 'Outra do computador…' : 'Escolher do computador…';
+    ui.step.hidden = !this.song;
+    if (!this.song) return;
+    for (const button of ui.modes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.mode === this.mode));
+    ui.start.max = String(state.count);
+    if (document.activeElement !== ui.start || this.typed === null) ui.start.value = String(this.start() + 1);
+    ui.startHint.textContent = this.typed === null ? this.suggestion().why : '';
+    ui.whole.hidden = this.mode !== 'song';
+    ui.run.textContent = state.cifra?.chords.length ? 'Importar no lugar das atuais' : 'Importar';
+    ui.parts.hidden = this.mode !== 'part';
+    ui.parts.replaceChildren(
+      ...songParts(this.song).map((part) => {
+        const endings = part.endings.map((n) => ` · casa ${n}`).join('');
+        return item(`Parte ${part.name}`, `${part.length} compassos${endings}`, () => {
+          const end = this.handlers.onPart(this.song, part.index, this.start());
+          if (end !== null) this.typed = null;
+        });
+      }),
+    );
+  }
+}

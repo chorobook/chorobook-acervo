@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <title>Editor do ChoroBook (prévia)</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="vendor/reading.css" />
+    <link rel="stylesheet" href="editor.css" />
+    <script type="module" src="editor.js"></script>
+  </head>
+  <body>
+    <div class="page">
+      <header class="head">
+        <p class="eyebrow">Editor do ChoroBook · prévia</p>
+        <form id="open" class="open" novalidate>
+          <label class="open__field">
+            <span class="sr-only">Vídeo do YouTube</span>
+            <input id="video" class="field" type="text" inputmode="url" placeholder="Endereço do vídeo no YouTube ou o id, como z6nA_gmZcSM" autocomplete="off" />
+          </label>
+          <button class="btn btn--primary" type="submit">Abrir</button>
+          <a class="head__back" href="./">Voltar ao acervo</a>
+        </form>
+        <p id="open-error" class="error" role="alert" hidden></p>
+        <div id="envio-bar" class="envio-bar" role="status" hidden>
+          <span data-icon="eye"></span>
+          <div class="grow">
+            <strong id="envio-title"></strong>
+            <p class="small muted">Ouça e confira cada painel. Para publicar, faça o merge do PR no GitHub; para recusar, feche o PR. Para corrigir, reabra a etapa, ajuste e baixe o arquivo para pôr no PR.</p>
+          </div>
+          <a id="envio-issue" class="btn btn--small" target="_blank" rel="noopener">Ver a issue</a>
+          <button id="envio-leave" class="btn btn--small" type="button">Sair da avaliação</button>
+        </div>
+      </header>
+
+      <div id="work" class="work" hidden>
+        <div class="topbar">
+          <div class="tabs" role="group" aria-label="Música em edição">
+            <span class="tabs__label">Música</span>
+            <span id="song-tabs" class="tabs__list"></span>
+            <button id="add-song" class="tab-add" type="button" aria-label="Adicionar música" title="Adicionar música: no espaço livre depois da última ou no maior que sobrar"><span data-icon="plus" data-size="16"></span></button>
+          </div>
+          <button id="wide" class="btn wide-toggle" type="button" aria-pressed="false" aria-label="Largura total" title="Largura total: o editor ocupa a tela toda, para ver mais da trilha do vídeo e dos compassos"><span data-icon="wide" data-size="18"></span></button>
+          <div class="state" role="group" aria-label="Situação do vídeo">
+            <div class="state__actions">
+              <button id="preview" class="btn send" type="button" disabled><span data-icon="video" data-size="16"></span>Prévia no YouTube</button>
+              <button id="send" class="btn send" type="button" aria-haspopup="dialog" disabled><span id="send-icon" class="send__icon"></span><span id="send-text">Enviar ao acervo</span></button>
+            </div>
+            <p id="preview-note" class="small muted preview-note" role="status"></p>
+            <div class="state__line">
+              <span id="state-text" class="state__text" aria-live="polite"></span>
+              <button id="discard" class="link" type="button" hidden>Descartar o rascunho</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="frame"><iframe id="player" title="Vídeo do YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+        <p id="ext" class="ext" role="status">Procurando a extensão…</p>
+
+        <!-- 1. Trechos do vídeo -->
+        <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos">
+          <button class="panel__head" type="button" aria-expanded="false">
+            <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
+            <span class="panel__badge">1</span>
+            <strong class="panel__title">Trechos do vídeo</strong>
+            <span class="panel__summary"></span>
+          </button>
+          <div class="panel__body" hidden>
+            <p class="intro">Marque onde a música começa e termina no vídeo e calcule: a extensão ouve o trecho em velocidade dobrada, sem som, e encontra os tempos.</p>
+            <div class="track-head">
+              <strong>Faixa do vídeo</strong>
+              <span class="muted small">Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.</span>
+            </div>
+            <div id="video-track" class="vtrack" aria-hidden="true"></div>
+            <div class="songs" role="list" aria-label="Músicas">
+              <div class="song" role="listitem">
+                <span id="song-num" class="song__num" aria-hidden="true">1</span>
+                <input id="title" class="field song__name" type="text" aria-label="Nome da música" autocomplete="off" />
+                <input id="from" class="field field--time" type="text" inputmode="decimal" aria-label="Início da música (minutos:segundos)" autocomplete="off" />
+                <span class="muted">a</span>
+                <input id="to" class="field field--time" type="text" inputmode="decimal" aria-label="Fim da música (minutos:segundos)" autocomplete="off" />
+                <div id="meters" title="Fórmula de compasso da música"></div>
+                <span id="song-status" class="muted small"></span>
+                <div class="song__actions">
+                  <button id="compute" class="btn btn--primary" type="button"><span data-icon="playSmall" data-size="14"></span><span id="compute-text">Calcular</span></button>
+                  <button id="import" class="btn" type="button" hidden title="Traz os tempos da versão publicada no acervo"><span data-icon="download" data-size="16"></span>Acervo</button>
+                  <span id="no-acervo" class="muted small" hidden>sem versão no acervo</span>
+                  <button id="remove-song" class="link" type="button" hidden>Remover a música</button>
+                </div>
+              </div>
+            </div>
+            <p id="result" class="result" role="status"></p>
+          </div>
+        </section>
+
+        <!-- 2. Tempo e compassos -->
+        <section class="panel" aria-label="Tempo e compassos" data-panel="tempo">
+          <button class="panel__head" type="button" aria-expanded="false">
+            <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
+            <span class="panel__badge">2</span>
+            <strong class="panel__title">Tempo e compassos</strong>
+            <span class="panel__summary"></span>
+          </button>
+          <div class="panel__body" hidden>
+            <p id="no-grid" class="intro">Calcule a música no painel 1 (ou traga a versão do acervo) para ver os compassos aqui.</p>
+            <div id="frozen" class="frozen" role="status" hidden>
+              <span data-icon="lock"></span>
+              <span class="frozen__text">Tempo concluído e guardado neste computador. Para mudar, reabra.</span>
+              <button id="reopen" class="btn" type="button">Reabrir o tempo</button>
+            </div>
+            <div id="grid-area" hidden>
+              <div class="grid-info">
+                <p class="small"><strong id="aligned" class="strong"></strong> · clique num compasso para selecionar (Shift+clique ou arraste para vários), duplo no ♩ para mudar o andamento, ou na régua para pôr a agulha<span id="undo-hint">; Ctrl+Z desfaz</span>.</p>
+                <p class="small muted">Agulha em <strong id="needle-text" class="strong"></strong></p>
+              </div>
+              <div id="toolbar" class="toolbar" role="group" aria-label="Ferramentas da música toda">
+                <strong>Música toda</strong>
+                <span id="average" title="Andamento médio da música toda"></span>
+                <div class="toolbar__group"><span class="toolbar__label">Andamento</span>
+                  <button id="half" class="sq" type="button" aria-label="Andamento da música toda dividido por 2" title="÷2 na música toda: quando os cliques saem no dobro">÷2</button>
+                  <button id="double" class="sq" type="button" aria-label="Andamento da música toda multiplicado por 2" title="×2 na música toda: quando os cliques saem na metade">×2</button>
+                </div>
+                <span class="toolbar__sep" aria-hidden="true"></span>
+                <div class="toolbar__group"><span class="toolbar__label">Tempo 1:</span>
+                  <strong id="pickup-text" class="num"></strong>
+                  <button id="pickup-minus" class="sq sq--small" type="button" aria-label="Um tempo a menos de anacruse" title="Um tempo a menos de anacruse: muda qual tempo é o 1">‹</button>
+                  <button id="pickup-plus" class="sq sq--small" type="button" aria-label="Um tempo a mais de anacruse" title="Um tempo a mais de anacruse: muda qual tempo é o 1">›</button>
+                </div>
+                <div class="toolbar__group"><span class="toolbar__label">Início:</span>
+                  <strong id="start-text" class="num"></strong>
+                  <button id="earlier" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos antes" title="Início −10 ms: move o trecho sem mudar o andamento">−10 ms</button>
+                  <button id="later" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos depois" title="Início +10 ms: move o trecho sem mudar o andamento">+10 ms</button>
+                  <button id="start-here" class="sq" type="button" aria-label="O compasso 1 começa na agulha" title="Começa na agulha: o 1º compasso passa a começar onde está a agulha, sem mudar o andamento"><span data-icon="needle" data-size="16"></span></button>
+                </div>
+              </div>
+              <div id="tempo-grid" class="tgrid"></div>
+              <div id="sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
+                <div class="selbar__head">
+                  <strong id="sel-title" class="selbar__title"></strong>
+                  <span id="sel-now" class="muted small"></span>
+                  <label class="selbar__check small" title="Estende a seleção até o último compasso; desmarque para voltar a um só"><input id="sel-to-end" type="checkbox" /> até o fim</label>
+                  <button id="sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                </div>
+                <div class="selbar__tools">
+                  <div class="toolbar__group">
+                    <label for="sel-bpm" class="toolbar__label">♩ =</label>
+                    <input id="sel-bpm" class="field field--bpm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="sel-scope" />
+                    <button id="sel-apply" class="btn btn--small" type="button" title="Os compassos selecionados ficam todos com esse andamento; os seguintes só deslocam (Enter no campo)">Aplicar</button>
+                  </div>
+                  <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está">Recalcular</button>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <div class="toolbar__group">
+                    <span class="toolbar__label">Compasso</span>
+                    <div id="sel-meters" class="meterpick--small"></div>
+                  </div>
+                  <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
+                  <button id="sel-lock" class="sq sq--small selbar__lock" type="button" aria-pressed="false" aria-label="Travar (L)" title="Travar (L)"><span data-icon="lock" data-size="14"></span></button>
+                </div>
+              </div>
+              <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
+              <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
+              <div id="conclude-row" class="conclude">
+                <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo ouviu">Refazer os em dúvida</button>
+                <button id="undo" class="btn btn--small" type="button" title="Desfazer (Ctrl+Z)"><span data-icon="undo" data-size="16"></span>Desfazer</button>
+                <span class="conclude__note muted small">Fica neste computador. Só vai para o acervo quando você enviar.</span>
+                <button id="conclude" class="btn btn--primary" type="button" title="Trava o tempo e guarda neste computador. Nada vai para o acervo ainda.">Concluir o tempo</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3 e 4: chegam nos próximos passos -->
+        <section class="panel" aria-label="Cifras" data-panel="cifras">
+          <button class="panel__head" type="button" aria-expanded="false">
+            <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
+            <span class="panel__badge">3</span>
+            <strong class="panel__title">Cifras</strong>
+            <span class="panel__summary"></span>
+          </button>
+          <div class="panel__body" hidden>
+            <p id="c-gate" class="intro"></p>
+            <div id="c-importer" class="importer" role="group" aria-labelledby="c-imp-title" hidden>
+              <div class="importer__head">
+                <strong id="c-imp-title" class="cimport__title"></strong>
+                <button id="c-imp-close" class="sq" type="button" aria-label="Fechar a importação" title="Fechar"><span data-icon="close" data-size="16"></span></button>
+              </div>
+              <section class="importer__step" aria-label="Etapa 1: a cifra">
+                <span class="importer__n">1</span>
+                <div class="importer__content">
+                  <strong>Escolha a cifra</strong>
+                  <span class="small muted">Arquivo <code>.song.json</code> do ChoroBook. As que você já usou ficam aqui.</span>
+                  <div id="c-imp-songs" class="importer__list"></div>
+                  <div><button id="c-imp-pick" class="link importer__pick" type="button"></button><input id="c-file" type="file" accept=".json,application/json" hidden /></div>
+                  <p id="c-file-info" class="small hint--bad" aria-live="polite"></p>
+                </div>
+              </section>
+              <section id="c-imp-step2" class="importer__step" aria-label="Etapa 2: como importar" hidden>
+                <span class="importer__n">2</span>
+                <div class="importer__content">
+                  <strong>Como importar</strong>
+                  <div class="importer__row">
+                    <div id="c-imp-modes" class="choices choices--small" role="group" aria-label="Como importar">
+                      <button type="button" data-mode="song" title="A cifra toda, na ordem da forma da gravação">Inteira</button>
+                      <button type="button" data-mode="part" title="Uma parte de cada vez, onde você quiser">Por partes</button>
+                    </div>
+                    <label class="importer__start"><span class="toolbar__label">Começa no compasso</span><input id="c-imp-start" class="field field--num" type="number" min="1" /></label>
+                    <span id="c-imp-start-hint" class="small muted"></span>
+                  </div>
+                  <div id="c-imp-whole" class="importer__row">
+                    <label class="cimport__field"><span class="toolbar__label">Forma da gravação <span class="muted">(vazio: a ordem da cifra)</span></span><input id="c-form" class="field" type="text" autocomplete="off" /></label>
+                    <button id="c-do-import" class="btn btn--primary" type="button">Importar</button>
+                  </div>
+                  <div id="c-imp-parts" class="importer__list" hidden></div>
+                </div>
+              </section>
+              <div id="c-imp-foot" class="importer__foot">
+                <span class="small muted">Para ir ao acervo, a música precisa das cifras.</span>
+                <button id="c-blank" class="btn btn--small" type="button">Começar em branco</button>
+              </div>
+            </div>
+            <div id="c-area" hidden>
+              <div id="c-frozen" class="frozen" role="status" hidden>
+                <span data-icon="lock"></span>
+                <span class="frozen__text">Cifras concluídas e guardadas neste computador. Para mudar, reabra.</span>
+                <button id="c-reopen" class="btn" type="button">Reabrir as cifras</button>
+              </div>
+              <div class="cnow" aria-live="off">
+                <div class="cnow__box"><span class="toolbar__label">Agora</span><strong id="c-now" class="cnow__chord"></strong></div>
+                <div class="cnow__box cnow__box--next"><span class="toolbar__label">Depois</span><strong id="c-next" class="cnow__chord cnow__chord--next"></strong></div>
+                <span id="c-where" class="muted small"></span>
+              </div>
+              <div id="chord-strip"></div>
+              <p class="small muted">Clique num compasso para selecionar (Shift+clique ou arraste para vários). Duplo clique num acorde escreve ali mesmo (Tab vai ao tempo seguinte); no número do compasso, ou Enter, escreve o compasso todo. Clique direito mostra as ações.</p>
+              <div id="c-part-bar" class="selbar" role="group" aria-label="Parte selecionada" hidden>
+                <div class="selbar__head">
+                  <strong id="c-part-title" class="selbar__title"></strong>
+                  <button id="c-part-prev" class="sq sq--small" type="button" aria-label="Começar a parte um compasso antes" title="Um compasso antes">‹</button>
+                  <button id="c-part-next" class="sq sq--small" type="button" aria-label="Começar a parte um compasso depois" title="Um compasso depois">›</button>
+                  <label class="selbar__check small"><input id="c-with-next" type="checkbox" /> levar as partes seguintes junto</label>
+                  <button id="c-part-remove" class="btn btn--small" type="button" title="Tira a etiqueta; os acordes ficam e o trecho passa à parte anterior">Remover a parte</button>
+                  <button id="c-part-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                </div>
+              </div>
+              <div id="c-sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
+                <div class="selbar__head">
+                  <strong id="c-sel-title" class="selbar__title"></strong>
+                  <span id="c-sel-chords" class="muted small"></span>
+                  <button id="c-sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                </div>
+                <div id="c-edit-row" class="selbar__tools" hidden>
+                  <label for="c-edit" class="toolbar__label">Acordes, separados por espaço</label>
+                  <input id="c-edit" class="field field--chords" type="text" autocomplete="off" placeholder="Dm D7" />
+                  <button id="c-edit-apply" class="btn btn--small btn--primary" type="button">Aplicar</button>
+                  <span class="small muted">Enter aplica, Esc cancela, vazio apaga. "." segura o acorde: <code>C . . G</code> põe o G no tempo 4; mais acordes que tempos viram colcheias.</span>
+                  <details class="chord-help">
+                    <summary>Como escrever acordes mais complicados</summary>
+                    <p class="small muted">Cada acorde junto, sem espaço dentro dele; o espaço separa um acorde do outro.</p>
+                    <dl class="chord-help__list">
+                      <dt><code>C7M</code> ou <code>Cmaj7</code></dt><dd>sétima maior</dd>
+                      <dt><code>Dm7(b5)</code> ou <code>Dø</code></dt><dd>meio-diminuto</dd>
+                      <dt><code>G#°</code> ou <code>G#dim</code></dt><dd>diminuto</dd>
+                      <dt><code>C+</code> ou <code>Caug</code></dt><dd>aumentado</dd>
+                      <dt><code>A7sus4</code>, <code>Dsus2</code></dt><dd>suspensos</dd>
+                      <dt><code>G7(9)</code>, <code>G7(13)</code></dt><dd>tensões entre parênteses</dd>
+                      <dt><code>A7(b9)</code>, <code>D7(#11)</code></dt><dd><code>b</code> é bemol e <code>#</code> é sustenido, também nas tensões</dd>
+                      <dt><code>Bb7M(#11)</code>, <code>Eb7(9)</code></dt><dd>raiz com acidente e tensão</dd>
+                      <dt><code>F6/9</code>, <code>Cm6</code></dt><dd>sexta e sexta com nona</dd>
+                      <dt><code>C(9)</code></dt><dd>nona acrescentada, sem sétima</dd>
+                      <dt><code>A7/C#</code>, <code>Bbm6/Db</code></dt><dd>baixo invertido, depois da barra</dd>
+                    </dl>
+                    <p class="small muted">Em 2/4, <code>Dm . A7 .</code> põe o Dm no tempo 1 e o A7 no 2; <code>Dm Dm/C A7 A7/G</code> (quatro acordes) vira colcheias.</p>
+                  </details>
+                </div>
+                <div id="c-tools" class="selbar__tools">
+                  <button id="c-write" class="btn btn--small" type="button">Escrever acordes (Enter)</button>
+                  <button id="c-end1" class="btn btn--small" type="button" aria-pressed="false" title="Casa 1. nos compassos selecionados (colchete como na partitura)">1.</button>
+                  <button id="c-end2" class="btn btn--small" type="button" aria-pressed="false" title="Casa 2. nos compassos selecionados">2.</button>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <button id="c-copy" class="sq sq--small" type="button" aria-label="Copiar (Ctrl+C)" title="Copiar (Ctrl+C)"><span data-icon="copy" data-size="14"></span></button>
+                  <button id="c-paste" class="sq sq--small" type="button" aria-label="Colar (Ctrl+V)"><span data-icon="paste" data-size="14"></span></button>
+                  <button id="c-clear" class="sq sq--small" type="button" aria-label="Apagar os acordes e as casas (Delete)" title="Apagar os acordes e as casas (Delete)"><span data-icon="trash" data-size="14"></span></button>
+                </div>
+                <div id="c-mark" class="selbar__tools" role="group" aria-label="Marcar parte">
+                  <span id="c-mark-title" class="toolbar__label"></span>
+                  <span id="c-mark-labels" class="choices choices--small"></span>
+                  <input id="c-mark-text" class="field field--label" type="text" autocomplete="off" maxlength="16" placeholder="Outra: Ponte" aria-label="Nome de outra parte" />
+                  <button id="c-mark-other" class="btn btn--small" type="button">Marcar</button>
+                </div>
+              </div>
+              <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
+              <div class="conclude">
+                <button id="c-reimport" class="btn btn--small" type="button" aria-expanded="false" title="Importar a cifra inteira ou uma parte, a partir do compasso selecionado">Importar</button>
+                <span id="c-info" class="conclude__note muted small"></span>
+                <button id="c-conclude" class="btn btn--primary" type="button" title="Trava as cifras e guarda neste computador. Nada vai para o acervo ainda.">Concluir as cifras</button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="panel" aria-label="Revisão" data-panel="revisao">
+          <button class="panel__head" type="button" aria-expanded="false">
+            <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
+            <span class="panel__badge">4</span>
+            <strong class="panel__title">Revisão</strong>
+            <span class="panel__summary"></span>
+          </button>
+          <div class="panel__body" hidden>
+            <p id="r-gate" class="intro"></p>
+            <div id="r-area" hidden>
+              <ul id="r-stats" class="rstats" aria-label="Resumo da música"></ul>
+              <div class="rsheet__head">
+                <strong>A música em leitura</strong>
+                <span id="r-view-hint" class="small muted grow"></span>
+                <div id="r-sizes" class="choices choices--small" role="group" aria-label="Grade completa ou compacta">
+                  <button type="button" data-size="full" title="Completa: todos os compassos, na ordem do vídeo (para conferir)">Completa</button>
+                  <button type="button" data-size="compact" title="Compacta: como num caderno de cifras, com ritornelos, casas e partes repetidas uma vez só">Compacta</button>
+                </div>
+              </div>
+              <div id="r-sheet"></div>
+              <div id="r-issues" class="rissues" role="region" aria-label="Pontos a conferir">
+                <strong id="r-issues-title" class="rissues__title"></strong>
+                <ul id="r-issue-list" class="rissues__list"></ul>
+                <span class="small muted">Sugestões: não impedem concluir. Clique num ponto para ir ao compasso.</span>
+              </div>
+              <p id="r-clean" class="small" role="status" hidden>Nada a conferir.</p>
+            </div>
+            <div id="r-meta" class="rmeta" role="group" aria-label="Dados da música" hidden>
+              <strong>Dados da música <span class="small muted">vão para o acervo junto com o vídeo</span></strong>
+              <div class="cimport__field rcomposers">
+                <span id="r-composers-label" class="toolbar__label">Quem compôs</span>
+                <div class="rcomposers__box">
+                  <span id="r-composers" class="rcomposers__chips"></span>
+                  <input id="r-composer" class="field rcomposers__input" type="text" list="r-composer-list" autocomplete="off" placeholder="Busque na lista: Pixinguinha…" aria-labelledby="r-composers-label" />
+                  <datalist id="r-composer-list"></datalist>
+                </div>
+                <p id="r-composer-ask" class="rcomposers__ask small" role="status" hidden></p>
+              </div>
+              <div class="cimport__row">
+                <label class="cimport__field"><span class="toolbar__label">Quem toca no vídeo</span><input id="r-artist" class="field" type="text" autocomplete="off" placeholder="Conjunto, solista…" /></label>
+                <label class="cimport__field"><span class="toolbar__label">Tom</span><input id="r-key" class="field field--key" type="text" autocomplete="off" placeholder="Dm" /></label>
+                <label class="cimport__field"><span class="toolbar__label">Quem transcreveu</span><input id="r-transcriber" class="field" type="text" autocomplete="name" placeholder="Seu nome" /></label>
+              </div>
+              <div id="r-suggest" class="rsuggest" role="group" aria-label="Sugestões" hidden></div>
+              <p class="small muted">Quem transcreveu vale para todas as músicas do vídeo. Escolha os compositores da lista do acervo: assim o mesmo nome não aparece escrito de dois jeitos.</p>
+            </div>
+            <div id="r-conclude-row" class="conclude" hidden>
+              <span id="r-hint" class="conclude__note small" role="status"></span>
+              <button id="r-conclude" class="btn btn--primary" type="button" title="Trava os dados da música e guarda neste computador. Nada vai para o acervo ainda.">Concluir a revisão</button>
+            </div>
+            <div id="r-done" class="frozen" role="status" hidden>
+              <span data-icon="lock"></span>
+              <span id="r-done-text" class="frozen__text"></span>
+              <button id="r-reopen" class="btn" type="button">Reabrir a revisão</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Player fixo -->
+        <div class="dock">
+          <div class="player" role="region" aria-label="Player">
+            <div class="player__left" data-drawer="songs">
+              <button id="p-song" class="p-song" type="button" aria-expanded="false" title="Escolher o que tocar"><span id="p-song-text" class="ellipsis"></span><span data-icon="chevronUp" data-size="12" data-stroke="2.4"></span></button>
+              <span id="p-where" class="p-where"></span>
+              <div id="p-songs" class="drawer drawer--left" role="group" aria-label="O que tocar" hidden>
+                <div id="p-song-list" class="drawer__list"></div>
+                <div class="drawer__sep" role="separator"></div>
+                <button id="p-pick-all" class="drawer__item" type="button" aria-pressed="false"><span data-icon="video" data-size="16"></span><span class="grow">Vídeo todo</span><span id="p-pick-all-sub" class="drawer__sub"></span></button>
+              </div>
+            </div>
+            <div class="player__center">
+              <div class="player__buttons">
+                <button id="p-start" class="round" type="button" aria-label="Voltar ao início" title="Voltar ao início"><span data-icon="toStart"></span></button>
+                <button id="p-play" class="round round--big" type="button" aria-label="Tocar" title="Tocar"></button>
+                <button id="p-loop" class="round" type="button" aria-pressed="true" aria-label="Repetir a música" title="Repetir: no fim da música, volta ao início"><span data-icon="loop"></span></button>
+              </div>
+              <div class="p-track-row">
+                <span id="p-from" class="p-clock p-clock--end"></span>
+                <div id="p-track" class="p-track" role="slider" tabindex="0" aria-label="Posição"></div>
+                <span id="p-to" class="p-clock"></span>
+                <div id="p-tags" class="p-tags" role="group" aria-label="Ir para a parte" hidden></div>
+              </div>
+            </div>
+            <div class="player__right" role="group" aria-label="Sons e velocidade">
+              <button id="p-metro" class="round" type="button" aria-pressed="false" aria-label="Metrônomo" title="Metrônomo da grade, junto com o play"><span data-icon="metronome"></span></button>
+              <button id="p-mute" class="round" type="button" aria-pressed="false" aria-label="Sem som"></button>
+              <div class="speed" data-drawer="speed">
+                <button id="p-speed" class="p-speed" type="button" aria-expanded="false" title="Velocidade"><span data-icon="speed"></span><span id="p-speed-text">1x</span><span data-icon="chevronUp" data-size="12" data-stroke="2.4"></span></button>
+                <div id="p-speeds" class="drawer drawer--right" role="group" aria-label="Velocidade" hidden></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <dialog id="busy" class="busy" aria-labelledby="busy-title">
+      <div class="busy__body">
+        <div class="busy__spinner" aria-hidden="true"></div>
+        <strong id="busy-title" data-busy="title"></strong>
+        <p class="busy__text" data-busy="text" role="status" aria-live="polite"></p>
+        <div class="busy__track"><div data-busy="bar"></div></div>
+        <p class="small muted">A extensão está ouvindo o vídeo em velocidade dobrada, sem som. Enquanto isso, o editor fica parado.</p>
+        <button class="btn" type="button" data-busy="cancel">Cancelar</button>
+      </div>
+    </dialog>
+    <dialog id="send-dialog" class="sendbox" aria-labelledby="s-title">
+      <form method="dialog" class="sendbox__body">
+        <header class="sendbox__head">
+          <h2 id="s-title">Enviar ao acervo</h2>
+          <button class="sq" type="submit" aria-label="Fechar" title="Fechar"><span data-icon="close" data-size="16"></span></button>
+        </header>
+        <p class="small muted">O acervo recebe as transcrições por um formulário no GitHub (precisa de uma conta, que é grátis). Quem mantém confere ouvindo e publica. O envio é público, com o crédito de quem transcreveu.</p>
+        <ul id="s-songs" class="sendbox__songs" aria-label="Músicas do envio"></ul>
+        <p id="s-file" class="small"></p>
+        <p id="s-error" class="hint hint--bad" role="alert" hidden></p>
+        <label class="sendbox__notes"><span class="toolbar__label">Observações <span class="muted">(vão para o formulário)</span></span><textarea id="s-notes" class="field" rows="2" placeholder="Trechos em dúvida, o que mudou em relação à versão do acervo…"></textarea></label>
+        <label class="sendbox__agree"><input id="s-agree" type="checkbox" /><span>A transcrição é minha, ou tenho permissão de quem fez, e pode ser publicada no acervo com o crédito acima.</span></label>
+        <ol class="sendbox__steps">
+          <li><button id="s-download" class="btn" type="button" disabled><span data-icon="download"></span>Baixar o arquivo</button><span id="s-download-note" class="small muted"></span></li>
+          <li><button id="s-open" class="btn btn--primary" type="button" disabled><span data-icon="upload"></span>Abrir o formulário no GitHub</button><span class="small muted">Abre numa aba nova, já preenchido.</span></li>
+          <li><span class="small sendbox__step-text">No formulário, arraste o arquivo baixado para <strong>Arquivo exportado</strong>, marque a autorização e clique em <strong>Create</strong>.</span></li>
+        </ol>
+      </form>
+    </dialog>
+  </body>
+</html>

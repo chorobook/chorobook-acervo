@@ -1,11 +1,12 @@
 name: Enviar transcrição
 description: Uma transcrição nova ou uma versão melhor de uma que já está no acervo.
 title: "Transcrição: "
+labels: ["envio"]
 body:
   - type: markdown
     attributes:
       value: |
-        Este envio é público, inclusive o nome do crédito. Na extensão, conclua a Revisão, preencha **Transcrição de** e clique em **Exportar**.
+        Este envio é público, inclusive o nome do crédito. No [editor do acervo](https://ricardo-kowalski.github.io/chorobook-acervo/editor.html), conclua a Revisão e clique em **Enviar ao acervo**: ele baixa o arquivo e abre este formulário preenchido. Na extensão, o caminho é **Exportar**.
   - type: input
     id: musica
     attributes:

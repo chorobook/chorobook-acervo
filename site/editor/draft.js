@@ -1,0 +1,79 @@
+// Rascunhos do editor no navegador (localStorage), um por vídeo. Nada sai do computador.
+
+const PREFIX = 'chorobook-editor:';
+/** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
+const DRAFT_VERSION = 2;
+const SONG_FIELDS = ['title', 'composers', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
+
+/**
+ * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
+ * devolve o instante salvo, ou null se não deu.
+ */
+export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0 }) {
+  const savedAt = new Date().toISOString();
+  const draft = {
+    version: DRAFT_VERSION,
+    savedAt,
+    current,
+    transcriber,
+    acervoVersion,
+    songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
+  };
+  try {
+    storage.setItem(PREFIX + videoId, JSON.stringify(draft));
+    return savedAt;
+  } catch {
+    // Sem espaço ou armazenamento bloqueado: o editor continua, só sem rascunho.
+    return null;
+  }
+}
+
+const validTiming = (timing) => Array.isArray(timing?.beats) && typeof timing.timeSignature === 'string';
+const validCifra = (cifra) => ['parts', 'chords', 'endings'].every((field) => Array.isArray(cifra?.[field]));
+const validRange = (range) => Number.isFinite(range?.from) && Number.isFinite(range?.to) && range.to > range.from;
+
+/** Uma música do rascunho, com os campos ausentes preenchidos; null se ela não serve. */
+function readSong(song) {
+  if (song?.timing != null && !validTiming(song.timing)) return null;
+  if (song?.model != null && !Array.isArray(song.model.beats)) return null;
+  return {
+    title: typeof song.title === 'string' ? song.title : '',
+    composers: Array.isArray(song.composers) ? song.composers.filter((name) => typeof name === 'string') : [],
+    artist: typeof song.artist === 'string' ? song.artist : '',
+    key: typeof song.key === 'string' ? song.key : '',
+    range: validRange(song.range) ? song.range : null,
+    timeSignature: song.timeSignature ?? song.timing?.timeSignature ?? null,
+    // Rascunhos de antes do compasso variável não têm as mudanças nem os livres.
+    timing: song.timing && { meterChanges: [], freeMeasures: [], ...song.timing },
+    model: song.model ?? null,
+    cifra: validCifra(song.cifra) ? song.cifra : null,
+    completed: Array.isArray(song.completed) ? song.completed : [],
+    locks: Array.isArray(song.locks) ? song.locks.filter(Number.isInteger) : [],
+  };
+}
+
+/** O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion }), ou null se não houver um válido. */
+export function loadDraft(storage, videoId) {
+  let draft;
+  try {
+    draft = JSON.parse(storage.getItem(PREFIX + videoId) ?? 'null');
+  } catch {
+    return null;
+  }
+  const stored = draft?.version === DRAFT_VERSION ? draft.songs : null;
+  if (!Array.isArray(stored) || stored.length === 0) return null;
+  const songs = stored.map(readSong);
+  if (songs.includes(null)) return null;
+  const current = Number.isInteger(draft.current) && draft.current < songs.length ? draft.current : 0;
+  return {
+    savedAt: draft.savedAt,
+    songs,
+    current,
+    transcriber: typeof draft.transcriber === 'string' ? draft.transcriber : '',
+    acervoVersion: Number.isInteger(draft.acervoVersion) ? draft.acervoVersion : 0,
+  };
+}
+
+export function removeDraft(storage, videoId) {
+  storage.removeItem(PREFIX + videoId);
+}

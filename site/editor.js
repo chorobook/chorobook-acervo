@@ -1,0 +1,2174 @@
+// Editor (prévia), com a tela do protótipo v3: linha das músicas e da situação do vídeo, o vídeo,
+// os painéis 1 Trechos, 2 Tempo e compassos, 3 Cifras e 4 Revisão, e o player fixo embaixo.
+// Um vídeo pode ter várias músicas; os painéis mostram a que está em edição. Cifras e revisão vêm depois.
+//
+// O estado do vídeo aberto fica em `doc`. Mudanças nos tempos passam por `change`, que guarda o
+// estado anterior para desfazer; toda mudança salva o rascunho (`save`) e redesenha (`render`).
+import { findInAcervo, loadEnvio, loadFromAcervo, songsFromDocument } from './editor/acervo.js';
+import { Bridge, BridgeError } from './editor/bridge.js';
+import { ChordStrip } from './editor/chordstrip.js';
+import {
+  chordsAround,
+  clearMeasures,
+  copyMeasures,
+  emptyCifra,
+  importSong,
+  keepBefore,
+  markPart,
+  measureBeats,
+  movePart,
+  PART_LABELS,
+  partsOf,
+  pasteMeasures,
+  placeSongPart,
+  removePart,
+  textOfChords,
+  withEnding,
+  withChordAt,
+  withMeasureText,
+  withoutMeasures,
+  withMeasureAtStart as cifraWithMeasureAtStart,
+} from './editor/cifras.js';
+import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
+import { chartDocument, documentFileName } from './editor/document.js';
+import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
+import { Busy } from './editor/busy.js';
+import { History } from './editor/history.js';
+import { icon, placeIcons } from './editor/icons.js';
+import { Importer } from './editor/importer.js';
+import { ContextMenu } from './editor/menu.js';
+import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
+import { ReviewSheet } from './editor/reviewsheet.js';
+import { ComposerField } from './editor/composerfield.js';
+import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
+import { Stepper } from './editor/stepper.js';
+import { MeterPicker } from './editor/meterpicker.js';
+import { Ask } from './editor/ask.js';
+import { keepLocks, lockedIn, locksWithin, toggleLocks } from './editor/locks.js';
+import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
+import { Metronome } from './editor/metronome.js';
+import { Panels } from './editor/panels.js';
+import { embedUrl, Player } from './editor/player.js';
+import { PlayerBar } from './editor/playerbar.js';
+import { partClass } from './editor/partcolor.js';
+import {
+  listenSpan,
+  MAX_BPM,
+  measuresText,
+  MIN_BPM,
+  relistened,
+  selectionBpm,
+  toEnd,
+  withFree,
+  withMeasureAtStart,
+  withMeasuresAtEnd,
+  withMeterFrom,
+  withoutSelection,
+  withTempo,
+} from './editor/selection.js';
+import { fitsBetween, insertSong, MIN_SONG_SECONDS, newSongRange, songIndexAt, songName } from './editor/songs.js';
+import { TempoGrid } from './editor/tempogrid.js';
+import {
+  averageBpm,
+  beatKind,
+  doubtful,
+  firstMeasureTime,
+  gridOf,
+  heardBeats,
+  measureAt,
+  measureStatus,
+  measuresOf,
+  newModel,
+  placeAndRepair,
+  repairDoubtful,
+  startAt,
+  withFactor,
+  withPickup,
+  withShift,
+  withTimeSignature,
+} from './editor/timing.js';
+import { VideoTrack } from './editor/videotrack.js';
+import { meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+
+placeIcons();
+const byId = (id) => document.getElementById(id);
+const ui = {
+  form: byId('open'),
+  video: byId('video'),
+  openError: byId('open-error'),
+  work: byId('work'),
+  frame: byId('player'),
+  ext: byId('ext'),
+  tabs: byId('song-tabs'),
+  addSong: byId('add-song'),
+  send: byId('send'),
+  wide: byId('wide'),
+  preview: byId('preview'),
+  previewNote: byId('preview-note'),
+  sendText: byId('send-text'),
+  sendIcon: byId('send-icon'),
+  envioBar: byId('envio-bar'),
+  envioTitle: byId('envio-title'),
+  envioIssue: byId('envio-issue'),
+  envioLeave: byId('envio-leave'),
+  sendDialog: byId('send-dialog'),
+  sSongs: byId('s-songs'),
+  sFile: byId('s-file'),
+  sError: byId('s-error'),
+  sNotes: byId('s-notes'),
+  sAgree: byId('s-agree'),
+  sDownload: byId('s-download'),
+  sDownloadNote: byId('s-download-note'),
+  sOpen: byId('s-open'),
+  stateText: byId('state-text'),
+  discard: byId('discard'),
+  songNum: byId('song-num'),
+  title: byId('title'),
+  from: byId('from'),
+  to: byId('to'),
+  meters: byId('meters'),
+  songStatus: byId('song-status'),
+  compute: byId('compute'),
+  computeText: byId('compute-text'),
+  importButton: byId('import'),
+  noAcervo: byId('no-acervo'),
+  removeSong: byId('remove-song'),
+  result: byId('result'),
+  noGrid: byId('no-grid'),
+  frozen: byId('frozen'),
+  reopen: byId('reopen'),
+  gridArea: byId('grid-area'),
+  aligned: byId('aligned'),
+  needleText: byId('needle-text'),
+  toolbar: byId('toolbar'),
+  average: byId('average'),
+  half: byId('half'),
+  double: byId('double'),
+  pickupText: byId('pickup-text'),
+  pickupMinus: byId('pickup-minus'),
+  pickupPlus: byId('pickup-plus'),
+  startText: byId('start-text'),
+  earlier: byId('earlier'),
+  later: byId('later'),
+  startHere: byId('start-here'),
+  repair: byId('repair'),
+  undo: byId('undo'),
+  undoHint: byId('undo-hint'),
+  concludeRow: byId('conclude-row'),
+  conclude: byId('conclude'),
+  selBar: byId('sel-bar'),
+  selTitle: byId('sel-title'),
+  selNow: byId('sel-now'),
+  selToEnd: byId('sel-to-end'),
+  selClear: byId('sel-clear'),
+  selBpm: byId('sel-bpm'),
+  selApply: byId('sel-apply'),
+  selRecalc: byId('sel-recalc'),
+  selMeters: byId('sel-meters'),
+  selLock: byId('sel-lock'),
+  selFree: byId('sel-free'),
+  selScope: byId('sel-scope'),
+  cGate: byId('c-gate'),
+  cArea: byId('c-area'),
+  cFrozen: byId('c-frozen'),
+  cReopen: byId('c-reopen'),
+  cNow: byId('c-now'),
+  cNext: byId('c-next'),
+  cWhere: byId('c-where'),
+  cPartBar: byId('c-part-bar'),
+  cPartTitle: byId('c-part-title'),
+  cPartPrev: byId('c-part-prev'),
+  cPartNext: byId('c-part-next'),
+  cWithNext: byId('c-with-next'),
+  cPartRemove: byId('c-part-remove'),
+  cPartClear: byId('c-part-clear'),
+  cSelBar: byId('c-sel-bar'),
+  cSelTitle: byId('c-sel-title'),
+  cSelChords: byId('c-sel-chords'),
+  cSelClear: byId('c-sel-clear'),
+  cEditRow: byId('c-edit-row'),
+  cEdit: byId('c-edit'),
+  cEditApply: byId('c-edit-apply'),
+  cTools: byId('c-tools'),
+  cWrite: byId('c-write'),
+  cEnd1: byId('c-end1'),
+  cEnd2: byId('c-end2'),
+  cCopy: byId('c-copy'),
+  cPaste: byId('c-paste'),
+  cClear: byId('c-clear'),
+  cMark: byId('c-mark'),
+  cMarkTitle: byId('c-mark-title'),
+  cMarkLabels: byId('c-mark-labels'),
+  cMarkText: byId('c-mark-text'),
+  cMarkOther: byId('c-mark-other'),
+  cNote: byId('c-note'),
+  cReimport: byId('c-reimport'),
+  cImporter: byId('c-importer'),
+  cInfo: byId('c-info'),
+  cConclude: byId('c-conclude'),
+  rGate: byId('r-gate'),
+  rArea: byId('r-area'),
+  rStats: byId('r-stats'),
+  rSizes: byId('r-sizes'),
+  rSuggest: byId('r-suggest'),
+  rViewHint: byId('r-view-hint'),
+  rSheet: byId('r-sheet'),
+  rIssues: byId('r-issues'),
+  rIssuesTitle: byId('r-issues-title'),
+  rIssueList: byId('r-issue-list'),
+  rClean: byId('r-clean'),
+  rMeta: byId('r-meta'),
+  rArtist: byId('r-artist'),
+  rKey: byId('r-key'),
+  rTranscriber: byId('r-transcriber'),
+  rConcludeRow: byId('r-conclude-row'),
+  rHint: byId('r-hint'),
+  rConclude: byId('r-conclude'),
+  rDone: byId('r-done'),
+  rDoneText: byId('r-done-text'),
+  rReopen: byId('r-reopen'),
+};
+
+/** Quanto esperar a extensão responder antes de avisar que ela não está lá. */
+const BRIDGE_TIMEOUT_MS = 4000;
+/** Por quanto tempo insistir no aperto de mão com o player e a ponte depois de carregar o iframe. */
+const HANDSHAKE_MS = 20000;
+const HANDSHAKE_RETRY_MS = 250;
+/** Passo do ajuste do início. */
+const SHIFT_STEP_MS = 10;
+/** Clique de confirmação do "Descartar o rascunho": vale por este tempo. */
+const DISCARD_ARM_MS = 4000;
+const DEFAULT_SIGNATURE = '2/4';
+
+const frameWindow = () => ui.frame.contentWindow;
+const player = new Player(frameWindow, () => onPlayerChange());
+/** Última posição avisada pela ponte (mais precisa que a do player), para interpolar. */
+let bridgeTime = null;
+const bridge = new Bridge(frameWindow, {
+  onTime: (data) => {
+    bridgeTime = { ...data, at: performance.now() };
+  },
+  onReady: () => renderExt(),
+});
+/** Estados anteriores dos tempos, cada um com a música a que pertence: { index, timing, model }. */
+const history = new History();
+const metronome = new Metronome();
+const panels = new Panels();
+const videoTrack = new VideoTrack(byId('video-track'), {
+  onRange: (range) => setRange(range),
+  onCreate: (range) => addSong(range),
+  onSelect: (index) => selectSong(index),
+  onSeek: (time) => player.seek(time),
+});
+const tempoGrid = new TempoGrid(byId('tempo-grid'), {
+  onSeek: (time) => player.seek(time),
+  onBeatsToggle: (show) => {
+    view.showBeats = show;
+    renderTempo();
+  },
+  onSelect: (from, to) => (from === null ? clearSelection() : select({ from, to })),
+  onMenu: (x, y) => tempoMenu(x, y),
+  onTempo: (text) => applyBpm(text, view.sel),
+  onAddEnd: () => addMeasureAtEnd(),
+  onAddStart: () => addMeasureAtStart(),
+  onLocked: (index) => {
+    view.selNote = `O compasso ${index + 1} está travado: tire o cadeado (L) para mudar o andamento.`;
+    renderSelection();
+  },
+  limits: { min: MIN_BPM, max: MAX_BPM },
+});
+/**
+ * As setas do andamento na barra da seleção. O valor vale para os compassos que o campo mostrava
+ * (`view.bpmFor`): clicar noutro compasso com um valor digitado aplica o valor aos de antes.
+ */
+const selStepper = new Stepper(ui.selBpm, {
+  min: MIN_BPM,
+  max: MAX_BPM,
+  onCommit: (text) => applyBpm(text, view.bpmFor),
+});
+const ask = new Ask();
+const songMeter = new MeterPicker(ui.meters, {
+  label: 'Compasso da música',
+  onPick(meter) {
+    const { model, timing } = song();
+    const note = `Compasso ${meter}.`;
+    if (model) change(withTimeSignature(model, meter), note);
+    // Tempos do acervo, sem as batidas ouvidas: os mesmos tempos se reagrupam na fórmula nova.
+    else if (timing) change({ timing: withMeterFrom(timing, 0, meter), model: null }, note);
+    else updateSong({ timeSignature: meter });
+  },
+});
+const selMeter = new MeterPicker(ui.selMeters, {
+  label: 'Fórmula a partir do 1º compasso selecionado',
+  onPick(meter) {
+    const { from, timing } = selected();
+    // A fórmula reagrupa os compassos daqui em diante: os números dos travados mudariam.
+    if (song().locks.some((m) => m >= from)) {
+      editSelection({ error: 'Há compassos travados daqui em diante, e a fórmula nova os reagruparia. Tire os cadeados antes.' });
+      return;
+    }
+    editSelection(withMeterFrom(timing, from, meter), `A partir do compasso ${from + 1}, ${meter}.`);
+  },
+});
+const chordStrip = new ChordStrip(byId('chord-strip'), {
+  onSelect: (from, to) => (from === null ? clearCifraSelection() : selectCifra({ from, to })),
+  onPickPart: (start) => pickPart(start),
+  onEdit: (measure) => startEditing(measure),
+  onEditChord: (measure, beat) => editChordAt(measure, beat),
+  onChord: (measure, beat, text) => setChordAt(measure, beat, text),
+  onMenu: (x, y) => cifraMenu(x, y),
+  onSeek: (time) => player.seek(time),
+});
+const menu = new ContextMenu();
+const reviewSheet = new ReviewSheet(byId('r-sheet'), { onSeek: (time) => player.seek(time) });
+/** A lista de compositores, publicada junto com o editor (dist/compositores.json). */
+const COMPOSERS_URL = 'compositores.json';
+/** O último nome em "quem transcreveu", neste navegador: vira sugestão nos vídeos seguintes. */
+const TRANSCRIBER_KEY = 'chorobook-editor:transcriber';
+const composerField = new ComposerField(
+  { chips: byId('r-composers'), input: byId('r-composer'), list: byId('r-composer-list'), ask: byId('r-composer-ask') },
+  { onChange: (composers) => updateSong({ composers }) },
+);
+/** A lista de compositores do acervo; vazia até chegar (ou se não chegar: os nomes ficam como escritos). */
+let catalog = EMPTY_CATALOG;
+fetch(COMPOSERS_URL)
+  .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+  .then((data) => {
+    catalog = catalogOf(data);
+    if (doc) renderReview();
+  })
+  .catch(() => {});
+const playerBar = new PlayerBar({
+  onPlay: togglePlay,
+  onStart: () => player.seek(span().from),
+  onLoop: () => {
+    view.loop = !view.loop;
+    renderPlayer();
+  },
+  onSeek: (time) => player.seek(time),
+  onPickSong: (index) => {
+    view.mode = 'song';
+    selectSong(index);
+    const { range } = song();
+    if (range && songIndexAt(doc.songs, currentTime()) !== index) player.seek(range.from);
+  },
+  onPickAll: () => {
+    view.mode = 'all';
+    renderPlayer();
+  },
+  onMetronome: () => {
+    metronome.toggle();
+    renderPlayer();
+  },
+  onMute: toggleMute,
+  onSpeed: (rate) => {
+    player.setRate(rate);
+    view.rate = rate;
+    renderPlayer();
+  },
+});
+
+/**
+ * O vídeo aberto: { videoId, songs, current }. Cada música: { title, range, timeSignature, timing,
+ * model, completed }; `range` é o trecho dela no vídeo; timing e model ficam null antes de calcular.
+ * As músicas ficam em ordem de início, sem se sobrepor; `current` é a que está em edição.
+ */
+let doc = null;
+/**
+ * O que é só da tela: modo do player, loop, batidas visíveis, velocidade, o rascunho retomado e os
+ * compassos selecionados na grade ({ from, to } ou null), com o aviso da barra da seleção.
+ */
+const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
+/**
+ * O que é só da tela nas cifras: compassos selecionados ({ from, to }) ou a parte selecionada (o
+ * compasso onde começa), se está escrevendo acordes, o que foi copiado, a cifra escolhida para
+ * importar e o aviso do painel.
+ */
+/** `importing`: o menu de importar aberto pelo botão (sem cifra, ele fica sempre à vista). */
+const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [] };
+/** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
+const rview = { tried: false, compact: false };
+const VIEW_HINTS = {
+  grid: 'Clique num compasso para pôr a agulha nele. Tocando, o compasso da agulha acende.',
+  compact: 'Como num caderno de cifras: ritornelos, casas e partes repetidas uma vez só. O compasso aceso mostra o número de verdade.',
+};
+/** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
+let job = null;
+/** Cancelar pedido antes de a escuta começar (enquanto o vídeo se prepara). */
+let cancelRequested = false;
+const busy = new Busy(byId('busy'), {
+  onCancel: () => {
+    cancelRequested = true;
+    if (job) bridge.cancel(job.id);
+  },
+});
+let handshake = 0;
+/** Duração e título do vídeo da última vez que a tela foi redesenhada por um aviso do player. */
+let playerSeen = '';
+let acervoEntry = null;
+let discardArmed = null;
+
+const blankSong = (range = null) => ({ title: '', composers: [], artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
+const song = () => doc.songs[doc.current];
+const nameOf = (index) => songName(doc.songs, index);
+const tempoDone = (item = song()) => item.completed.includes('tempo');
+const cifraDone = (item = song()) => item.completed.includes('chart');
+const reviewDone = (item = song()) => item.completed.includes('review');
+/** Pronta para o acervo: tempo, cifras e revisão concluídos. */
+const songReady = (item) => tempoDone(item) && cifraDone(item) && reviewDone(item);
+/** Sem as etapas dadas (e sem a revisão, que depende delas). */
+const without = (...stages) => song().completed.filter((stage) => !stages.includes(stage) && stage !== 'review');
+const videoDuration = () => player.duration ?? Math.max(0, ...doc.songs.map((item) => item.range?.to ?? 0));
+
+window.addEventListener('message', (event) => {
+  if (event.source !== frameWindow()) return;
+  if (!player.receive(event)) bridge.receive(event);
+});
+
+// ---------------------------------------------------------------------------
+// Abrir um vídeo
+
+/**
+ * O rascunho de um envio em avaliação fica separado do de quem modera: as correções dele não
+ * misturam com um trabalho próprio no mesmo vídeo.
+ */
+const draftKey = ({ videoId, envio }) => (envio ? `${videoId}@envio-${envio}` : videoId);
+const ISSUES_URL = 'https://github.com/ricardo-kowalski/chorobook-acervo/issues';
+
+/** `envio`: o nº da issue de um envio a avaliar (moderação), ou null. */
+function open(videoId, envio = null) {
+  ui.openError.hidden = true;
+  if (job) bridge.cancel(job.id);
+  player.reset();
+  bridge.reset();
+  playerSeen = '';
+  bridgeTime = null;
+  history.clear();
+  const draft = loadDraft(localStorage, draftKey({ videoId, envio }));
+  doc = {
+    videoId,
+    envio,
+    songs: (draft?.songs ?? [blankSong()]).map((item) => ({ ...item, timeSignature: item.timeSignature ?? DEFAULT_SIGNATURE, locks: item.locks ?? [] })),
+    current: draft?.current ?? 0,
+    transcriber: draft?.transcriber ?? '',
+    acervoVersion: draft?.acervoVersion ?? 0,
+  };
+  rview.tried = false;
+  view.mode = 'song';
+  view.sel = null;
+  view.selNote = '';
+  resetCifraView();
+  view.resumedAt = draft?.savedAt ?? null;
+  view.savedAt = draft?.savedAt ?? null;
+  ui.result.textContent = '';
+  ui.work.hidden = false;
+  ui.frame.src = embedUrl(videoId, location.origin);
+  const url = new URL(location.href);
+  url.searchParams.set('v', videoId);
+  if (envio) url.searchParams.set('envio', String(envio));
+  else url.searchParams.delete('envio');
+  window.history.replaceState(null, '', url);
+  if (envio && !draft) fetchEnvio();
+  checkAcervo(videoId);
+  render();
+  openCurrentStep();
+}
+
+/** Abre só a etapa da música em edição que ainda não está concluída (ou a revisão, com todas). */
+function openCurrentStep() {
+  const item = song();
+  const step = !item.timing ? 'trechos' : !tempoDone(item) ? 'tempo' : !cifraDone(item) ? 'cifras' : 'revisao';
+  for (const name of ['trechos', 'tempo', 'cifras', 'revisao']) panels.open(name, name === step);
+}
+
+/** Traz o envio do branch dele, com as etapas como vieram. */
+async function fetchEnvio() {
+  const { videoId, envio } = doc;
+  ui.result.textContent = `Trazendo o envio nº ${envio}…`;
+  try {
+    const document = await loadEnvio(envio, videoId);
+    if (doc.videoId !== videoId || doc.envio !== envio) return;
+    history.clear();
+    doc = { ...doc, transcriber: document.transcriber, acervoVersion: document.version, current: 0, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
+    panels.open('trechos', false);
+    panels.open('revisao', true);
+    save(`Envio nº ${envio} carregado: ${doc.songs.length > 1 ? `${doc.songs.length} músicas` : doc.songs[0].title}.`);
+  } catch (error) {
+    ui.result.textContent = `Não consegui trazer o envio nº ${envio}: ${error.message}. Confira se o PR dele existe.`;
+  }
+}
+
+/** A faixa de quem modera: de quem é o envio e onde ele está. */
+function renderEnvio() {
+  const { envio } = doc;
+  ui.envioBar.hidden = !envio;
+  const label = envio ? 'Baixar o arquivo' : 'Enviar ao acervo';
+  if (ui.sendText.textContent !== label || !ui.sendIcon.firstChild) {
+    ui.sendText.textContent = label;
+    ui.sendIcon.replaceChildren(icon(envio ? 'download' : 'upload'));
+  }
+  if (!envio) return;
+  const songs = doc.songs.map((item, i) => nameOf(i)).join(', ');
+  const version = doc.acervoVersion ? `, versão ${doc.acervoVersion}` : '';
+  ui.envioTitle.textContent = `Avaliando o envio nº ${envio}: ${songs}${doc.transcriber ? `, transcrição de ${doc.transcriber}` : ''}${version}`;
+  ui.envioIssue.href = `${ISSUES_URL}/${envio}`;
+}
+
+/** Na moderação: o arquivo como está agora, com o nome que ele tem em charts/ e a versão que veio. */
+function downloadEnvio() {
+  try {
+    const document = chartDocument(doc.videoId, doc.songs, doc.transcriber, doc.acervoVersion);
+    downloadDocument({ document, fileName: documentFileName(doc.videoId) });
+    ui.result.textContent = `Baixado: ${documentFileName(doc.videoId)}. Ponha em charts/ no branch envio/${doc.envio}.`;
+  } catch (error) {
+    ui.result.textContent = `O documento não está no formato do acervo: ${error.message}`;
+  }
+}
+
+ui.envioLeave.addEventListener('click', () => open(doc.videoId));
+
+async function checkAcervo(videoId) {
+  acervoEntry = null;
+  try {
+    acervoEntry = await findInAcervo(videoId);
+  } catch {
+    // Sem índice (página aberta fora do site do acervo): sem o botão.
+  }
+  if (doc?.videoId === videoId) renderSong();
+}
+
+// A cada carga do iframe: pedir os avisos ao player e procurar a ponte, até responderem.
+ui.frame.addEventListener('load', () => {
+  const round = ++handshake;
+  const started = performance.now();
+  const retry = () => {
+    if (round !== handshake) return;
+    if (!player.ready) player.listen();
+    if (!bridge.connected) bridge.hello();
+    const waited = performance.now() - started;
+    if (!bridge.connected && waited > BRIDGE_TIMEOUT_MS) renderExt(true);
+    if ((!player.ready || !bridge.connected) && waited < HANDSHAKE_MS) setTimeout(retry, HANDSHAKE_RETRY_MS);
+  };
+  retry();
+});
+
+ui.form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const id = parseVideoId(ui.video.value);
+  if (!id) {
+    ui.openError.textContent = 'Não reconheci o vídeo. Cole o endereço do YouTube ou o id de 11 letras.';
+    ui.openError.hidden = false;
+    return;
+  }
+  open(id);
+});
+
+/**
+ * O player avisou algo: duração e título chegam assim. Num vídeo ainda sem nada marcado, a música
+ * vai do começo ao fim e leva o título do vídeo.
+ */
+function onPlayerChange() {
+  if (!doc) return;
+  const [first] = doc.songs;
+  if (doc.songs.length === 1 && !first.range && player.duration) {
+    doc = { ...doc, songs: [{ ...first, range: { from: 0, to: player.duration }, title: first.title || player.title || '' }] };
+  }
+  // Os avisos chegam várias vezes por segundo tocando; a tela só depende da duração e do título
+  // (a posição e o play vão a cada quadro).
+  const seen = `${player.duration}|${player.title}|${player.muted}`;
+  if (seen === playerSeen) return;
+  playerSeen = seen;
+  render();
+}
+
+// ---------------------------------------------------------------------------
+// Mudanças
+
+/** Salva o rascunho e redesenha, com uma mensagem opcional. */
+function save(message = '') {
+  view.resumedAt = null;
+  view.savedAt = saveDraft(localStorage, draftKey(doc), doc);
+  if (message) ui.result.textContent = message;
+  render();
+}
+
+/** Muda a música `index` (a em edição, se omitido). */
+function updateSong(changes, message = '', index = doc.current) {
+  doc = { ...doc, songs: doc.songs.map((item, i) => (i === index ? { ...item, ...changes } : item)) };
+  save(message);
+}
+
+/**
+ * Uma mudança nos tempos ({ timing, model }) que dá para desfazer; null não muda nada. Com `range`
+ * ou `cifra`, eles mudam junto e o Desfazer os devolve.
+ */
+function change(next, message = '', index = doc.current) {
+  if (!next) return;
+  const { timing, model, range, locks, cifra } = doc.songs[index];
+  if (timing) history.push({ index, timing, model, locks, ...(next.range && { range }), ...(next.cifra && { withCifra: cifra }) });
+  // Os cadeados vão junto (e saem os de compassos que deixaram de existir).
+  const kept = locksWithin(next.locks ?? locks, next.timing);
+  const extra = { ...(next.range && { range: next.range }), ...(next.cifra && { cifra: next.cifra }) };
+  updateSong({ timing: next.timing, model: next.model, timeSignature: next.timing.timeSignature, locks: kept, ...extra }, message, index);
+}
+
+/** Desfaz a última mudança, nos tempos ou nas cifras ({ index, cifra }), da música a que ela pertence. */
+function undo() {
+  const previous = history.peek();
+  if (!previous) return;
+  const target = doc.songs[previous.index];
+  const isCifra = 'cifra' in previous;
+  if (isCifra ? cifraDone(target) : tempoDone(target)) {
+    const text = `${isCifra ? 'As cifras' : 'O tempo'} de ${nameOf(previous.index)} ${isCifra ? 'estão concluídas' : 'está concluído'}: reabra para desfazer.`;
+    if (isCifra) sayCifra(text);
+    else ui.result.textContent = text;
+    return;
+  }
+  history.undo();
+  doc = { ...doc, current: previous.index };
+  if (isCifra) {
+    cview.note = 'Desfeito nas cifras.';
+    updateSong({ cifra: previous.cifra });
+  } else {
+    // O aviso da seleção falava da mudança desfeita.
+    view.selNote = '';
+    const extra = { ...(previous.range && { range: previous.range }), ...('withCifra' in previous && { cifra: previous.withCifra }) };
+    updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature, locks: previous.locks ?? [], ...extra }, 'Desfeito.');
+  }
+}
+
+function selectSong(index) {
+  if (index === doc.current || !doc.songs[index]) return;
+  doc = { ...doc, current: index };
+  view.sel = null;
+  view.selNote = '';
+  resetCifraView();
+  openCurrentStep();
+  save();
+}
+
+/** O trecho da música em edição, se couber entre as vizinhas. */
+function setRange(range) {
+  if (!fitsBetween(doc.songs, doc.current, range, videoDuration())) {
+    ui.result.textContent = `O trecho precisa de pelo menos ${MIN_SONG_SECONDS} s e não pode entrar noutra música.`;
+    renderSong();
+    return;
+  }
+  updateSong({ range });
+}
+
+/** Uma música nova: no trecho dado ou no espaço livre que couber. */
+function addSong(range = newSongRange(doc.songs, videoDuration())) {
+  if (!range) {
+    ui.result.textContent = 'Não há espaço livre no vídeo para outra música: encurte uma delas primeiro.';
+    return;
+  }
+  const added = insertSong(doc.songs, blankSong(range));
+  // Os índices guardados para desfazer mudariam de música.
+  history.clear();
+  doc = { ...doc, songs: added.songs, current: added.index };
+  view.sel = null;
+  view.selNote = '';
+  resetCifraView();
+  panels.open('trechos', true);
+  save(`${nameOf(added.index)} marcada de ${formatClock(range.from)} a ${formatClock(range.to)}.`);
+}
+
+async function removeSong() {
+  const name = nameOf(doc.current);
+  if (doc.songs.length < 2 || !(await ask.confirm(`Remover ${name} do vídeo? Os tempos dela saem do rascunho.`, 'Remover'))) return;
+  history.clear();
+  const songs = doc.songs.filter((_, i) => i !== doc.current);
+  doc = { ...doc, songs, current: Math.min(doc.current, songs.length - 1) };
+  view.sel = null;
+  view.selNote = '';
+  resetCifraView();
+  save(`${name} removida.`);
+}
+
+// ---------------------------------------------------------------------------
+// Desenho
+
+function render() {
+  if (!doc) return;
+  renderTop();
+  renderEnvio();
+  renderSong();
+  renderTempo();
+  renderCifras();
+  renderReview();
+  renderPlayer();
+}
+
+function renderExt(missing = false) {
+  ui.ext.classList.toggle('ext--ok', bridge.connected);
+  ui.ext.classList.toggle('ext--missing', !bridge.connected && missing);
+  ui.ext.textContent = bridge.connected
+    ? 'Extensão conectada'
+    : missing
+      ? 'A extensão do ChoroBook não respondeu: instale ou atualize, e recarregue a página.'
+      : 'Procurando a extensão…';
+  render();
+}
+
+const clockOfDate = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const dayOfDate = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const spanText = ({ range }) => (range ? `${formatClock(range.from)} a ${formatClock(range.to)}` : 'sem trecho');
+
+function songTab(item, index) {
+  const tab = document.createElement('button');
+  tab.type = 'button';
+  tab.className = 'tab';
+  tab.setAttribute('aria-pressed', String(index === doc.current));
+  tab.title = `${nameOf(index)}: ${spanText(item)}`;
+  tab.disabled = job !== null && index !== doc.current;
+  if (songReady(item)) {
+    const done = document.createElement('span');
+    done.className = 'tab__done';
+    done.setAttribute('aria-label', 'tempo, cifras e revisão concluídos');
+    done.append(icon('check', 12, 3));
+    tab.append(done);
+  }
+  tab.append(nameOf(index));
+  tab.addEventListener('click', () => selectSong(index));
+  return tab;
+}
+
+/** Linha das músicas e a situação do vídeo. */
+function renderTop() {
+  ui.tabs.replaceChildren(...doc.songs.map(songTab));
+  const room = newSongRange(doc.songs, videoDuration()) !== null;
+  ui.addSong.disabled = job !== null || !room;
+  ui.addSong.title = room
+    ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
+    : 'Não há espaço livre no vídeo para outra música';
+  const pending = doc.songs.flatMap((item, i) => (songReady(item) ? [] : [nameOf(i)]));
+  // Na moderação, baixar vale a qualquer momento depois que o envio chegou; enviar pede tudo concluído.
+  ui.send.disabled = job !== null || (doc.envio ? !doc.songs.every((item) => item.timing) : pending.length > 0);
+  ui.send.title = pending.length
+    ? `Para enviar, falta concluir o tempo, as cifras e a revisão de ${pending.join(', ')}.`
+    : 'Baixar o arquivo e abrir o formulário de envio do acervo';
+  const computed = doc.songs.some((item) => item.timing && item.range);
+  ui.preview.disabled = job !== null || !bridge.canPreview || !computed;
+  ui.preview.title = !bridge.canPreview
+    ? 'Precisa da extensão do ChoroBook atualizada'
+    : !computed
+      ? 'Calcule uma música primeiro: a prévia mostra os compassos e as cifras dela no YouTube'
+      : 'Abre o vídeo no YouTube com esta cifra na extensão, como o leitor vai ver. Só neste computador: nada é publicado.';
+  const done = doc.songs.length - pending.length;
+  const progress =
+    doc.songs.length > 1
+      ? `${done} de ${doc.songs.length} revisadas`
+      : !song().timing
+        ? 'sem tempos'
+        : reviewDone()
+          ? 'revisada'
+          : tempoDone()
+            ? 'tempo concluído'
+            : 'tempo em edição';
+  const saved = view.resumedAt
+    ? `Rascunho de ${dayOfDate(view.resumedAt)} às ${clockOfDate(view.resumedAt)} retomado`
+    : view.savedAt
+      ? `Salvo às ${clockOfDate(view.savedAt)}`
+      : 'Ainda não salvo';
+  ui.stateText.textContent = `${saved} · ${progress}`;
+  ui.discard.hidden = !view.savedAt;
+}
+
+/** Painel 1: a faixa do vídeo e a linha da música em edição. */
+function renderSong() {
+  const current = song();
+  const { range, timing } = current;
+  videoTrack.render({
+    duration: videoDuration(),
+    songs: doc.songs.map((item, i) => ({ range: item.range, label: nameOf(i) })),
+    current: doc.current,
+  });
+  ui.songNum.textContent = String(doc.current + 1);
+  if (document.activeElement !== ui.title) ui.title.value = current.title;
+  ui.title.placeholder = nameOf(doc.current);
+  if (document.activeElement !== ui.from) ui.from.value = range ? formatClock(range.from) : '';
+  if (document.activeElement !== ui.to) ui.to.value = range ? formatClock(range.to) : '';
+  songMeter.set(current.timeSignature);
+  const locked = tempoDone();
+  for (const input of [ui.title, ui.from, ui.to]) input.disabled = locked;
+  // Com compassos travados, nada que mexa na música toda (a fórmula reagrupa todos).
+  songMeter.disabled = locked || current.locks.length > 0;
+  ui.songStatus.textContent = !timing
+    ? 'não calculada'
+    : `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos${locked ? ' · travada' : ''}`;
+  ui.computeText.textContent = timing ? 'Calcular de novo' : 'Calcular';
+  ui.compute.disabled = !bridge.connected || job !== null || locked || !range;
+  ui.compute.title = !bridge.connected ? 'Precisa da extensão do ChoroBook' : locked ? 'Reabra o tempo para calcular de novo' : '';
+  ui.importButton.hidden = !acervoEntry;
+  ui.importButton.disabled = job !== null;
+  ui.noAcervo.hidden = acervoEntry !== null;
+  ui.removeSong.hidden = doc.songs.length < 2;
+  ui.removeSong.disabled = job !== null;
+  const songs = doc.songs.length > 1 ? `${doc.songs.length} músicas · ` : '';
+  panels.set('trechos', {
+    done: doc.songs.every((item) => item.timing),
+    summary: range ? `${songs}${nameOf(doc.current)}: ${spanText(current)} · ${current.timeSignature}` : 'marque a música no vídeo',
+  });
+}
+
+/** Painel 2: tempo e compassos da música em edição. */
+function renderTempo() {
+  const { timing, model, locks } = song();
+  const locked = tempoDone();
+  ui.noGrid.hidden = !!timing;
+  ui.gridArea.hidden = !timing;
+  ui.frozen.hidden = !timing || !locked;
+  if (!timing) {
+    view.sel = null;
+    ui.selBar.hidden = true;
+    panels.set('tempo', { done: false, summary: `calcule ${nameOf(doc.current)} primeiro` });
+    return;
+  }
+  const doubts = doubtful(timing, model);
+  const measures = measuresOf(timing, doubts);
+  const statuses = measureStatus(timing, model, doubts);
+  const count = statuses.length;
+  const aligned = statuses.filter((s) => s === 'ok').length;
+  const bpm = averageBpm(timing);
+  ui.aligned.textContent = model ? `${aligned} de ${count} compassos alinhados` : `${count} compassos (do acervo, sem batidas ouvidas)`;
+  ui.average.textContent = bpm ? `♩ ${Math.round(bpm)} média` : '';
+  ui.pickupText.textContent = timing.pickupBeats === 0 ? 'sem anacruse' : `anacruse de ${timing.pickupBeats}`;
+  const first = firstMeasureTime(timing);
+  ui.startText.textContent = first === null ? '' : formatClock(first, 2);
+  ui.toolbar.hidden = locked;
+  ui.undoHint.hidden = locked;
+  ui.concludeRow.hidden = locked;
+  const noModel = !model;
+  const pinned = locks.length > 0;
+  ui.half.disabled = noModel || pinned;
+  ui.double.disabled = noModel || pinned;
+  for (const button of [ui.pickupMinus, ui.pickupPlus, ui.earlier, ui.later, ui.startHere]) button.disabled = pinned;
+  ui.toolbar.title = pinned ? 'Há compassos travados: tire os cadeados para mudar a música toda.' : '';
+  ui.repair.disabled = doubts.length === 0 || pinned;
+  ui.repair.textContent = doubts.length > 0 ? `Refazer os em dúvida (${doubts.length})` : 'Refazer os em dúvida';
+  ui.undo.disabled = !history.canUndo;
+  if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
+  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), showBeats: view.showBeats, locked, locks, selection: view.sel });
+  renderSelection();
+  const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
+  panels.set('tempo', {
+    done: locked,
+    summary: `${nameOf(doc.current)}: ${count} compassos · ${[...meters].join(', ')}${bpm ? ` · ♩ ${Math.round(bpm)}` : ''}${doubts.length ? ` · ${doubts.length} em dúvida` : ''}${locked ? ' · concluído' : ''}`,
+  });
+}
+
+/** O que cada botão da barra faz, para a linha de baixo dela (no foco ou com o mouse em cima). */
+const SCOPE = {
+  apply: (sel, last) => {
+    const after = sel.to === last ? '' : ', os seguintes só deslocam';
+    return sel.from === sel.to
+      ? `♩ do ${measuresText(sel.from, sel.to)}: escreva ou use as setas (Shift: de 5 em 5); vale direto${after}.`
+      : `Aplicar: ${measuresText(sel.from, sel.to)} com o ♩ escrito; os de antes não mudam${after}.`;
+  },
+  recalc: (sel, last) =>
+    sel.to === last
+      ? `Recalcular: a extensão ouve de novo do compasso ${sel.from + 1} ao fim; os de antes não mudam.`
+      : `Recalcular: a extensão ouve de novo ${measuresText(sel.from, sel.to)}; os de antes não mudam, os seguintes acompanham o fim da seleção.`,
+  lock: () => 'Cadeado (L): estes compassos ficam onde estão no vídeo. Uma mudança antes deles se encaixa no compasso vizinho.',
+  meter: (sel) => `Fórmula a partir do compasso ${sel.from + 1}, até a próxima mudança; os compassos dali se reagrupam.`,
+  free: () => 'Livre: sem andamento e sem metrônomo; contam só o início e o fim (fermata, cadência, breque).',
+};
+
+/** A barra dos compassos selecionados. */
+function renderSelection(scope = null) {
+  const { timing } = song();
+  const sel = view.sel;
+  ui.selBar.hidden = !sel || !timing;
+  if (ui.selBar.hidden) {
+    ui.selScope.textContent = timing ? view.selNote : '';
+    return;
+  }
+  const count = measuresOf(timing).filter((m) => m.index >= 0).length;
+  const last = count - 1;
+  const bpm = selectionBpm(timing, sel.from, sel.to);
+  const listening = job !== null;
+  const recalculating = job?.selection !== undefined;
+  const free = sel.from <= sel.to && Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => timing.freeMeasures.includes(m));
+  ui.selTitle.textContent = sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
+  ui.selNow.textContent = bpm ? `agora ♩ ${Math.round(bpm)}` : 'livre';
+  ui.selToEnd.checked = sel.to === last && sel.from < last;
+  ui.selToEnd.disabled = sel.from === last || listening;
+  // Um compasso: o valor vale direto. Vários: só com Aplicar (ou Enter), que mexe em todos.
+  const single = sel.from === sel.to;
+  ui.selApply.hidden = single;
+  // O número escrito para estes mesmos compassos fica até ser aplicado; outra seleção mostra o dela.
+  const sameTarget = view.bpmFor?.from === sel.from && view.bpmFor?.to === sel.to;
+  if (document.activeElement !== ui.selBpm && !(sameTarget && selStepper.dirty) && selStepper.set(bpm ? String(Math.round(bpm)) : '')) {
+    view.bpmFor = { from: sel.from, to: sel.to };
+  }
+  // O modo vale para os compassos que o campo mostra (os de antes, se ainda há um número a aplicar).
+  selStepper.auto = view.bpmFor?.from === view.bpmFor?.to;
+  // Com cadeado na seleção, só o cadeado mexe nela.
+  const { locks } = song();
+  const pinned = lockedIn(locks, sel.from, sel.to) !== null;
+  const allPinned = locks.includes(sel.from) && lockedIn(toggleLocks(locks, sel.from, sel.to), sel.from, sel.to) === null;
+  selStepper.disabled = listening || pinned;
+  for (const control of [ui.selApply, ui.selFree, selMeter]) control.disabled = listening || pinned;
+  ui.selApply.disabled = listening || pinned || bpm === null;
+  ui.selRecalc.textContent = recalculating ? 'Cancelar' : 'Recalcular';
+  ui.selRecalc.disabled = !recalculating && (listening || pinned || !bridge.connected);
+  ui.selLock.setAttribute('aria-pressed', String(allPinned));
+  const lockText = allPinned ? 'Travado: tirar o cadeado (L)' : 'Travar (L)';
+  ui.selLock.setAttribute('aria-label', lockText);
+  ui.selLock.title = lockText;
+  ui.selLock.disabled = listening;
+  ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão do ChoroBook' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
+  selMeter.set(meterAt(timing, sel.from));
+  ui.selFree.setAttribute('aria-pressed', String(free));
+  const pinnedNote = pinned ? `Com cadeado: ${allPinned ? 'estes compassos não mudam' : 'parte destes compassos não muda'}. Tire o cadeado (L) para editar.` : '';
+  ui.selScope.textContent = scope ? SCOPE[scope](sel, last) : view.selNote || pinnedNote;
+}
+
+/** Seleciona compassos na grade (nada com o tempo concluído). */
+function select(selection) {
+  if (tempoDone() || !song().timing) return;
+  view.sel = selection;
+  view.selNote = '';
+  tempoGrid.select(selection);
+  renderSelection();
+}
+
+function clearSelection() {
+  view.sel = null;
+  view.selNote = '';
+  tempoGrid.select(null);
+  renderSelection();
+}
+
+/** O trecho que o player toca: a música em edição, ou o vídeo todo. */
+function span() {
+  const { range } = song();
+  return view.mode === 'all' || !range ? { from: 0, to: videoDuration() } : range;
+}
+
+function toggleMute() {
+  player.setMuted(!player.muted);
+  renderPlayer();
+}
+
+function renderPlayer() {
+  playerBar.render({
+    mode: view.mode,
+    songs: doc.songs.map((item, i) => ({ name: nameOf(i), range: item.range })),
+    current: doc.current,
+    duration: player.duration,
+    loop: view.loop,
+    metronome: metronome.on,
+    muted: player.muted,
+    rate: view.rate,
+    parts: playerParts(),
+  });
+}
+
+/** As partes da música de agora, em segundos, para a trilha do player (nenhuma sem cifra ou tempo). */
+function playerParts() {
+  const { timing, cifra } = song();
+  if (!timing || !cifra) return [];
+  const measures = measuresOf(timing).filter((m) => m.index >= 0);
+  const count = measures.length;
+  return partsOf(cifra, count)
+    .filter((part) => part.start < count)
+    .map(({ label, name, start, end }) => ({ label, name, from: measures[start].start, to: measures[Math.min(end, count) - 1].end }));
+}
+
+// ---------------------------------------------------------------------------
+// A cada quadro
+
+/** Posição atual do vídeo: a da ponte, interpolada entre avisos; senão, a do player. */
+function currentTime() {
+  if (!bridgeTime) return player.time;
+  const { time, paused, rate, at } = bridgeTime;
+  return paused ? time : time + ((performance.now() - at) / 1000) * rate;
+}
+
+/** Tocando de verdade (não durante a escuta, quando o vídeo corre a 2x sem som). */
+function isPlaying() {
+  return bridgeTime ? !bridgeTime.paused && !bridgeTime.listening : player.playing;
+}
+
+function whereText(time) {
+  const clock = formatClock(time, 1);
+  if (view.mode === 'all') {
+    const index = songIndexAt(doc.songs, time);
+    return `${clock} · ${index < 0 ? 'entre músicas' : `em ${nameOf(index)}`}`;
+  }
+  const { range, timing } = song();
+  if (!timing) return range ? clock : 'Marque a música em Trechos do vídeo';
+  const measure = measureAt(timing, time);
+  if (measure === null) return clock;
+  return `${clock} · ${measure < 0 ? 'anacruse' : `compasso ${measure + 1}`}`;
+}
+
+/** No fim da música: volta ao início com o loop ligado, ou para. */
+function holdInSong(time, playing) {
+  const { range } = song();
+  if (view.mode !== 'song' || !range || !playing || job) return;
+  if (time < range.to) return;
+  if (view.loop) player.seek(range.from);
+  else player.pause();
+}
+
+function frame() {
+  if (doc) {
+    const time = currentTime();
+    const playing = isPlaying();
+    videoTrack.follow(time);
+    tempoGrid.follow(time, playing);
+    playerBar.follow({ time, playing, where: whereText(time) });
+    ui.needleText.textContent = formatClock(time, 2);
+    holdInSong(time, playing);
+    const { timing } = song();
+    if (timing) {
+      const grid = gridOf(timing);
+      metronome.tick({ time, rate: bridgeTime?.rate ?? player.rate, playing, beats: grid.beats, kindOf: (i) => beatKind(i, grid) });
+      if (song().cifra) followCifra(time, playing, grid);
+      reviewSheet.follow(time);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+function togglePlay() {
+  if (player.playing) {
+    player.pause();
+    return;
+  }
+  const { from, to } = span();
+  const time = currentTime();
+  if (time < from || time >= to - 0.2) player.seek(from);
+  player.play();
+}
+
+// ---------------------------------------------------------------------------
+// Painel 1: as músicas no vídeo e o cálculo
+
+ui.addSong.addEventListener('click', () => addSong());
+ui.removeSong.addEventListener('click', removeSong);
+ui.title.addEventListener('change', () => updateSong({ title: ui.title.value.trim() }));
+
+function onRangeInput() {
+  const from = parseClock(ui.from.value);
+  const to = parseClock(ui.to.value);
+  if (from === null || to === null) {
+    ui.result.textContent = 'Escreva o início e o fim como 0:49 ou 3:52.';
+    renderSong();
+    return;
+  }
+  setRange({ from, to });
+}
+ui.from.addEventListener('change', onRangeInput);
+ui.to.addEventListener('change', onRangeInput);
+
+
+
+/**
+ * Pede à ponte para ouvir `span` para a música `index` (e, ao recalcular, os compassos `selection`).
+ * `say` mostra o andamento e os erros. Devolve o resultado da ponte, ou null.
+ */
+async function listenTo(span, index, say, selection = undefined) {
+  cancelRequested = false;
+  const what = selection ? `${measuresText(selection.from, selection.to)} de ${nameOf(index)}` : nameOf(index);
+  busy.show(selection ? `Ouvindo de novo: ${what}` : `Calculando ${what}`);
+  const tell = (text) => {
+    busy.say(text);
+    say(text);
+  };
+  try {
+    tell('Preparando o vídeo…');
+    // O clique libera o som; o player precisa ter tocado no trecho para a extensão ouvir.
+    const ready = await player.cue(Math.max(0, span.from - 1));
+    if (cancelRequested) {
+      say('Cancelado.');
+      return null;
+    }
+    if (!ready) {
+      say('O vídeo não tocou no começo do trecho. Dê play nele uma vez e tente de novo.');
+      return null;
+    }
+    const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
+      busy.progress(heard < 1 ? heard : null);
+      tell(heard < 1 ? `Ouvindo: ${Math.round(heard * 100)}% (${formatClock(span.from + heard * (span.to - span.from))} de ${formatClock(span.to)})` : 'Calculando os tempos…');
+    });
+    job = { id, index, selection };
+    busy.progress(0);
+    tell('Ouvindo…');
+    render();
+    return await promise;
+  } catch (error) {
+    say(error instanceof BridgeError ? error.message : String(error));
+    return null;
+  } finally {
+    job = null;
+    busy.hide();
+    render();
+  }
+}
+
+ui.compute.addEventListener('click', async () => {
+  const index = doc.current;
+  const { range, timing, timeSignature } = song();
+  const unlocks = song().locks.length > 0 ? ' Os cadeados dos compassos saem.' : '';
+  if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular de novo'))) return;
+  ui.compute.disabled = true;
+  const result = await listenTo(range, index, (text) => {
+    ui.result.textContent = text;
+  });
+  if (!result) return;
+  const placed = placeAndRepair(newModel(result), timeSignature);
+  const seconds = (result.millis / 1000).toFixed(1).replace('.', ',');
+  const fixed = placed.changed > 0 ? `, ${placed.changed} trechos corrigidos` : '';
+  change({ ...placed, locks: [] }, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.`, index);
+  if (index === doc.current) panels.advance('trechos', 'tempo');
+});
+
+
+/** O que se perde ao trocar o rascunho, em palavras ('trechos, tempos e cifras'), ou '' se não há nada. */
+function draftWork(songs) {
+  const kinds = [
+    ['trechos', (item) => item.range],
+    ['títulos', (item) => item.title || item.artist || item.key],
+    ['tempos', (item) => item.timing],
+    ['cifras', (item) => item.cifra?.chords.length],
+  ].filter(([, has]) => songs.some(has)).map(([name]) => name);
+  return kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} e ${kinds.at(-1)}` : kinds.join('');
+}
+
+/** Troca as músicas do rascunho pelas do acervo, com os tempos de cada uma. */
+ui.importButton.addEventListener('click', async () => {
+  const lost = draftWork(doc.songs);
+  if (lost && !(await ask.confirm(`O rascunho será trocado pela versão do acervo: ${lost} saem, e o Desfazer não volta.`, 'Trazer do acervo'))) return;
+  try {
+    const document = await loadFromAcervo(doc.videoId);
+    const { songs, transcriber, version } = document;
+    history.clear();
+    doc = {
+      ...doc,
+      transcriber: doc.transcriber || transcriber,
+      acervoVersion: version,
+      current: 0,
+      songs: songsFromDocument(document).map((item) => ({ ...blankSong(), ...item })),
+    };
+    save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
+    openCurrentStep();
+  } catch (error) {
+    ui.result.textContent = `Não foi possível trazer do acervo: ${error.message}`;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Painel 2: música toda, concluir e reabrir
+
+/** Aplica uma operação de timing.js nos tempos da música em edição. */
+const onSong = (operation, ...args) => {
+  const { model, timing } = song();
+  return operation(model, timing, ...args);
+};
+
+ui.half.addEventListener('click', () => change(onSong(withFactor, 2), 'Andamento pela metade.'));
+ui.double.addEventListener('click', () => change(onSong(withFactor, 0.5), 'Andamento dobrado.'));
+ui.pickupMinus.addEventListener('click', () => change(onSong(withPickup, -1)));
+ui.pickupPlus.addEventListener('click', () => change(onSong(withPickup, 1)));
+ui.earlier.addEventListener('click', () => change(onSong(withShift, -SHIFT_STEP_MS)));
+ui.later.addEventListener('click', () => change(onSong(withShift, SHIFT_STEP_MS)));
+ui.startHere.addEventListener('click', async () => {
+  // A agulha de quando se clicou: o vídeo pode andar enquanto a pergunta está aberta.
+  const time = currentTime();
+  const at = formatClock(time, 2);
+  const warning = `O compasso 1 passa a começar em ${at}, onde está a agulha, e todos os compassos se deslocam junto.${song().cifra?.chords.length ? ' Os acordes ficam presos aos compassos e se deslocam também.' : ''} Dá para desfazer com Ctrl+Z.`;
+  if (!(await ask.confirm(warning, 'Começar na agulha'))) return;
+  change(onSong(startAt, time), `O compasso 1 começa na agulha (${at}).`);
+});
+
+ui.repair.addEventListener('click', () => {
+  const { timing, model } = song();
+  const next = repairDoubtful(timing, model);
+  change(next, next.changed > 0 ? `${next.changed} trechos refeitos.` : 'Nada mudou: o cálculo não achou um jeito melhor.');
+});
+
+ui.undo.addEventListener('click', undo);
+/** Escrevendo num campo: as teclas são do campo, não atalhos. */
+const isTyping = (target) => target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
+
+document.addEventListener('keydown', (event) => {
+  if (isTyping(event.target) || !doc || menu.open || busy.open) return;
+  // Espaço: play e pausa em qualquer lugar (num botão em foco também, no lugar de apertá-lo).
+  if (event.code === 'Space' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    if (!event.repeat) togglePlay();
+    return;
+  }
+  // M: tira ou devolve o som do vídeo, como no YouTube.
+  if (event.key.toLowerCase() === 'm' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    toggleMute();
+    return;
+  }
+  // ← e →: 5 s para trás e para a frente, como no YouTube (a trilha do player, em foco, já trata).
+  const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+  if (arrow && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.target.closest?.('[role="slider"]') && !document.querySelector('dialog[open]')) {
+    playerBar.key(event);
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+    event.preventDefault();
+    undo();
+  } else if (tempoDone()) {
+    cifraKey(event);
+  } else if (event.key === 'Escape' && view.sel) {
+    event.preventDefault();
+    clearSelection();
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && canDelete()) {
+    event.preventDefault();
+    deleteSelection();
+  } else if (event.key.toLowerCase() === 'l' && view.sel && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    toggleLock();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Painel 2: os compassos selecionados
+
+/**
+ * Uma operação de selection.js nos tempos da música em edição: os tempos novos entram no histórico
+ * (o modelo fica, sem as estimativas antigas), null não muda nada e { error } só avisa.
+ */
+function editSelection(result, note, index = doc.current) {
+  if (!result) return;
+  if (result.error) {
+    view.selNote = `${result.error} Nada mudou.`;
+    renderSelection();
+    return;
+  }
+  const { model, range } = doc.songs[index];
+  // Esticar para a esquerda (presa a um travado) pode fazer a música começar antes do trecho.
+  const from = Math.floor(result.beats[0] * 10) / 10;
+  const earlier = range && from < range.from;
+  if (earlier && !fitsBetween(doc.songs, index, { ...range, from }, videoDuration())) {
+    editSelection({ error: 'Não cabe: a música passaria a começar dentro da música anterior ou antes do vídeo.' }, note, index);
+    return;
+  }
+  view.selNote = earlier ? `${note} A música agora começa em ${formatClock(from, 1)}.` : note;
+  change({ timing: result, model: model && { ...model, estimated: [] }, range: earlier ? { ...range, from } : null }, '', index);
+}
+
+const selected = () => ({ ...view.sel, timing: song().timing });
+/** O índice do último compasso dos tempos dados (da música em edição, por padrão). */
+const lastMeasure = (timing = song().timing) => measuresOf(timing).filter((m) => m.index >= 0).length - 1;
+
+/** O andamento escrito (texto do campo) nos compassos `target` ({ from, to }). */
+function applyBpm(text, target) {
+  const { timing } = song();
+  if (!target || !timing || tempoDone()) return;
+  const bpm = Number(String(text).replace(',', '.'));
+  const { from, to } = target;
+  editSelection(keepLocks(timing, withTempo(timing, from, to, bpm), song().locks, target), `${measuresText(from, to)} agora a ♩ ${Math.round(bpm)}.`);
+}
+
+/** Um compasso depois do último, sem ouvir de novo; estica o fim da música se ele passar. */
+function addMeasureAtEnd() {
+  const { timing, range } = song();
+  if (!timing || tempoDone() || job !== null) return;
+  // O aviso sai na barra da seleção: o último compasso fica selecionado.
+  const refuse = (text) => {
+    const last = lastMeasure();
+    select({ from: last, to: last });
+    editSelection({ error: text });
+  };
+  const result = withMeasuresAtEnd(timing);
+  if (result.error) {
+    refuse(result.error);
+    return;
+  }
+  // O fim da música vai até onde o compasso novo termina, arredondado para cima em décimos.
+  const to = Math.max(range.to, Math.ceil(result.end * 10) / 10);
+  if (to > range.to && !fitsBetween(doc.songs, doc.current, { ...range, to }, videoDuration())) {
+    refuse('Não cabe mais um compasso: o vídeo acaba ou começa a próxima música logo depois.');
+    return;
+  }
+  const added = lastMeasure(result.timing);
+  const longer = to > range.to;
+  view.sel = { from: added, to: added };
+  view.selNote = `Compasso ${added + 1} acrescentado no fim.${longer ? ` A música agora termina em ${formatClock(to, 1)}.` : ''}`;
+  const { model } = song();
+  change({ timing: result.timing, model: model && { ...model, estimated: [] }, range: longer ? { ...range, to } : null });
+}
+
+/** Se a seleção encosta numa ponta da música só (no começo ou no fim, não nas duas). */
+const atEdge = ({ from, to }) => (from === 0) !== (to === lastMeasure());
+/** Apagar só nas pontas, e não enquanto a extensão ouve. */
+const canDelete = () => {
+  const { locks } = song();
+  // Apagar do começo renumera os compassos: com cadeados, não.
+  const renumbers = view.sel.from === 0 && locks.length > 0;
+  return job === null && atEdge(view.sel) && !renumbers && lockedIn(locks, view.sel.from, view.sel.to) === null;
+};
+
+/** Põe ou tira o cadeado dos compassos selecionados (L). */
+function toggleLock() {
+  const { timing, model, locks } = song();
+  if (!view.sel || !timing || tempoDone() || job !== null) return;
+  const { from, to } = view.sel;
+  const next = toggleLocks(locks, from, to);
+  const on = next.length > locks.length;
+  view.selNote = on ? `Cadeado em ${measuresText(from, to)}: ficam onde estão; mudanças antes se encaixam no compasso vizinho.` : `Cadeado tirado de ${measuresText(from, to)}.`;
+  change({ timing, model, locks: next });
+}
+
+/**
+ * Um compasso antes do compasso 1, sem ouvir de novo: todos passam a contar de 2 (a cifra e os
+ * cadeados andam junto), e o começo da música recua se ele passar.
+ */
+function addMeasureAtStart() {
+  const { timing, range, model, cifra, locks } = song();
+  if (!timing || tempoDone() || job !== null) return;
+  const refuse = (text) => {
+    select({ from: 0, to: 0 });
+    editSelection({ error: text });
+  };
+  const result = withMeasureAtStart(timing);
+  if (result.error) {
+    refuse(result.error);
+    return;
+  }
+  // O começo da música vem até onde o compasso novo começa, arredondado para baixo em décimos.
+  const from = Math.min(range.from, Math.floor(result.start * 10) / 10);
+  const earlier = from < range.from;
+  if (earlier && !fitsBetween(doc.songs, doc.current, { ...range, from }, videoDuration())) {
+    refuse('Não cabe mais um compasso: o vídeo começa ou termina a música anterior logo antes.');
+    return;
+  }
+  const pickup = timing.pickupBeats > 0 ? ' A anacruse entrou nele.' : '';
+  view.sel = { from: 0, to: 0 };
+  view.selNote = `Compasso 1 acrescentado no início; os outros passam a contar de 2.${pickup}${earlier ? ` A música agora começa em ${formatClock(from, 1)}.` : ''}`;
+  change({
+    timing: result.timing,
+    model: model && { ...model, estimated: [] },
+    locks: locks.map((m) => m + 1),
+    range: earlier ? { ...range, from } : null,
+    ...(cifra && { cifra: cifraWithMeasureAtStart(cifra) }),
+  });
+}
+
+async function deleteSelection() {
+  const { from, to, timing } = selected();
+  const { model, cifra } = song();
+  const result = withoutSelection(timing, from, to);
+  if (result.error) {
+    editSelection(result);
+    return;
+  }
+  // Os acordes dos compassos apagados saem; os seguintes recuam junto com a grade.
+  const lost = cifra?.chords.filter((c) => c.measure >= from && c.measure <= to).length ?? 0;
+  if (lost > 0) {
+    const what = from === to ? `O compasso ${from + 1} tem acordes` : `Os compassos ${from + 1} a ${to + 1} têm acordes`;
+    const after = from === 0 ? ' Os acordes seguintes recuam junto com os compassos.' : '';
+    if (!(await ask.confirm(`${what} na cifra (${lost}). Eles saem junto.${after} Dá para desfazer com Ctrl+Z.`, from === to ? 'Apagar o compasso' : 'Apagar os compassos'))) return;
+  }
+  view.sel = null;
+  view.selNote = `${measuresText(from, to)}: os tempos saíram da grade.`;
+  change({ timing: result, model: model && { ...model, estimated: [] }, ...(cifra && { cifra: withoutMeasures(cifra, from, to) }) });
+}
+
+async function recalcSelection() {
+  if (job?.selection) {
+    bridge.cancel(job.id);
+    return;
+  }
+  const index = doc.current;
+  const { from, to, timing } = selected();
+  const { range } = song();
+  const say = (text) => {
+    view.selNote = text;
+    renderSelection();
+  };
+  const result = await listenTo(listenSpan(timing, from, to, range), index, say, { from, to });
+  if (!result) return;
+  // Os tempos de agora (a música pode ter mudado durante a escuta).
+  const now = doc.songs[index].timing;
+  const done = to === measuresOf(timing).filter((m) => m.index >= 0).length - 1 ? `do compasso ${from + 1} ao fim` : measuresText(from, to);
+  const heard = relistened(now, from, to, newModel(result).beats);
+  editSelection(keepLocks(now, heard, doc.songs[index].locks, { from, to }), `Ouvido de novo: ${done}.`, index);
+}
+
+ui.selClear.addEventListener('click', clearSelection);
+ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.sel)));
+ui.selApply.addEventListener('click', () => selStepper.commit());
+ui.selRecalc.addEventListener('click', recalcSelection);
+
+ui.selLock.addEventListener('click', toggleLock);
+ui.selFree.addEventListener('click', () => {
+  const { from, to, timing } = selected();
+  const result = withFree(timing, from, to);
+  const on = result.freeMeasures.length > timing.freeMeasures.length;
+  editSelection(result, on ? `${measuresText(from, to)} livre: sem andamento e sem metrônomo.` : `${measuresText(from, to)} deixou de ser livre.`);
+});
+// A linha de baixo da barra explica o botão em foco ou sob o mouse.
+for (const [control, scope] of [
+  [ui.selApply, 'apply'],
+  [ui.selBpm, 'apply'],
+  [ui.selRecalc, 'recalc'],
+  [ui.selMeters, 'meter'],
+  [ui.selFree, 'free'],
+  [ui.selLock, 'lock'],
+]) {
+  for (const name of ['mouseenter', 'focusin']) control.addEventListener(name, () => renderSelection(scope));
+  for (const name of ['mouseleave', 'focusout']) control.addEventListener(name, () => renderSelection());
+}
+
+ui.conclude.addEventListener('click', () => {
+  history.clear();
+  clearSelection();
+  panels.advance('tempo', 'cifras');
+  updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
+});
+ui.reopen.addEventListener('click', async () => {
+  const { cifra } = song();
+  if (cifra?.chords.length && !(await ask.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição.', 'Reabrir o tempo'))) return;
+  history.clear();
+  clearCifraSelection();
+  updateSong({ completed: without('tempo', 'chart') }, `Tempo de ${nameOf(doc.current)} reaberto.`);
+});
+
+// ---------------------------------------------------------------------------
+// Painel 3: cifras
+
+function resetCifraView() {
+  Object.assign(cview, { sel: null, part: null, editing: false, importing: false, note: '' });
+}
+
+/** Tempos de cada compasso e quantos compassos tem a música em edição. */
+function cifraGrid() {
+  const beatsOf = measureBeats(song().timing);
+  return { beatsOf, count: beatsOf.length };
+}
+
+function sayCifra(text) {
+  cview.note = text;
+  ui.cNote.textContent = text;
+}
+
+/** Uma mudança nas cifras que dá para desfazer; { error } só avisa e null não muda nada. */
+function changeCifra(next, note = '') {
+  if (!next) return;
+  if (next.error) {
+    sayCifra(`${next.error} Nada mudou.`);
+    return;
+  }
+  history.push({ index: doc.current, cifra: song().cifra });
+  cview.note = note;
+  const { parts, chords, endings } = next;
+  updateSong({ cifra: { parts, chords, endings } });
+}
+
+const cifraText = ({ from, to }) => (from === to ? `compasso ${from + 1}` : `compassos ${from + 1} a ${to + 1}`);
+const clipText = (clip) => (clip.length === 1 ? '1 compasso' : `${clip.length} compassos`);
+
+function renderCifras() {
+  const { timing, cifra } = song();
+  const ready = !!timing && tempoDone();
+  ui.cGate.hidden = ready;
+  ui.cArea.hidden = !ready || !cifra;
+  renderImporter();
+  if (!ready) {
+    ui.cGate.textContent = timing
+      ? `Conclua o tempo de ${nameOf(doc.current)} (painel 2) para escrever as cifras: os acordes ficam presos aos compassos.`
+      : `Calcule ${nameOf(doc.current)} primeiro: as cifras vão sobre os compassos.`;
+    panels.set('cifras', { done: false, summary: timing ? 'conclua o tempo primeiro' : 'calcule a música primeiro' });
+    return;
+  }
+  if (!cifra) {
+    panels.set('cifras', { done: false, summary: `${nameOf(doc.current)}: sem cifra (opcional)` });
+    return;
+  }
+  const done = cifraDone();
+  const { beatsOf, count } = cifraGrid();
+  cview.beatsOf = beatsOf;
+  const parts = partsOf(cifra, count);
+  if (done) Object.assign(cview, { sel: null, part: null, editing: false });
+  if (cview.sel && cview.sel.to >= count) cview.sel = null;
+  if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
+  chordStrip.render({ lines: readingLines(song()), selection: cview.sel, part: cview.part });
+  ui.cFrozen.hidden = !done;
+  ui.cReimport.hidden = done;
+  ui.cConclude.hidden = done;
+  ui.cConclude.disabled = cifra.chords.length === 0;
+  const filled = new Set(cifra.chords.map((c) => c.measure)).size;
+  ui.cInfo.textContent = `${filled} de ${count} compassos com acorde · ${parts.length} ${parts.length === 1 ? 'parte' : 'partes'}`;
+  renderCifraBars();
+  panels.set('cifras', {
+    done,
+    summary: `${nameOf(doc.current)}: ${parts.map((p) => p.label).join(' ') || 'sem partes'} · ${filled} de ${count} com acorde${done ? ' · concluídas' : ''}`,
+  });
+}
+
+/** As barras da parte e dos compassos selecionados e o aviso, sem redesenhar a faixa. */
+function renderCifraBars() {
+  const { cifra } = song();
+  // Sem cifra começada não há faixa nem seleção (Reabrir o tempo passa por aqui).
+  if (!cifra) return;
+  const { beatsOf, count } = cifraGrid();
+  chordStrip.select(cview.sel);
+  chordStrip.selectPart(cview.part);
+  renderPartBar(partsOf(cifra, count), count);
+  renderCifraSelection(cifra, beatsOf);
+  ui.cNote.textContent = cview.note;
+  renderImporter();
+}
+
+/** O menu de importar, com a seleção de agora (de onde ele começa). Só com o tempo concluído e as cifras abertas. */
+function renderImporter() {
+  const { cifra, timing } = song();
+  const available = !!timing && tempoDone() && !cifraDone();
+  if (!available) cview.importing = false;
+  ui.cReimport.setAttribute('aria-expanded', String(cview.importing));
+  importer.render({
+    available,
+    open: cview.importing,
+    cifra,
+    count: available ? cifraGrid().count : 0,
+    selection: cview.sel,
+    title: nameOf(doc.current),
+  });
+}
+
+function renderPartBar(parts, count) {
+  const index = parts.findIndex((p) => p.start === cview.part);
+  ui.cPartBar.hidden = index < 0;
+  if (index < 0) return;
+  const part = parts[index];
+  ui.cPartTitle.textContent = `Parte ${part.name} · compassos ${part.start + 1} a ${part.end}`;
+  ui.cPartPrev.disabled = part.start <= (parts[index - 1]?.start ?? -1) + 1;
+  ui.cPartNext.disabled = part.start + 1 >= count;
+}
+
+/** Os botões de marcar parte (A a E, Intro, Coda), criados uma vez. */
+function markButtons() {
+  return PART_LABELS.map((label) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `markbtn ${partClass(label)}`;
+    button.textContent = label;
+    button.addEventListener('click', () => markSelection(label));
+    return button;
+  });
+}
+
+function renderCifraSelection(cifra, beatsOf) {
+  const sel = cview.sel;
+  ui.cSelBar.hidden = !sel;
+  if (!sel) return;
+  const single = sel.from === sel.to;
+  const inside = (m) => m >= sel.from && m <= sel.to;
+  const chords = cifra.chords.filter((c) => inside(c.measure));
+  ui.cSelTitle.textContent = single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
+  ui.cSelChords.textContent = single ? textOfChords(chords, beatsOf[sel.from]) || 'sem acorde' : `${chords.length} acordes`;
+  ui.cEditRow.hidden = !cview.editing;
+  ui.cTools.hidden = cview.editing;
+  ui.cMark.hidden = cview.editing;
+  ui.cWrite.hidden = !single;
+  for (const [button, number] of [[ui.cEnd1, 1], [ui.cEnd2, 2]]) {
+    const on = Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => cifra.endings.some((e) => e.measure === m && e.number === number));
+    button.setAttribute('aria-pressed', String(on));
+  }
+  ui.cPaste.disabled = !cview.clip;
+  ui.cPaste.title = cview.clip ? `Colar ${clipText(cview.clip)} a partir do compasso ${sel.from + 1} (Ctrl+V)` : 'Copie compassos primeiro (Ctrl+C)';
+  ui.cPaste.setAttribute('aria-label', ui.cPaste.title);
+  ui.cMarkTitle.textContent = single ? `Marcar parte a partir do ${sel.from + 1}:` : `Marcar parte nos ${sel.to - sel.from + 1} compassos:`;
+  if (ui.cMarkLabels.childElementCount === 0) ui.cMarkLabels.replaceChildren(...markButtons());
+}
+
+/** A cada quadro: agulha da faixa e os acordes de agora e do próximo. */
+function followCifra(time, playing, grid) {
+  const { cifra } = song();
+  const position = positionInGrid(time, grid);
+  chordStrip.follow(position && position.measure >= 0 ? position.offset : null, playing);
+  // O tempo contínuo dentro do compasso (os acordes podem cair no contratempo).
+  const beat = position && position.measure >= 0 ? (position.offset - position.measure) * cview.beatsOf[position.measure] : 0;
+  const { now, next } = position ? chordsAround(cifra, position.measure, beat) : { now: null, next: cifra.chords[0] ?? null };
+  ui.cNow.textContent = now?.name ?? '—';
+  ui.cNext.textContent = next?.name ?? '—';
+  ui.cWhere.textContent = !position ? '' : position.measure < 0 ? 'anacruse' : `compasso ${position.measure + 1}`;
+}
+
+function selectCifra(selection) {
+  if (cifraDone()) return;
+  Object.assign(cview, { sel: selection, part: null, editing: false, note: '' });
+  renderCifraBars();
+}
+
+function clearCifraSelection() {
+  Object.assign(cview, { sel: null, part: null, editing: false });
+  renderCifraBars();
+}
+
+function pickPart(start) {
+  if (cifraDone()) return;
+  Object.assign(cview, { sel: null, part: start, editing: false, note: '' });
+  renderCifraBars();
+}
+
+function startEditing(measure) {
+  if (cifraDone()) return;
+  const { beatsOf } = cifraGrid();
+  Object.assign(cview, { sel: { from: measure, to: measure }, part: null, editing: true, note: '' });
+  renderCifraBars();
+  ui.cEdit.value = textOfChords(song().cifra.chords.filter((c) => c.measure === measure), beatsOf[measure]);
+  ui.cEdit.focus();
+  ui.cEdit.select();
+}
+
+/** O acorde do tempo `beat` do compasso `measure`, ou ''. */
+const chordNameAt = (measure, beat) => song().cifra.chords.find((c) => c.measure === measure && c.beat === beat)?.name ?? '';
+
+/** Escreve o acorde de um tempo na própria casa da faixa (duplo clique nele). */
+function editChordAt(measure, beat) {
+  if (cifraDone()) return;
+  if (cview.sel?.from !== measure || cview.sel?.to !== measure) selectCifra({ from: measure, to: measure });
+  chordStrip.editChord(measure, beat, chordNameAt(measure, beat));
+}
+
+/** Grava o acorde escrito na casa; `text` null: desistiu (a faixa volta como estava). */
+function setChordAt(measure, beat, text) {
+  const result = text === null ? null : withChordAt(song().cifra, measure, beat, text);
+  if (!result || result.error) {
+    if (result) sayCifra(`${result.error} Nada mudou.`);
+    renderCifras();
+    return;
+  }
+  const where = `Compasso ${measure + 1}, tempo ${beat + 1}`;
+  changeCifra(result, text.trim() ? `${where}: ${text.trim()}.` : `${where}: sem acorde.`);
+}
+
+function applyEditing() {
+  const measure = cview.sel.from;
+  const result = withMeasureText(song().cifra, measure, ui.cEdit.value, cifraGrid().beatsOf[measure]);
+  if (result.error) {
+    sayCifra(result.error);
+    return;
+  }
+  cview.editing = false;
+  changeCifra(result, `Compasso ${measure + 1}: ${ui.cEdit.value.trim() || 'sem acorde'}.`);
+}
+
+function copySelection(cut = false) {
+  const sel = cview.sel;
+  cview.clip = copyMeasures(song().cifra, sel.from, sel.to, cifraGrid().beatsOf);
+  const plural = sel.from === sel.to ? '' : 's';
+  if (cut) changeCifra(clearMeasures(song().cifra, sel.from, sel.to), `${cifraText(sel)} recortado${plural}.`);
+  else sayCifra(`${cifraText(sel)} copiado${plural}: selecione onde colar e use Colar (Ctrl+V).`);
+}
+
+function pasteSelection() {
+  if (!cview.clip) return;
+  const { from, to } = cview.sel;
+  const pasted = pasteMeasures(song().cifra, cview.clip, from, to, cifraGrid().beatsOf);
+  cview.sel = { from, to: pasted.end };
+  changeCifra(pasted, `Colado nos compassos ${from + 1} a ${pasted.end + 1}.`);
+}
+
+function clearCifraMeasures() {
+  changeCifra(clearMeasures(song().cifra, cview.sel.from, cview.sel.to), `${cifraText(cview.sel)}: acordes apagados.`);
+}
+
+function toggleEnding(number) {
+  const { from, to } = cview.sel;
+  changeCifra(withEnding(song().cifra, from, to, number), `Casa ${number}. em ${cifraText(cview.sel)}.`);
+}
+
+function markSelection(label) {
+  const { from, to } = cview.sel;
+  const result = markPart(song().cifra, from, to, label, cifraGrid().count);
+  if (!result.error) Object.assign(cview, { sel: null, part: from });
+  changeCifra(result, `Parte ${label.trim()} a partir do compasso ${from + 1}.`);
+}
+
+function moveSelectedPart(delta) {
+  const start = cview.part;
+  const result = movePart(song().cifra, start, delta, ui.cWithNext.checked, cifraGrid().count);
+  if (result && !result.error) cview.part = start + delta;
+  changeCifra(result, `A parte agora começa no compasso ${start + delta + 1}.`);
+}
+
+/** As teclas das cifras (com o tempo concluído): Esc, Delete, Enter, Ctrl+C, Ctrl+X, Ctrl+V. */
+function cifraKey(event) {
+  if (!song().cifra || cifraDone()) return;
+  const mod = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  const act = (run) => {
+    event.preventDefault();
+    run();
+  };
+  if (event.key === 'Escape' && (cview.sel || cview.part !== null)) act(clearCifraSelection);
+  if (!cview.sel) return;
+  // Enter num compasso da faixa já é tratado por ela.
+  const onBar = event.target instanceof Element && event.target.closest('.cby-m');
+  if (event.key === 'Delete' || event.key === 'Backspace') act(clearCifraMeasures);
+  else if (event.key === 'Enter' && cview.sel.from === cview.sel.to && !onBar) act(() => startEditing(cview.sel.from));
+  else if (mod && key === 'c') act(() => copySelection());
+  else if (mod && key === 'x') act(() => copySelection(true));
+  else if (mod && key === 'v') act(pasteSelection);
+}
+
+/** Clique direito na faixa das cifras: as ações dos compassos selecionados. */
+function cifraMenu(x, y) {
+  const sel = cview.sel;
+  if (!sel || cifraDone()) return;
+  const single = sel.from === sel.to;
+  const { endings } = song().cifra;
+  const has = (number) => endings.some((e) => e.measure === sel.from && e.number === number);
+  menu.show(x, y, single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
+    ...(single ? [{ label: 'Escrever acordes', key: 'Enter', run: () => startEditing(sel.from) }, 'sep'] : []),
+    { label: 'Copiar', key: 'Ctrl+C', run: () => copySelection() },
+    { label: 'Recortar', key: 'Ctrl+X', run: () => copySelection(true) },
+    { label: cview.clip ? `Colar (${clipText(cview.clip)})` : 'Colar', key: 'Ctrl+V', run: pasteSelection, disabled: !cview.clip },
+    { label: 'Apagar acordes', key: 'Delete', run: clearCifraMeasures },
+    'sep',
+    { label: 'Marcar como Intro', run: () => markSelection('Intro') },
+    { label: 'Marcar como Coda', run: () => markSelection('Coda') },
+    { label: 'Marcar outra parte…', run: () => ui.cMarkText.focus() },
+    'sep',
+    { label: has(1) ? 'Tirar a casa 1.' : 'Casa 1.', run: () => toggleEnding(1) },
+    { label: has(2) ? 'Tirar a casa 2.' : 'Casa 2.', run: () => toggleEnding(2) },
+    'sep',
+    { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
+    { label: 'Tirar a seleção', key: 'Esc', run: clearCifraSelection },
+  ]);
+}
+
+/** Clique direito na grade do tempo: as ações dos compassos selecionados. */
+function tempoMenu(x, y) {
+  const sel = view.sel;
+  if (!sel || tempoDone()) return;
+  renderSelection();
+  menu.show(x, y, sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
+    { label: 'Recalcular', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
+    { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
+    { label: ui.selLock.getAttribute('aria-pressed') === 'true' ? 'Tirar o cadeado' : 'Travar', key: 'L', run: toggleLock, disabled: ui.selLock.disabled },
+    'sep',
+    {
+      label: sel.from === sel.to ? 'Apagar compasso' : 'Apagar compassos',
+      key: 'Delete',
+      run: deleteSelection,
+      disabled: !canDelete(),
+      title: atEdge(sel) ? 'Tira os tempos destes compassos da grade' : 'Só no começo ou no fim da música: no meio o som continua',
+    },
+    ...(sel.to === lastMeasure() ? [{ label: '+ compasso no fim', run: addMeasureAtEnd, disabled: job !== null, title: 'No andamento e na fórmula do último, sem ouvir de novo' }] : []),
+    ...(sel.from === 0 ? [{ label: '+ compasso no início', run: addMeasureAtStart, disabled: job !== null, title: 'No andamento dos primeiros e na fórmula da música, sem ouvir de novo' }] : []),
+    'sep',
+    { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
+    { label: 'Tirar a seleção', key: 'Esc', run: clearSelection },
+  ]);
+}
+
+// Importar
+const importer = new Importer(localStorage, {
+  async onSong(source, form, start) {
+    const { cifra } = song();
+    if (cifra?.chords.some((c) => c.measure >= start) && !(await ask.confirm(`Os acordes a partir do compasso ${start + 1} saem.`, `Importar ${source.title}`))) return;
+    const imported = importSong(source, form, cifraGrid().beatsOf, start);
+    resetCifraView();
+    const where = start > 0 ? ` a partir do compasso ${start + 1}` : '';
+    changeCifra(cifra ? keepBefore(cifra, imported.cifra, start) : imported.cifra, [`Cifra de ${source.title} importada${where}.`, ...imported.warnings].join(' '));
+  },
+  onPart(source, index, start) {
+    const { beatsOf, count } = cifraGrid();
+    const placed = placeSongPart(song().cifra ?? emptyCifra(), source, index, start, beatsOf);
+    if (placed.error) {
+      cview.note = placed.error;
+      renderCifras();
+      return null;
+    }
+    const label = source.parts[index].label;
+    const note = `Parte ${label} de ${source.title} nos compassos ${start + 1} a ${placed.end}${placed.replaces ? ', no lugar do que havia' : ''}.`;
+    // A seleção passa para o compasso seguinte: é dali que a próxima parte começa.
+    Object.assign(cview, { importing: true, sel: placed.end < count ? { from: placed.end, to: placed.end } : null, part: null, editing: false });
+    changeCifra(placed.cifra, note);
+    return placed.end;
+  },
+  onBlank() {
+    resetCifraView();
+    changeCifra(emptyCifra(), 'Cifra em branco: clique duplo num compasso para escrever os acordes.');
+  },
+  onClose() {
+    cview.importing = false;
+    renderImporter();
+  },
+});
+ui.cReimport.addEventListener('click', () => {
+  cview.importing = !cview.importing;
+  renderImporter();
+  if (cview.importing) ui.cImporter.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+// Compassos e partes selecionados
+ui.cSelClear.addEventListener('click', clearCifraSelection);
+ui.cPartClear.addEventListener('click', clearCifraSelection);
+ui.cWrite.addEventListener('click', () => startEditing(cview.sel.from));
+ui.cEditApply.addEventListener('click', applyEditing);
+ui.cEdit.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    applyEditing();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    cview.editing = false;
+    renderCifraBars();
+  }
+});
+ui.cEnd1.addEventListener('click', () => toggleEnding(1));
+ui.cEnd2.addEventListener('click', () => toggleEnding(2));
+ui.cCopy.addEventListener('click', () => copySelection());
+ui.cPaste.addEventListener('click', pasteSelection);
+ui.cClear.addEventListener('click', clearCifraMeasures);
+ui.cMarkOther.addEventListener('click', () => markSelection(ui.cMarkText.value));
+ui.cMarkText.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    markSelection(ui.cMarkText.value);
+  }
+});
+ui.cPartPrev.addEventListener('click', () => moveSelectedPart(-1));
+ui.cPartNext.addEventListener('click', () => moveSelectedPart(1));
+ui.cPartRemove.addEventListener('click', () => {
+  const start = cview.part;
+  cview.part = null;
+  changeCifra(removePart(song().cifra, start), 'Parte removida: o trecho passou à parte anterior.');
+});
+
+// Concluir e reabrir
+ui.cConclude.addEventListener('click', () => {
+  resetCifraView();
+  cview.note = `Cifras de ${nameOf(doc.current)} concluídas. Ficam neste computador até você enviar.`;
+  panels.advance('cifras', 'revisao');
+  updateSong({ completed: [...new Set([...song().completed, 'chart'])] });
+});
+ui.cReopen.addEventListener('click', () => {
+  cview.note = '';
+  updateSong({ completed: without('chart') });
+});
+
+// ---------------------------------------------------------------------------
+// Painel 4: revisão
+
+const WHERE_TEXT = { tempo: 'Tempo e compassos', cifras: 'Cifras', dados: 'Dados da música' };
+const META_INPUTS = { artist: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber };
+/** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu, do vídeo. */
+const metaOf = () => ({ artist: song().artist, key: song().key, transcriber: doc.transcriber });
+
+function renderReview() {
+  const current = song();
+  const { timing, model } = current;
+  const done = reviewDone();
+  ui.rGate.hidden = !!timing;
+  ui.rArea.hidden = !timing;
+  ui.rMeta.hidden = false;
+  ui.rGate.textContent = `Calcule o tempo de ${nameOf(doc.current)} para ver a revisão.`;
+  const meta = metaOf();
+  const missing = missingMeta(meta);
+  for (const [field, input] of Object.entries(META_INPUTS)) {
+    if (document.activeElement !== input) input.value = meta[field] ?? '';
+    input.disabled = done;
+    input.setAttribute('aria-invalid', String(rview.tried && missing.includes(field)));
+  }
+  composerField.render(current.composers, catalog, done);
+  renderSuggestions(current, done);
+  ui.rConcludeRow.hidden = done;
+  ui.rDone.hidden = !done;
+  ui.rDoneText.textContent = `Revisão de ${nameOf(doc.current)} concluída. Os dados estão travados.`;
+  ui.rConclude.textContent = `Concluir a revisão de ${nameOf(doc.current)}`;
+  ui.rConclude.disabled = !tempoDone() || !cifraDone();
+  if (!timing) {
+    ui.rHint.textContent = '';
+    panels.set('revisao', { done: false, summary: `${nameOf(doc.current)} · depois de calcular o tempo` });
+    return;
+  }
+  const doubts = doubtful(timing, model);
+  const { stats, issues } = reviewOf(current, doc.transcriber, measureStatus(timing, model, doubts));
+  renderReviewView(readingLines(current));
+  ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+  renderIssues(issues);
+  ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
+  ui.rHint.textContent = reviewHint(missing, issues);
+  const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
+  panels.set('revisao', { done, summary: `${nameOf(doc.current)} · ${done ? 'concluída · ' : ''}${stats.slice(0, 2).join(' · ')} · ${open}` });
+}
+
+/** A grade, completa ou compacta. */
+function renderReviewView(lines) {
+  ui.rViewHint.textContent = rview.compact ? VIEW_HINTS.compact : VIEW_HINTS.grid;
+  for (const button of ui.rSizes.querySelectorAll('button')) button.setAttribute('aria-pressed', String((button.dataset.size === 'compact') === rview.compact));
+  reviewSheet.render(lines, rview.compact);
+}
+
+/** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
+function reviewHint(missing, issues) {
+  const name = nameOf(doc.current);
+  if (!tempoDone()) return `Conclua o tempo de ${name} antes.`;
+  if (!cifraDone()) return `Conclua as cifras de ${name} antes: a revisão confere os acordes.`;
+  if (missing.length) {
+    const names = Object.fromEntries(META_FIELDS);
+    return `Falta preencher: ${missing.map((field) => names[field]).join(', ')}.`;
+  }
+  if (issues.length) return `${issues.length === 1 ? '1 ponto ficou aberto' : `${issues.length} pontos ficaram abertos`}: dá para concluir mesmo assim.`;
+  return 'Tudo certo para concluir.';
+}
+
+function renderIssues(issues) {
+  ui.rIssues.hidden = issues.length === 0;
+  ui.rClean.hidden = issues.length > 0;
+  ui.rIssuesTitle.textContent = `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir`;
+  ui.rIssueList.replaceChildren(
+    ...issues.map((issue) => {
+      const item = document.createElement('li');
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'rissues__go';
+      go.textContent = issue.text;
+      go.title = issue.where === 'dados' ? 'Ir ao campo' : 'Ir ao compasso';
+      go.addEventListener('click', () => goToIssue(issue));
+      const where = document.createElement('span');
+      where.className = 'rissues__where';
+      where.textContent = WHERE_TEXT[issue.where];
+      item.append(go, where);
+      return item;
+    }),
+  );
+}
+
+/** Leva ao ponto: abre o painel, seleciona os compassos (se dá para editar) e põe a agulha. */
+function goToIssue({ where, from, to }) {
+  if (where === 'dados') {
+    ui.rTranscriber.focus();
+    return;
+  }
+  const panel = where === 'tempo' ? 'tempo' : 'cifras';
+  panels.open(panel, true);
+  if (from !== null) {
+    if (where === 'tempo' && !tempoDone()) select({ from, to });
+    if (where === 'cifras' && !cifraDone()) selectCifra({ from, to });
+    const start = measuresOf(song().timing).find((m) => m.index === from)?.start;
+    if (start !== undefined) player.seek(start);
+  }
+  document.querySelector(`[data-panel="${panel}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** O vídeo no YouTube, a partir de `from` segundos. */
+const watchUrl = (videoId, from) => `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&t=${Math.floor(from)}s`;
+
+/** Manda as músicas calculadas para a extensão e abre o vídeo no YouTube, onde ela as mostra. */
+async function previewOnYoutube() {
+  ui.previewNote.textContent = '';
+  try {
+    const songs = doc.songs.filter((item) => item.timing && item.range);
+    await bridge.preview(chartDocument(doc.videoId, songs, doc.transcriber, doc.acervoVersion));
+    window.open(watchUrl(doc.videoId, song().range?.from ?? 0), '_blank', 'noopener');
+    ui.previewNote.textContent = 'Prévia aberta numa aba nova. Mudou algo aqui? Clique de novo para atualizar.';
+  } catch (error) {
+    ui.previewNote.textContent = `Não deu para abrir a prévia: ${error.message}`;
+  }
+}
+
+ui.preview.addEventListener('click', previewOnYoutube);
+
+// Largura total: lembrada entre as visitas, neste computador.
+const WIDE_KEY = 'chorobook-editor:wide';
+function setWide(wide) {
+  document.querySelector('.page').classList.toggle('page--wide', wide);
+  ui.wide.setAttribute('aria-pressed', String(wide));
+  localStorage.setItem(WIDE_KEY, wide ? '1' : '0');
+}
+setWide(localStorage.getItem(WIDE_KEY) === '1');
+ui.wide.addEventListener('click', () => setWide(ui.wide.getAttribute('aria-pressed') !== 'true'));
+ui.rSizes.addEventListener('click', (event) => {
+  const size = event.target.closest('button')?.dataset.size;
+  if (!size || (size === 'compact') === rview.compact) return;
+  rview.compact = size === 'compact';
+  renderReview();
+});
+/**
+ * O que dá para preencher sozinho nos dados vazios: os compositores pelo título (lista do acervo),
+ * o tom pela cifra, quem toca pelo canal do vídeo e quem transcreveu pelo último nome usado aqui.
+ */
+function suggestionsFor(current) {
+  const composers = current.composers.length ? null : composersOf(catalog, current.title);
+  const key = current.key ? null : keyFromCifra(current.cifra);
+  const artist = current.artist ? '' : player.author;
+  const transcriber = doc.transcriber ? '' : (localStorage.getItem(TRANSCRIBER_KEY) ?? '');
+  return [
+    composers && { text: `Compositores (pelo título): ${composers.join(' e ')}`, apply: () => ({ song: { composers } }) },
+    key && { text: `Tom (pela cifra): ${key}`, apply: () => ({ song: { key } }) },
+    artist && { text: `Quem toca (canal do vídeo): ${artist}`, apply: () => ({ song: { artist } }) },
+    transcriber && { text: `Quem transcreveu: ${transcriber}`, apply: () => ({ transcriber }) },
+  ].filter(Boolean);
+}
+
+function renderSuggestions(current, done) {
+  const items = done ? [] : suggestionsFor(current);
+  ui.rSuggest.hidden = items.length === 0;
+  if (items.length === 0) return;
+  const use = (list, text) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small', textContent: text });
+    button.addEventListener('click', () => applySuggestions(list));
+    return button;
+  };
+  ui.rSuggest.replaceChildren(
+    Object.assign(document.createElement('strong'), { className: 'small', textContent: 'Sugestões' }),
+    ...items.map((item) => {
+      const row = Object.assign(document.createElement('span'), { className: 'rsuggest__item small' });
+      row.append(item.text, use([item], 'Usar'));
+      return row;
+    }),
+    ...(items.length > 1 ? [use(items, 'Usar todas')] : []),
+  );
+}
+
+/** Põe as sugestões escolhidas de uma vez. */
+function applySuggestions(items) {
+  const picked = items.map((item) => item.apply());
+  const transcriber = picked.find((item) => item.transcriber)?.transcriber;
+  if (transcriber) doc = { ...doc, transcriber };
+  updateSong(Object.assign({}, ...picked.map((item) => item.song ?? {})));
+}
+
+ui.rArtist.addEventListener('change', () => updateSong({ artist: ui.rArtist.value.trim() }));
+ui.rKey.addEventListener('change', () => {
+  const key = normalizeKey(ui.rKey.value);
+  if (key === null) {
+    ui.rHint.textContent = `Não reconheci o tom "${ui.rKey.value.trim()}": escreva como Dm, Bb ou F#m.`;
+    ui.rHint.classList.add('hint--bad');
+    return;
+  }
+  updateSong({ key });
+});
+ui.rTranscriber.addEventListener('change', () => {
+  doc = { ...doc, transcriber: ui.rTranscriber.value.trim() };
+  if (doc.transcriber) localStorage.setItem(TRANSCRIBER_KEY, doc.transcriber);
+  save();
+});
+ui.rConclude.addEventListener('click', () => {
+  const missing = missingMeta(metaOf());
+  if (missing.length) {
+    rview.tried = true;
+    renderReview();
+    META_INPUTS[missing[0]].focus();
+    return;
+  }
+  rview.tried = false;
+  updateSong({ completed: [...new Set([...song().completed, 'review'])] }, `Revisão de ${nameOf(doc.current)} concluída.`);
+  // Pronto: a revisão fecha e a página volta ao topo, onde fica o envio (que brilha, se já dá para enviar).
+  panels.open('revisao', false);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (!ui.send.disabled) flash(ui.send);
+});
+
+/** Um brilho rápido no botão, para chamar o olho até ele. */
+function flash(button) {
+  button.classList.remove('send--flash');
+  void button.offsetWidth; // recomeça a animação se ela já tinha rodado
+  button.classList.add('send--flash');
+  button.addEventListener('animationend', () => button.classList.remove('send--flash'), { once: true });
+}
+ui.rReopen.addEventListener('click', () => updateSong({ completed: song().completed.filter((stage) => stage !== 'review') }));
+
+// ---------------------------------------------------------------------------
+// Envio ao acervo
+
+/** O envio aberto na janela (de prepareSend), ou null. */
+let sending = null;
+
+function songLine(item) {
+  const li = document.createElement('li');
+  const title = document.createElement('strong');
+  title.textContent = [item.title || 'Sem título', item.artist].filter(Boolean).join(' · ');
+  const detail = document.createElement('span');
+  detail.className = 'small muted';
+  const chords = item.chords.length ? `${item.chords.length} acordes, forma ${item.parts.map((part) => part.label).join(' ')}` : 'sem cifras';
+  detail.textContent = [`tom ${item.key}`, item.timeSignature, `${formatClock(item.start)} a ${formatClock(item.end)}`, chords].join(' · ');
+  li.append(title, detail);
+  return li;
+}
+
+function openSend() {
+  ui.sError.hidden = true;
+  ui.sAgree.checked = false;
+  try {
+    sending = prepareSend(doc, lastExport(localStorage, draftKey(doc)));
+  } catch (error) {
+    sending = null;
+    ui.sError.textContent = `O documento não está no formato do acervo: ${error.message}`;
+    ui.sError.hidden = false;
+  }
+  renderSend();
+  ui.sendDialog.showModal();
+}
+
+function renderSend() {
+  const ready = sending !== null;
+  ui.sSongs.replaceChildren(...(ready ? sending.document.songs.map(songLine) : []));
+  if (ready) {
+    const { document, fileName, unchanged } = sending;
+    const fix = doc.acervoVersion > 0 ? ` · correção da versão ${doc.acervoVersion} do acervo` : '';
+    ui.sFile.textContent = `Transcrição de ${document.transcriber} · versão ${document.version}${fix} · ${fileName}`;
+    ui.sDownloadNote.textContent = unchanged ? 'Igual ao último envio deste vídeo: baixe de novo se precisar.' : '';
+  }
+  ui.sFile.hidden = !ready;
+  ui.sDownload.disabled = !ready || !ui.sAgree.checked;
+  ui.sOpen.disabled = !ready || !ui.sAgree.checked;
+}
+
+function downloadDocument({ document, fileName }) {
+  const url = URL.createObjectURL(new Blob([`${JSON.stringify(document, null, 2)}\n`], { type: 'application/json' }));
+  const link = Object.assign(window.document.createElement('a'), { href: url, download: fileName });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+ui.send.addEventListener('click', () => (doc.envio ? downloadEnvio() : openSend()));
+ui.sAgree.addEventListener('change', renderSend);
+ui.sDownload.addEventListener('click', () => {
+  downloadDocument(sending);
+  rememberExport(localStorage, draftKey(doc), sending.record);
+  ui.sDownloadNote.textContent = `Baixado: ${sending.fileName}`;
+});
+ui.sOpen.addEventListener('click', () => {
+  const url = issueUrl(sending.document, { notes: ui.sNotes.value, correction: doc.acervoVersion > 0 });
+  window.open(url, '_blank', 'noopener');
+});
+
+// ---------------------------------------------------------------------------
+// Rascunho
+
+ui.discard.addEventListener('click', () => {
+  if (!discardArmed) {
+    ui.discard.textContent = 'Descartar mesmo?';
+    ui.discard.classList.add('link--armed');
+    discardArmed = setTimeout(disarmDiscard, DISCARD_ARM_MS);
+    return;
+  }
+  disarmDiscard();
+  removeDraft(localStorage, draftKey(doc));
+  open(doc.videoId, doc.envio);
+});
+
+function disarmDiscard() {
+  clearTimeout(discardArmed);
+  discardArmed = null;
+  ui.discard.textContent = 'Descartar o rascunho';
+  ui.discard.classList.remove('link--armed');
+}
+
+const params = new URLSearchParams(location.search);
+const initial = parseVideoId(params.get('v') ?? '');
+if (initial) {
+  ui.video.value = initial;
+  const envio = Number.parseInt(params.get('envio') ?? '', 10);
+  open(initial, Number.isInteger(envio) && envio > 0 ? envio : null);
+}
