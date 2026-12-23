@@ -1524,24 +1524,6 @@ input:focus-visible,
   color: var(--soft);
 }
 
-.cstrip__scroll {
-  position: relative;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--inset);
-}
-
-.cstrip__inner {
-  position: relative;
-  height: 128px;
-}
-
-.cstrip__parts {
-  position: relative;
-  height: 32px;
-}
-
 /* As cores das partes: cada lugar usa --part como quiser (faixa, etiquetas, player, marcar). */
 .part-A { --part: #e0a458; }
 .part-B { --part: #6fb3d2; }
@@ -1552,120 +1534,29 @@ input:focus-visible,
 .part-Coda { --part: #d98fb0; }
 .part-other { --part: #d9cfc0; }
 
-.cpart {
-  position: absolute;
-  top: 2px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 6px;
-  border: 1px solid var(--part);
-  background: rgb(31 27 22 / 0.9);
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--soft);
+/* Faixa das cifras: o desenho vem do vendor (reading.css), o mesmo da extensão; aqui, a edição.
+   Parado, dá para rolar à mão. */
+#chord-strip {
+  overflow-x: auto;
+  border: 1px solid var(--line);
 }
 
-.cpart strong {
-  color: var(--part);
-  font-size: 14px;
-}
-
-.cpart[aria-pressed='true'] {
+#chord-strip .cby-band[aria-pressed='true'] {
   border-width: 2px;
   background: rgb(255 255 255 / 0.12);
 }
 
-.cstrip__measures {
-  position: relative;
-  height: 92px;
-  user-select: none;
-}
-
-.cbar {
-  position: absolute;
-  top: 0;
-  height: 88px;
-  padding: 4px 0 0;
-  border: 1px solid var(--edge);
-  border-radius: 4px;
-  background: var(--raised);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow: hidden;
-}
-
-.cbar--in-part {
-  border-color: var(--part);
-}
-
-.cbar--part-start {
-  border-left: 5px solid var(--part);
-}
-
-.cbar--ending {
-  border-top: 3px solid var(--text);
-}
-
-.cbar--current {
-  background: var(--edge);
-}
-
-.cbar--sel {
+#chord-strip .cby-m--sel {
   background: color-mix(in srgb, var(--info) 22%, var(--raised));
   box-shadow: inset 0 0 0 2px var(--info);
 }
 
-.cbar__head {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  padding: 0 6px;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.cbar__ending {
-  color: var(--text);
-  font-size: 12px;
-}
-
-.cbar__slots {
-  display: flex;
-  flex: 1;
-}
-
-.cbar__slot {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-left: 1px dashed var(--edge);
-  font: 700 16px/1 Georgia, 'Times New Roman', serif;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.cbar__slot:first-child {
-  border-left-color: transparent;
-}
-
-/* Em colcheias, a linha do meio de cada tempo mais apagada. */
-.cbar__slots--eighths .cbar__slot:nth-child(even) {
-  border-left-color: var(--raised);
-}
-
-.cbar__slot--editing {
+#chord-strip .cby-m__slot--editing {
   padding: 0 2px;
 }
 
 /* O acorde escrito na própria casa (duplo clique nele). */
-.cbar__input {
+.cby-m__input {
   width: 100%;
   min-width: 0;
   height: 30px;
@@ -1676,28 +1567,6 @@ input:focus-visible,
   color: var(--text);
   font: 700 15px/1 Georgia, 'Times New Roman', serif;
   text-align: center;
-}
-
-.cbar__slot--now {
-  background: var(--accent);
-  color: var(--ground);
-}
-
-.cbar__slot--empty {
-  color: var(--edge);
-  font-weight: 400;
-}
-
-.cstrip__needle {
-  position: absolute;
-  z-index: 3;
-  top: 32px;
-  bottom: 4px;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--text);
-  box-shadow: 0 0 8px var(--text);
-  pointer-events: none;
 }
 
 .field--chords {
@@ -1939,57 +1808,6 @@ input:focus-visible,
 
 .hint--bad {
   color: var(--off);
-}
-
-.cbar__body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-
-.cbar__body .cbar__slots {
-  min-width: 0;
-}
-
-.cbar__sig {
-  flex: none;
-  padding: 0 4px 0 4px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  font: 700 24px/0.9 Georgia, 'Times New Roman', serif;
-  color: var(--accent);
-}
-
-.cbar__sig--free {
-  font-size: 12px;
-  font-style: italic;
-}
-
-/* Barra dupla onde a parte muda e final no último compasso */
-.cbar--double,
-.cbar--final {
-  border-right: 1px solid var(--text);
-}
-
-.cbar--final {
-  border-right-width: 4px;
-}
-
-.cbar--double::after,
-.cbar--final::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 3px;
-  width: 1px;
-  background: var(--text);
-}
-
-.cbar__bpm {
-  color: var(--soft);
 }
 
 /* Envio ao acervo */

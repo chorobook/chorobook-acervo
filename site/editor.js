@@ -1478,9 +1478,7 @@ function renderCifras() {
   if (done) Object.assign(cview, { sel: null, part: null, editing: false });
   if (cview.sel && cview.sel.to >= count) cview.sel = null;
   if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
-  const measures = measuresOf(timing).filter((m) => m.index >= 0);
-  const reading = readingLines(song()).flatMap((line) => line.bars);
-  chordStrip.render({ measures, beatsOf, cifra, parts, reading, selection: cview.sel, part: cview.part });
+  chordStrip.render({ lines: readingLines(song()), selection: cview.sel, part: cview.part });
   ui.cFrozen.hidden = !done;
   ui.cReimport.hidden = done;
   ui.cConclude.hidden = done;
@@ -1573,8 +1571,8 @@ function renderCifraSelection(cifra, beatsOf) {
 /** A cada quadro: agulha da faixa e os acordes de agora e do próximo. */
 function followCifra(time, playing, grid) {
   const { cifra } = song();
-  chordStrip.follow(time, playing);
   const position = positionInGrid(time, grid);
+  chordStrip.follow(position && position.measure >= 0 ? position.offset : null, playing);
   // O tempo contínuo dentro do compasso (os acordes podem cair no contratempo).
   const beat = position && position.measure >= 0 ? (position.offset - position.measure) * cview.beatsOf[position.measure] : 0;
   const { now, next } = position ? chordsAround(cifra, position.measure, beat) : { now: null, next: cifra.chords[0] ?? null };
@@ -1694,7 +1692,7 @@ function cifraKey(event) {
   if (event.key === 'Escape' && (cview.sel || cview.part !== null)) act(clearCifraSelection);
   if (!cview.sel) return;
   // Enter num compasso da faixa já é tratado por ela.
-  const onBar = event.target instanceof Element && event.target.closest('.cbar');
+  const onBar = event.target instanceof Element && event.target.closest('.cby-m');
   if (event.key === 'Delete' || event.key === 'Backspace') act(clearCifraMeasures);
   else if (event.key === 'Enter' && cview.sel.from === cview.sel.to && !onBar) act(() => startEditing(cview.sel.from));
   else if (mod && key === 'c') act(() => copySelection());

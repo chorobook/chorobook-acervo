@@ -267,3 +267,293 @@
   font-size: 9px;
   opacity: 0.55;
 }
+
+/* Linear: as partes em cima, os compassos embaixo; seguindo o vídeo, a agulha fica a 30% e a faixa
+   rola por baixo. --cby-lead (o espaço antes do compasso 1) e --cby-m-width vêm de strip.ts. */
+.cby-lin {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--cby-inset);
+}
+
+.cby-lin__track {
+  position: relative;
+  height: 128px;
+}
+
+.cby-lin--diagrams .cby-lin__track {
+  height: 204px;
+}
+
+.cby-lin__parts,
+.cby-lin__measures {
+  position: relative;
+  margin-left: var(--cby-lead, 120px);
+}
+
+.cby-lin__parts {
+  height: 32px;
+}
+
+.cby-lin__measures {
+  height: 92px;
+  user-select: none;
+}
+
+.cby-lin--diagrams .cby-lin__measures {
+  height: 168px;
+}
+
+.cby-lin__needle {
+  position: absolute;
+  z-index: 3;
+  top: 32px;
+  bottom: 4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--cby-text);
+  box-shadow: 0 0 8px var(--cby-text);
+  pointer-events: none;
+}
+
+.cby-band {
+  position: absolute;
+  font: inherit;
+  cursor: pointer;
+  top: 2px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--cby-part);
+  border-radius: 6px;
+  background: rgb(31 27 22 / 0.9);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--cby-soft);
+}
+
+.cby-band strong {
+  color: var(--cby-part);
+  font-size: 14px;
+}
+
+.cby-m {
+  position: absolute;
+  top: 0;
+  width: calc(var(--cby-m-width) - 2px);
+  height: 88px;
+  margin: 0;
+  color: var(--cby-text);
+  font: inherit;
+  text-align: left;
+  padding: 4px 0 0;
+  border: 1px solid var(--cby-edge);
+  border-radius: 4px;
+  background: var(--cby-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.cby-lin--diagrams .cby-m {
+  height: 164px;
+}
+
+.cby-m:hover {
+  filter: brightness(1.15);
+}
+
+.cby-m--in-part {
+  border-color: var(--cby-part);
+}
+
+.cby-m--part-start {
+  border-left: 5px solid var(--cby-part);
+}
+
+.cby-m--ending {
+  border-top: 3px solid var(--cby-text);
+}
+
+.cby-m--current {
+  background: var(--cby-edge);
+}
+
+/* Barra dupla onde a parte muda e final no último compasso */
+.cby-m--double,
+.cby-m--final {
+  border-right: 1px solid var(--cby-text);
+}
+
+.cby-m--final {
+  border-right-width: 4px;
+}
+
+.cby-m--double::after,
+.cby-m--final::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 1px;
+  background: var(--cby-text);
+}
+
+.cby-m__head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 0 6px;
+  font-size: 11px;
+  color: var(--cby-muted);
+}
+
+.cby-m__ending {
+  color: var(--cby-text);
+  font-size: 12px;
+}
+
+.cby-m__bpm {
+  color: var(--cby-soft);
+}
+
+.cby-m__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.cby-m__sig {
+  flex: none;
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font: 700 24px/0.9 Georgia, 'Times New Roman', serif;
+  color: var(--cby-accent);
+}
+
+.cby-m__sig--free {
+  font-size: 12px;
+  font-style: italic;
+}
+
+.cby-m__slots {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+/* Uma casa por tempo; o desenho do acorde (18px de fonte = tamanho natural) fica embaixo do nome */
+.cby-m__slot {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-left: 1px dashed var(--cby-edge);
+  font-size: 18px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.cby-lin--diagrams .cby-m__slot {
+  justify-content: flex-start;
+  padding-top: 6px;
+}
+
+.cby-m__slot:first-child {
+  border-left-color: transparent;
+}
+
+/* Em colcheias, a linha do meio de cada tempo mais apagada. */
+.cby-m__slots--eighths .cby-m__slot:nth-child(even) {
+  border-left-color: var(--cby-raised);
+}
+
+.cby-m__chord {
+  font: 700 17px/1 Georgia, 'Times New Roman', serif;
+}
+
+.cby-m__slot--empty .cby-m__chord {
+  color: var(--cby-edge);
+  font-weight: 400;
+}
+
+.cby-m__slot--now {
+  background: var(--cby-accent);
+  color: var(--cby-ground);
+}
+
+/* Desenhos dos acordes, embaixo do nome na visão linear */
+.cby-diagram {
+  display: block;
+  overflow: visible;
+}
+
+.cby-diagram__line {
+  stroke: #8a7d6d;
+  stroke-width: 0.9;
+}
+
+.cby-diagram__nut {
+  stroke: var(--cby-text);
+  stroke-width: 2.5;
+}
+
+.cby-diagram__open {
+  fill: none;
+  stroke: var(--cby-text);
+  stroke-width: 1;
+}
+
+.cby-diagram__dot {
+  fill: var(--cby-accent);
+}
+
+.cby-diagram text {
+  fill: var(--cby-text);
+  font: 700 9px Roboto, Arial, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.cby-diagram .cby-diagram__mark {
+  font-size: 11px;
+}
+
+.cby-diagram .cby-diagram__finger {
+  fill: var(--cby-ground);
+}
+
+.cby-diagram .cby-diagram__note {
+  font-size: 8px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+/* Na casa acesa (fundo âmbar), o desenho troca de cor para continuar legível. */
+.cby-m__slot--now .cby-diagram__line,
+.cby-m__slot--now .cby-diagram__nut,
+.cby-m__slot--now .cby-diagram__open {
+  stroke: var(--cby-ground);
+}
+
+.cby-m__slot--now .cby-diagram text,
+.cby-m__slot--now .cby-diagram__dot {
+  fill: var(--cby-ground);
+}
+
+.cby-m__slot--now .cby-diagram .cby-diagram__finger {
+  fill: var(--cby-accent);
+}
