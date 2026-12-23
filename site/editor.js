@@ -1338,6 +1338,8 @@ function renderCifras() {
 /** As barras da parte e dos compassos selecionados e o aviso, sem redesenhar a faixa. */
 function renderCifraBars() {
   const { cifra } = song();
+  // Sem cifra começada não há faixa nem seleção (Reabrir o tempo passa por aqui).
+  if (!cifra) return;
   const { beatsOf, count } = cifraGrid();
   chordStrip.select(cview.sel);
   chordStrip.selectPart(cview.part);
