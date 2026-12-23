@@ -37,6 +37,7 @@ import { ContextMenu } from './editor/menu.js';
 import { META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ReviewTrack } from './editor/reviewtrack.js';
+import { Stepper } from './editor/stepper.js';
 import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
@@ -44,7 +45,9 @@ import { embedUrl, Player } from './editor/player.js';
 import { PlayerBar } from './editor/playerbar.js';
 import {
   listenSpan,
+  MAX_BPM,
   measuresText,
+  MIN_BPM,
   relistened,
   selectionBpm,
   toEnd,
@@ -252,6 +255,17 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   },
   onSelect: (from, to) => select({ from, to }),
   onMenu: (x, y) => tempoMenu(x, y),
+  onTempo: (text) => applyBpm(text, view.sel),
+  limits: { min: MIN_BPM, max: MAX_BPM },
+});
+/**
+ * As setas do andamento na barra da seleção. O valor vale para os compassos que o campo mostrava
+ * (`view.bpmFor`): clicar noutro compasso com um valor digitado aplica o valor aos de antes.
+ */
+const selStepper = new Stepper(ui.selBpm, {
+  min: MIN_BPM,
+  max: MAX_BPM,
+  onCommit: (text) => applyBpm(text, view.bpmFor),
 });
 const chordStrip = new ChordStrip(byId('chord-strip'), {
   onSelect: (from, to) => selectCifra({ from, to }),
@@ -788,8 +802,9 @@ function renderSelection(scope = null) {
   ui.selNow.textContent = bpm ? `agora ♩ ${Math.round(bpm)}` : 'livre';
   ui.selToEnd.checked = sel.to === last && sel.from < last;
   ui.selToEnd.disabled = sel.from === last || listening;
-  if (document.activeElement !== ui.selBpm) ui.selBpm.value = bpm ? String(Math.round(bpm)) : '';
-  for (const control of [ui.selBpm, ui.selApply, ui.selFree, ...ui.selMeters.querySelectorAll('button')]) control.disabled = listening;
+  if (document.activeElement !== ui.selBpm && selStepper.set(bpm ? String(Math.round(bpm)) : '')) view.bpmFor = { from: sel.from, to: sel.to };
+  selStepper.disabled = listening;
+  for (const control of [ui.selApply, ui.selFree, ...ui.selMeters.querySelectorAll('button')]) control.disabled = listening;
   ui.selApply.disabled = listening || bpm === null;
   ui.selRecalc.textContent = recalculating ? 'Cancelar' : 'Recalcular';
   ui.selRecalc.disabled = !recalculating && (listening || !bridge.connected);
@@ -1031,7 +1046,12 @@ ui.pickupMinus.addEventListener('click', () => change(onSong(withPickup, -1)));
 ui.pickupPlus.addEventListener('click', () => change(onSong(withPickup, 1)));
 ui.earlier.addEventListener('click', () => change(onSong(withShift, -SHIFT_STEP_MS)));
 ui.later.addEventListener('click', () => change(onSong(withShift, SHIFT_STEP_MS)));
-ui.startHere.addEventListener('click', () => change(onSong(startAt, currentTime()), 'O compasso 1 começa na agulha.'));
+ui.startHere.addEventListener('click', () => {
+  const at = formatClock(currentTime(), 2);
+  const warning = `O compasso 1 passa a começar em ${at}, onde está a agulha, e todos os compassos se deslocam junto.${song().cifra?.chords.length ? ' Os acordes ficam presos aos compassos e se deslocam também.' : ''} Dá para desfazer com Ctrl+Z. Continuar?`;
+  if (!window.confirm(warning)) return;
+  change(onSong(startAt, currentTime()), `O compasso 1 começa na agulha (${at}).`);
+});
 
 ui.repair.addEventListener('click', () => {
   const { timing, model } = song();
@@ -1040,9 +1060,17 @@ ui.repair.addEventListener('click', () => {
 });
 
 ui.undo.addEventListener('click', undo);
+/** Escrevendo num campo: as teclas são do campo, não atalhos. */
+const isTyping = (target) => target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
+
 document.addEventListener('keydown', (event) => {
-  const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
-  if (typing || !doc || menu.open || busy.open) return;
+  if (isTyping(event.target) || !doc || menu.open || busy.open) return;
+  // Espaço: play e pausa em qualquer lugar (num botão em foco também, no lugar de apertá-lo).
+  if (event.code === 'Space' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    if (!event.repeat) togglePlay();
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     undo();
@@ -1078,9 +1106,12 @@ function editSelection(result, note, index = doc.current) {
 
 const selected = () => ({ ...view.sel, timing: song().timing });
 
-function applyBpm() {
-  const { from, to, timing } = selected();
-  const bpm = Number(ui.selBpm.value.replace(',', '.'));
+/** O andamento escrito (texto do campo) nos compassos `target` ({ from, to }). */
+function applyBpm(text, target) {
+  const { timing } = song();
+  if (!target || !timing || tempoDone()) return;
+  const bpm = Number(String(text).replace(',', '.'));
+  const { from, to } = target;
   editSelection(withTempo(timing, from, to, bpm), `${measuresText(from, to)} agora a ♩ ${Math.round(bpm)}.`);
 }
 
@@ -1118,13 +1149,7 @@ async function recalcSelection() {
 
 ui.selClear.addEventListener('click', clearSelection);
 ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.sel)));
-ui.selApply.addEventListener('click', applyBpm);
-ui.selBpm.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    applyBpm();
-  }
-});
+ui.selApply.addEventListener('click', () => applyBpm(ui.selBpm.value, view.sel));
 ui.selRecalc.addEventListener('click', recalcSelection);
 ui.selMeters.addEventListener('click', (event) => {
   const meter = event.target.closest('[data-meter]')?.dataset.meter;

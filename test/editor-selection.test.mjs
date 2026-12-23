@@ -113,3 +113,14 @@ test('seleção: ouvir de novo', () => {
   assert.deepEqual(tail.freeMeasures, []);
   assert.match(relistened(timing(), 2, 3, [12, 12.5]).error, /suficientes/);
 });
+
+test('setas do andamento: um a um, cinco com Shift, dentro dos limites', async () => {
+  const { stepValue } = await import('../site/editor/stepper.js');
+  const limits = { min: 20, max: 400 };
+  assert.equal(stepValue('112', 1, limits), 113);
+  assert.equal(stepValue('112,6', -5, limits), 108);
+  assert.equal(stepValue('398', 5, limits), 400);
+  assert.equal(stepValue('21', -5, limits), 20);
+  assert.equal(stepValue('', 1, limits), null);
+  assert.equal(stepValue('abc', 1, limits), null);
+});
