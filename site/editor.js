@@ -32,6 +32,7 @@ import { ContextMenu } from './editor/menu.js';
 import { META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ReviewTrack } from './editor/reviewtrack.js';
+import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
@@ -83,6 +84,15 @@ const ui = {
   tabs: byId('song-tabs'),
   addSong: byId('add-song'),
   send: byId('send'),
+  sendDialog: byId('send-dialog'),
+  sSongs: byId('s-songs'),
+  sFile: byId('s-file'),
+  sError: byId('s-error'),
+  sNotes: byId('s-notes'),
+  sAgree: byId('s-agree'),
+  sDownload: byId('s-download'),
+  sDownloadNote: byId('s-download-note'),
+  sOpen: byId('s-open'),
   stateText: byId('state-text'),
   discard: byId('discard'),
   songNum: byId('song-num'),
@@ -345,6 +355,7 @@ function open(videoId) {
     songs: (draft?.songs ?? [blankSong()]).map((item) => ({ ...item, timeSignature: item.timeSignature ?? DEFAULT_SIGNATURE })),
     current: draft?.current ?? 0,
     transcriber: draft?.transcriber ?? '',
+    acervoVersion: draft?.acervoVersion ?? 0,
   };
   rview.tried = false;
   view.mode = 'song';
@@ -571,9 +582,10 @@ function renderTop() {
     ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
     : 'Não há espaço livre no vídeo para outra música';
   const pending = doc.songs.flatMap((item, i) => (songReady(item) ? [] : [nameOf(i)]));
+  ui.send.disabled = job !== null || pending.length > 0;
   ui.send.title = pending.length
-    ? `Para enviar, falta concluir o tempo e a revisão de ${pending.join(', ')}. O envio chega no próximo passo do editor.`
-    : 'O envio chega no próximo passo do editor.';
+    ? `Para enviar, falta concluir o tempo e a revisão de ${pending.join(', ')}.`
+    : 'Baixar o arquivo e abrir o formulário de envio do acervo';
   const done = doc.songs.length - pending.length;
   const progress =
     doc.songs.length > 1
@@ -915,11 +927,12 @@ ui.importButton.addEventListener('click', async () => {
   const worked = doc.songs.some((item) => item.timing);
   if (worked && !window.confirm('As músicas e os tempos do rascunho serão trocados pelos do acervo. Continuar?')) return;
   try {
-    const { songs, transcriber } = await loadFromAcervo(doc.videoId);
+    const { songs, transcriber, version } = await loadFromAcervo(doc.videoId);
     history.clear();
     doc = {
       ...doc,
       transcriber: doc.transcriber || transcriber,
+      acervoVersion: version,
       current: 0,
       songs: songs.map((item) => {
         const timing = timingOf(item);
@@ -1579,6 +1592,71 @@ ui.rConclude.addEventListener('click', () => {
   updateSong({ completed: [...new Set([...song().completed, 'review'])] }, `Revisão de ${nameOf(doc.current)} concluída.`);
 });
 ui.rReopen.addEventListener('click', () => updateSong({ completed: song().completed.filter((stage) => stage !== 'review') }));
+
+// ---------------------------------------------------------------------------
+// Envio ao acervo
+
+/** O envio aberto na janela (de prepareSend), ou null. */
+let sending = null;
+
+function songLine(item) {
+  const li = document.createElement('li');
+  const title = document.createElement('strong');
+  title.textContent = [item.title || 'Sem título', item.artist].filter(Boolean).join(' · ');
+  const detail = document.createElement('span');
+  detail.className = 'small muted';
+  const chords = item.chords.length ? `${item.chords.length} acordes, forma ${item.parts.map((part) => part.label).join(' ')}` : 'sem cifras';
+  detail.textContent = [`tom ${item.key}`, item.timeSignature, `${formatClock(item.start)} a ${formatClock(item.end)}`, chords].join(' · ');
+  li.append(title, detail);
+  return li;
+}
+
+function openSend() {
+  ui.sError.hidden = true;
+  ui.sAgree.checked = false;
+  try {
+    sending = prepareSend(doc, lastExport(localStorage, doc.videoId));
+  } catch (error) {
+    sending = null;
+    ui.sError.textContent = `O documento não está no formato do acervo: ${error.message}`;
+    ui.sError.hidden = false;
+  }
+  renderSend();
+  ui.sendDialog.showModal();
+}
+
+function renderSend() {
+  const ready = sending !== null;
+  ui.sSongs.replaceChildren(...(ready ? sending.document.songs.map(songLine) : []));
+  if (ready) {
+    const { document, fileName, unchanged } = sending;
+    const fix = doc.acervoVersion > 0 ? ` · correção da versão ${doc.acervoVersion} do acervo` : '';
+    ui.sFile.textContent = `Transcrição de ${document.transcriber} · versão ${document.version}${fix} · ${fileName}`;
+    ui.sDownloadNote.textContent = unchanged ? 'Igual ao último envio deste vídeo: baixe de novo se precisar.' : '';
+  }
+  ui.sFile.hidden = !ready;
+  ui.sDownload.disabled = !ready || !ui.sAgree.checked;
+  ui.sOpen.disabled = !ready || !ui.sAgree.checked;
+}
+
+function downloadDocument({ document, fileName }) {
+  const url = URL.createObjectURL(new Blob([`${JSON.stringify(document, null, 2)}\n`], { type: 'application/json' }));
+  const link = Object.assign(window.document.createElement('a'), { href: url, download: fileName });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+ui.send.addEventListener('click', openSend);
+ui.sAgree.addEventListener('change', renderSend);
+ui.sDownload.addEventListener('click', () => {
+  downloadDocument(sending);
+  rememberExport(localStorage, doc.videoId, sending.record);
+  ui.sDownloadNote.textContent = `Baixado: ${sending.fileName}`;
+});
+ui.sOpen.addEventListener('click', () => {
+  const url = issueUrl(sending.document, { notes: ui.sNotes.value, correction: doc.acervoVersion > 0 });
+  window.open(url, '_blank', 'noopener');
+});
 
 // ---------------------------------------------------------------------------
 // Rascunho

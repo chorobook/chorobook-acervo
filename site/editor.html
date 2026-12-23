@@ -34,7 +34,7 @@
             <button id="add-song" class="tab-add" type="button" aria-label="Adicionar música" title="Adicionar música: no espaço livre depois da última ou no maior que sobrar"><span data-icon="plus" data-size="16"></span></button>
           </div>
           <div class="state" role="group" aria-label="Situação do vídeo">
-            <button id="send" class="btn send" type="button" disabled><span data-icon="upload"></span>Enviar ao acervo</button>
+            <button id="send" class="btn send" type="button" aria-haspopup="dialog" disabled><span data-icon="upload"></span>Enviar ao acervo</button>
             <div class="state__line">
               <span id="state-text" class="state__text" aria-live="polite"></span>
               <button id="discard" class="link" type="button" hidden>Descartar o rascunho</button>
@@ -332,5 +332,24 @@
         </div>
       </div>
     </div>
+    <dialog id="send-dialog" class="sendbox" aria-labelledby="s-title">
+      <form method="dialog" class="sendbox__body">
+        <header class="sendbox__head">
+          <h2 id="s-title">Enviar ao acervo</h2>
+          <button class="sq" type="submit" aria-label="Fechar" title="Fechar"><span data-icon="close" data-size="16"></span></button>
+        </header>
+        <p class="small muted">O acervo recebe as transcrições por um formulário no GitHub (precisa de uma conta, que é grátis). Quem mantém confere ouvindo e publica. O envio é público, com o crédito de quem transcreveu.</p>
+        <ul id="s-songs" class="sendbox__songs" aria-label="Músicas do envio"></ul>
+        <p id="s-file" class="small"></p>
+        <p id="s-error" class="hint hint--bad" role="alert" hidden></p>
+        <label class="sendbox__notes"><span class="toolbar__label">Observações <span class="muted">(vão para o formulário)</span></span><textarea id="s-notes" class="field" rows="2" placeholder="Trechos em dúvida, o que mudou em relação à versão do acervo…"></textarea></label>
+        <label class="sendbox__agree"><input id="s-agree" type="checkbox" /><span>A transcrição é minha, ou tenho permissão de quem fez, e pode ser publicada no acervo com o crédito acima.</span></label>
+        <ol class="sendbox__steps">
+          <li><button id="s-download" class="btn" type="button" disabled><span data-icon="download"></span>Baixar o arquivo</button><span id="s-download-note" class="small muted"></span></li>
+          <li><button id="s-open" class="btn btn--primary" type="button" disabled><span data-icon="upload"></span>Abrir o formulário no GitHub</button><span class="small muted">Abre numa aba nova, já preenchido.</span></li>
+          <li><span class="small sendbox__step-text">No formulário, arraste o arquivo baixado para <strong>Arquivo exportado</strong>, marque a autorização e clique em <strong>Create</strong>.</span></li>
+        </ol>
+      </form>
+    </dialog>
   </body>
 </html>

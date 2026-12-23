@@ -6,7 +6,7 @@ Transcrições de choro sincronizadas com vídeos do YouTube, feitas com a exten
 
 ## Enviar ou corrigir
 
-Use os formulários: [enviar transcrição](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml). Quem usa git pode abrir um pull request direto.
+No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml). Quem usa git pode abrir um pull request direto.
 
 ## Para quem mantém
 

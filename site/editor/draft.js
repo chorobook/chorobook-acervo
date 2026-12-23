@@ -5,14 +5,18 @@ const PREFIX = 'chorobook-editor:';
 const DRAFT_VERSION = 2;
 const SONG_FIELDS = ['title', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed'];
 
-/** Guarda as músicas do vídeo e quem transcreveu; devolve o instante salvo, ou null se não deu. */
-export function saveDraft(storage, videoId, { songs, current, transcriber = '' }) {
+/**
+ * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
+ * devolve o instante salvo, ou null se não deu.
+ */
+export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0 }) {
   const savedAt = new Date().toISOString();
   const draft = {
     version: DRAFT_VERSION,
     savedAt,
     current,
     transcriber,
+    acervoVersion,
     songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
   };
   try {
@@ -46,7 +50,7 @@ function readSong(song) {
   };
 }
 
-/** O rascunho do vídeo ({ savedAt, songs, current, transcriber }), ou null se não houver um válido. */
+/** O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion }), ou null se não houver um válido. */
 export function loadDraft(storage, videoId) {
   let draft;
   try {
@@ -59,7 +63,13 @@ export function loadDraft(storage, videoId) {
   const songs = stored.map(readSong);
   if (songs.includes(null)) return null;
   const current = Number.isInteger(draft.current) && draft.current < songs.length ? draft.current : 0;
-  return { savedAt: draft.savedAt, songs, current, transcriber: typeof draft.transcriber === 'string' ? draft.transcriber : '' };
+  return {
+    savedAt: draft.savedAt,
+    songs,
+    current,
+    transcriber: typeof draft.transcriber === 'string' ? draft.transcriber : '',
+    acervoVersion: Number.isInteger(draft.acervoVersion) ? draft.acervoVersion : 0,
+  };
 }
 
 export function removeDraft(storage, videoId) {
