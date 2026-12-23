@@ -1024,9 +1024,184 @@ function barNode(bar) {
   cell.setAttribute("aria-label", `${cell.title}. Ir para este compasso.`);
   return cell;
 }
+
+// src/reading/strip.ts
+var NEEDLE_AT = 0.3;
+var MIN_LEAD_PX = 120;
+var ReadingStrip = class {
+  /** `element`: onde desenhar (um novo, se não vier); ganha as classes da faixa. */
+  constructor(element = document.createElement("div")) {
+    this.element = element;
+    element.classList.add("cby-reading", "cby-lin");
+    this.track = el("div", "cby-lin__track", void 0, element);
+    this.parts = el("div", "cby-lin__parts", void 0, this.track);
+    this.measures = el("div", "cby-lin__measures", void 0, this.track);
+    this.needle = el("span", "cby-lin__needle", void 0, this.track);
+    this.needle.hidden = true;
+  }
+  track;
+  parts;
+  measures;
+  needle;
+  bars = [];
+  cells = [];
+  slotNodes = [];
+  width = 0;
+  lead = 0;
+  offset = null;
+  lit = { measure: null, slot: null };
+  /** Os compassos desenhados, na ordem (o índice é o do compasso). */
+  get shown() {
+    return this.bars;
+  }
+  /**
+   * Desenha a música (`lines` de readingLines). `drawingOf(nome)`: o desenho de um acorde, ou null;
+   * sem ele, só os nomes. Devolve se algum acorde ganhou desenho (a faixa fica mais alta).
+   */
+  draw(lines, drawingOf) {
+    this.bars = lines.flatMap(
+      (line) => line.bars.map((bar, k) => ({ ...bar, part: line.part, partStart: k === 0 && line.part !== null, slots: slotsOf(bar.beats, bar.marks) }))
+    );
+    const drawings = /* @__PURE__ */ new Map();
+    for (const name of new Set(this.bars.flatMap((bar) => bar.marks.map((mark) => mark.name)))) {
+      const drawing = drawingOf?.(name);
+      if (drawing) drawings.set(name, drawing);
+    }
+    const widest = Math.max(0, ...[...drawings.values()].map((d) => d.width));
+    this.width = measureWidth(
+      this.bars.map((bar) => bar.slots),
+      widest
+    );
+    this.element.classList.toggle("cby-lin--diagrams", drawings.size > 0);
+    this.parts.replaceChildren(...lines.filter((line) => line.part !== null).map((line) => this.band(line)));
+    this.drawMeasures(drawings);
+    this.lead = -1;
+    this.layout();
+    this.offset = null;
+    this.lit = { measure: null, slot: null };
+    return drawings.size > 0;
+  }
+  band({ label, part, bars }) {
+    const first = bars[0].index;
+    const last = bars.at(-1).index;
+    const band = el("button", "cby-band");
+    band.type = "button";
+    band.dataset.part = partKey(part);
+    band.dataset.start = String(first);
+    Object.assign(band.style, { left: `${first * this.width}px`, width: `${(last - first + 1) * this.width - 2}px` });
+    el("strong", "", label, band);
+    el("span", "cby-band__range", last > first ? `${first + 1}–${last + 1}` : `${first + 1}`, band);
+    band.setAttribute("aria-label", `Parte ${label}, compassos ${first + 1} a ${last + 1}`);
+    return band;
+  }
+  drawMeasures(drawings) {
+    let previous = null;
+    this.slotNodes = [];
+    this.cells = this.bars.map((bar, k) => {
+      if (bar.partStart) previous = null;
+      const cell = el("button", "cby-m");
+      cell.type = "button";
+      cell.dataset.index = String(bar.index);
+      cell.dataset.part = partKey(bar.part);
+      cell.style.left = `${k * this.width}px`;
+      if (bar.part !== null) cell.classList.add("cby-m--in-part");
+      if (bar.partStart) cell.classList.add("cby-m--part-start");
+      if (bar.barline) cell.classList.add(`cby-m--${bar.barline}`);
+      if (bar.ending) cell.classList.add("cby-m--ending");
+      const head = el("span", "cby-m__head", void 0, cell);
+      el("span", "cby-m__num", String(bar.index + 1), head);
+      if (bar.endingStart) el("strong", "cby-m__ending", `${bar.ending}.`, head);
+      if (bar.bpm) el("span", "cby-m__bpm", `♩ ${bar.bpm}`, head);
+      const body = el("span", "cby-m__body", void 0, cell);
+      if (bar.meter) signature(bar.meter, "cby-m__sig", body);
+      const row = el("span", bar.slots[1]?.beat === 0.5 ? "cby-m__slots cby-m__slots--eighths" : "cby-m__slots", void 0, body);
+      this.slotNodes.push(
+        bar.slots.map((slot) => {
+          const node = slotNode(slot, slot.name && slot.name !== previous ? drawings.get(slot.name)?.node : void 0);
+          if (slot.name) previous = slot.name;
+          row.append(node);
+          return node;
+        })
+      );
+      cell.setAttribute("aria-label", `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ""}: ${bar.chords || "sem acorde"}`);
+      return cell;
+    });
+    this.element.style.setProperty("--cby-m-width", `${this.width}px`);
+    this.measures.replaceChildren(...this.cells);
+  }
+  /** O espaço antes do compasso 1 e a largura da faixa, pela largura visível (que muda ao mostrar). */
+  layout() {
+    const view = this.element.clientWidth;
+    const lead = Math.max(MIN_LEAD_PX, Math.round(view * NEEDLE_AT));
+    if (lead === this.lead) return;
+    this.lead = lead;
+    this.element.style.setProperty("--cby-lead", `${lead}px`);
+    this.track.style.width = `${lead + this.bars.length * this.width + view * (1 - NEEDLE_AT)}px`;
+  }
+  /** O compasso desenhado com o índice `index`. */
+  cell(index) {
+    return this.cells[index];
+  }
+  /** A casa do tempo `beat` do compasso `index`. */
+  slotAt(index, beat) {
+    const k = this.bars[index]?.slots.findIndex((slot) => slot.beat === beat) ?? -1;
+    return this.slotNodes[index]?.[k];
+  }
+  /** O compasso sob a posição `clientX` da tela (o primeiro, antes dele); null sem compassos. */
+  indexAtX(clientX) {
+    if (this.bars.length === 0) return null;
+    const x = clientX - this.measures.getBoundingClientRect().left;
+    return Math.min(this.bars.length - 1, Math.max(0, Math.floor(x / this.width)));
+  }
+  /**
+   * A cada quadro: `offset` é a posição contínua em compassos (null fora deles). `keepInView`: a
+   * faixa rola para a agulha ficar a 30% (seguindo o vídeo); sem ele, só se a agulha mudou de lugar e
+   * saiu da vista (quem usa pode rolar à mão com o vídeo parado).
+   */
+  follow(offset, keepInView) {
+    if (this.bars.length === 0) return;
+    this.layout();
+    const measure = offset === null ? null : Math.min(this.bars.length - 1, Math.floor(offset));
+    this.needle.hidden = measure === null || measure < 0;
+    if (measure === null || measure < 0) {
+      this.light(null, null);
+      return;
+    }
+    const x = this.lead + offset * this.width;
+    this.needle.style.left = `${x}px`;
+    const view = this.element.clientWidth;
+    const left = this.element.scrollLeft;
+    const moved = offset !== this.offset;
+    this.offset = offset;
+    if (keepInView || moved && (x < left || x > left + view)) this.element.scrollLeft = x - view * NEEDLE_AT;
+    const slots = this.slotNodes[measure];
+    this.light(measure, Math.min(slots.length - 1, Math.max(0, Math.floor((offset - measure) * slots.length))));
+  }
+  light(measure, slot) {
+    if (measure === this.lit.measure && slot === this.lit.slot) return;
+    this.toggleLit(false);
+    this.lit = { measure, slot };
+    this.toggleLit(true);
+  }
+  toggleLit(on) {
+    const { measure, slot } = this.lit;
+    if (measure === null) return;
+    this.cells[measure]?.classList.toggle("cby-m--current", on);
+    if (slot !== null) this.slotNodes[measure]?.[slot]?.classList.toggle("cby-m__slot--now", on);
+  }
+};
+function slotNode({ beat, name }, drawing) {
+  const node = el("span", name ? "cby-m__slot" : "cby-m__slot cby-m__slot--empty");
+  node.dataset.beat = String(beat);
+  el("span", "cby-m__chord", name || "·", node);
+  if (drawing) node.append(drawing.cloneNode(true));
+  if (name) node.title = name;
+  return node;
+}
 export {
   CHART_SCHEMA_VERSION,
   ReadingSheet,
+  ReadingStrip,
   TIME_SIGNATURES,
   beatKind,
   beatsInMeasure,
