@@ -7,6 +7,7 @@
 // a seleção), duplo clique escreve os acordes, clique direito abre as ações. Clique numa parte
 // seleciona a parte.
 
+import { partClass } from './partcolor.js';
 import { Reclick } from './reclick.js';
 
 /** Largura mínima de uma casa e de um compasso, e quanto cada letra do acorde alarga a casa (px). */
@@ -16,11 +17,13 @@ const CHAR_PX = 10;
 const SLOT_PADDING_PX = 14;
 /** Cada casa alarga para caber o nome do acorde. */
 const slotWidth = (name) => Math.max(SLOT_PX, name.length * CHAR_PX + SLOT_PADDING_PX);
-/** O espaço antes do compasso 1 (px): é onde a pré-contagem vai aparecer. */
-const LEAD_PX = 120;
 /** Onde a agulha fica enquanto toca (fração da largura visível). */
 const NEEDLE_AT = 0.3;
-const PART_CLASSES = new Set(['A', 'B', 'C', 'D', 'E']);
+/**
+ * O espaço antes do compasso 1 (px): o compasso 1 começa onde a agulha fica ao tocar, e ali vai
+ * aparecer a pré-contagem. Com a faixa escondida (sem largura), um mínimo.
+ */
+const MIN_LEAD_PX = 120;
 
 function node(tag, className, parent, text = '') {
   const element = document.createElement(tag);
@@ -141,7 +144,7 @@ export class ChordStrip {
    * `part`: início da parte selecionada ou null.
    */
   render({ measures, beatsOf, cifra, parts, selection, part }) {
-    let x = LEAD_PX;
+    let x = Math.max(MIN_LEAD_PX, Math.round(this.scroll.clientWidth * NEEDLE_AT));
     this.boxes = measures.map((measure) => {
       const chords = cifra.chords.filter((c) => c.measure === measure.index);
       const slots = slotsOf(beatsOf[measure.index], chords);
@@ -152,8 +155,9 @@ export class ChordStrip {
     });
     this.inner.style.width = `${x + this.scroll.clientWidth * (1 - NEEDLE_AT)}px`;
     this.drawParts(parts, part);
-    this.drawMeasures(cifra.endings);
+    this.drawMeasures(cifra.endings, parts);
     this.current = null;
+    this.slot = null;
     this.select(selection);
   }
 
@@ -162,7 +166,7 @@ export class ChordStrip {
       ...parts.map((span) => {
         const first = this.boxes[span.start];
         const last = this.boxes[Math.min(span.end, this.boxes.length) - 1];
-        const button = node('button', `cpart cpart--${PART_CLASSES.has(span.label) ? span.label : 'other'}`);
+        const button = node('button', `cpart ${partClass(span.label)}`);
         button.type = 'button';
         button.dataset.start = String(span.start);
         if (!first || !last) return button;
@@ -176,10 +180,13 @@ export class ChordStrip {
     );
   }
 
-  drawMeasures(endings) {
+  drawMeasures(endings, parts) {
     this.measureRow.replaceChildren(
       ...this.boxes.map((box) => {
         const bar = node('button', 'cbar');
+        // A borda na cor da parte do compasso.
+        const part = parts.findLast((p) => p.start <= box.index && box.index < p.end);
+        if (part) bar.classList.add('cbar--in-part', partClass(part.label));
         bar.type = 'button';
         bar.dataset.index = String(box.index);
         Object.assign(bar.style, { left: `${box.x}px`, width: `${box.width - 2}px` });
@@ -191,7 +198,8 @@ export class ChordStrip {
           node('strong', 'cbar__ending', head, `${ending.number}.`);
         }
         if (box.meter) node('span', 'cbar__meter', head, box.meter);
-        const slots = node('span', 'cbar__slots', bar);
+        const eighths = box.slots.length > box.beats.length;
+        const slots = node('span', eighths ? 'cbar__slots cbar__slots--eighths' : 'cbar__slots', bar);
         for (const slot of box.slots) {
           node('span', slot.name ? 'cbar__slot' : 'cbar__slot cbar__slot--empty', slots, slot.name || '·').style.flexGrow = String(slotWidth(slot.name));
         }
@@ -238,10 +246,29 @@ export class ChordStrip {
     const moved = time !== this.needleTime;
     this.needleTime = time;
     if ((playing && !this.dragging) || (moved && (x < left || x > left + width))) this.scroll.scrollLeft = x - width * NEEDLE_AT;
-    const current = this.boxes.findLast((b) => b.start <= time)?.index ?? null;
+    const box = this.boxes.findLast((b) => b.start <= time);
+    this.lightSlot(box, time);
+    const current = box?.index ?? null;
     if (current === this.current) return;
     this.measureRow.querySelector('.cbar--current')?.classList.remove('cbar--current');
     if (current !== null) this.measureRow.querySelector(`[data-index="${current}"]`)?.classList.add('cbar--current');
     this.current = current;
+  }
+
+  /** Acende a casa (tempo ou colcheia) do compasso `box` onde está `time`. */
+  lightSlot(box, time) {
+    let slot = null;
+    if (box && time <= box.end) {
+      const { beats } = box;
+      const k = Math.max(0, beats.findLastIndex((b) => b <= time));
+      const next = beats[k + 1] ?? box.end;
+      const beat = k + Math.min(1, (time - beats[k]) / Math.max(next - beats[k], 1e-6));
+      const index = Math.min(box.slots.length - 1, Math.floor((beat * box.slots.length) / beats.length));
+      slot = this.measureRow.querySelector(`[data-index="${box.index}"] .cbar__slots`)?.children[index] ?? null;
+    }
+    if (slot === this.slot) return;
+    this.slot?.classList.remove('cbar__slot--now');
+    slot?.classList.add('cbar__slot--now');
+    this.slot = slot;
   }
 }

@@ -1076,6 +1076,11 @@ input:focus-visible,
   font-size: 13px;
 }
 
+.selbar > :not(:first-child) {
+  padding-top: 8px;
+  border-top: 1px solid rgb(245 239 230 / 0.14);
+}
+
 .selbar__head,
 .selbar__tools {
   display: flex;
@@ -1263,6 +1268,16 @@ input:focus-visible,
   line-height: 18px;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.p-track__seg--part {
+  background: color-mix(in srgb, var(--part) 35%, transparent);
+  color: var(--part);
+}
+
+.p-track__seg--part.p-track__seg--now {
+  background: var(--part);
+  color: var(--ground);
 }
 
 .p-track__seg--other {
@@ -1488,12 +1503,7 @@ input:focus-visible,
   box-shadow: 0 0 0 2px var(--text);
 }
 
-.cform__chip--A { background: var(--accent); }
-.cform__chip--B { background: var(--info); }
-.cform__chip--C { background: var(--ok); }
-.cform__chip--D { background: #c9a0dc; }
-.cform__chip--E { background: var(--off); }
-.cform__chip--other { background: var(--soft); }
+.cform__chip { background: var(--part); }
 
 .cnow__box {
   display: flex;
@@ -1529,36 +1539,42 @@ input:focus-visible,
   height: 32px;
 }
 
+/* As cores das partes: cada lugar usa --part como quiser (faixa, etiquetas, player, marcar). */
+.part-A { --part: #e0a458; }
+.part-B { --part: #6fb3d2; }
+.part-C { --part: #9ccf7a; }
+.part-D { --part: #c9a0e8; }
+.part-E { --part: #e57a6e; }
+.part-Intro { --part: #bfae8a; }
+.part-Coda { --part: #d98fb0; }
+.part-other { --part: #d9cfc0; }
+
 .cpart {
   position: absolute;
-  top: 4px;
-  height: 24px;
+  top: 2px;
+  height: 28px;
   padding: 0 8px;
   border-radius: 6px;
-  border: 1px solid transparent;
+  border: 1px solid var(--part);
+  background: rgb(31 27 22 / 0.9);
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
   overflow: hidden;
   white-space: nowrap;
   font-size: 12px;
-  color: var(--ground);
+  color: var(--soft);
+}
+
+.cpart strong {
+  color: var(--part);
+  font-size: 14px;
 }
 
 .cpart[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--text);
+  border-width: 2px;
+  background: rgb(255 255 255 / 0.12);
 }
-
-.cpart__range {
-  opacity: 0.75;
-}
-
-.cpart--A { background: var(--accent); }
-.cpart--B { background: var(--info); }
-.cpart--C { background: var(--ok); }
-.cpart--D { background: #c9a0dc; }
-.cpart--E { background: var(--off); }
-.cpart--other { background: var(--soft); }
 
 .cstrip__measures {
   position: relative;
@@ -1578,6 +1594,10 @@ input:focus-visible,
   flex-direction: column;
   gap: 4px;
   overflow: hidden;
+}
+
+.cbar--in-part {
+  border-color: var(--part);
 }
 
 .cbar--ending {
@@ -1624,9 +1644,24 @@ input:focus-visible,
   display: flex;
   align-items: center;
   justify-content: center;
+  border-left: 1px dashed var(--edge);
   font: 700 16px/1 Georgia, 'Times New Roman', serif;
   overflow: hidden;
   white-space: nowrap;
+}
+
+.cbar__slot:first-child {
+  border-left-color: transparent;
+}
+
+/* Em colcheias, a linha do meio de cada tempo mais apagada. */
+.cbar__slots--eighths .cbar__slot:nth-child(even) {
+  border-left-color: var(--raised);
+}
+
+.cbar__slot--now {
+  background: var(--accent);
+  color: var(--ground);
 }
 
 .cbar__slot--empty {
@@ -1636,11 +1671,13 @@ input:focus-visible,
 
 .cstrip__needle {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  z-index: 3;
+  top: 32px;
+  bottom: 4px;
   width: 2px;
   margin-left: -1px;
-  background: var(--accent);
+  background: var(--text);
+  box-shadow: 0 0 8px var(--text);
   pointer-events: none;
 }
 
@@ -2589,4 +2626,14 @@ input:focus-visible,
 
 .cell--editing .cell__bpm {
   visibility: hidden;
+}
+
+/* Os botões de marcar parte, cada um na cor da parte. */
+.choices .markbtn {
+  color: var(--part);
+  font-weight: 700;
+}
+
+.choices .markbtn:hover {
+  background: color-mix(in srgb, var(--part) 18%, transparent);
 }

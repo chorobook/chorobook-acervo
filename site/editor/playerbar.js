@@ -4,6 +4,7 @@
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
+import { partClass } from './partcolor.js';
 
 export const SPEEDS = [0.5, 0.75, 1];
 /** Quanto as setas andam na trilha (segundos). */
@@ -135,9 +136,10 @@ export class PlayerBar {
 
   /**
    * Estado que muda pouco: modo, músicas, loop, metrônomo e velocidade. `songs`: [{ name, range }];
-   * a trilha vai da música `current` (modo 'song') ou do vídeo todo (modo 'all').
+   * a trilha vai da música `current` (modo 'song') ou do vídeo todo (modo 'all'). `parts`: as partes
+   * da música, [{ label, name, from, to }] em segundos; com elas, a trilha mostra as partes.
    */
-  render({ mode, songs, current, duration, loop, metronome, rate }) {
+  render({ mode, songs, current, duration, loop, metronome, rate, parts = [] }) {
     const { ui } = this;
     const all = mode === 'all';
     const song = songs[current];
@@ -160,7 +162,9 @@ export class PlayerBar {
     // Na trilha: a música (no modo música) ou todas elas, no lugar de cada uma no vídeo.
     const shown = all ? songs.map((item, index) => ({ ...item, index })) : [{ ...song, index: current }];
     const segments = shown.filter((item) => item.range).map((item) => this.segmentOf(item, item.index === current, spanOf(item)));
-    this.bar.replaceChildren(...segments, this.done);
+    this.parts = all ? [] : parts;
+    this.partNow = null;
+    this.bar.replaceChildren(...(this.parts.length > 0 ? this.parts.map((part) => this.partOf(part)) : segments), this.done);
     ui.track.setAttribute('aria-label', all ? 'Posição no vídeo' : `Posição em ${song.name}`);
     ui.track.setAttribute('aria-valuemin', String(Math.round(this.span.from)));
     ui.track.setAttribute('aria-valuemax', String(Math.round(this.span.to)));
@@ -187,6 +191,19 @@ export class PlayerBar {
     return button;
   }
 
+  /** Uma parte na trilha, na cor dela; a da agulha fica acesa (em follow). */
+  partOf({ label, name, from, to }) {
+    const width = this.span.to - this.span.from;
+    const at = (t) => (width > 0 ? ((t - this.span.from) / width) * 100 : 0);
+    const segment = document.createElement('span');
+    segment.className = `p-track__seg p-track__seg--part ${partClass(label)}`;
+    segment.style.left = `${at(from)}%`;
+    segment.style.width = `${at(to) - at(from)}%`;
+    segment.textContent = label;
+    segment.title = `${name}: ${formatClock(from)}–${formatClock(to)}`;
+    return segment;
+  }
+
   segmentOf({ name, range }, current, title) {
     const width = this.span.to - this.span.from;
     const at = (t) => (width > 0 ? ((t - this.span.from) / width) * 100 : 0);
@@ -203,6 +220,12 @@ export class PlayerBar {
   follow({ time, playing, where }) {
     const { ui } = this;
     this.time = time;
+    const now = this.parts?.findIndex((p) => p.from <= time && time < p.to) ?? -1;
+    if (now !== this.partNow) {
+      this.bar.children[this.partNow]?.classList.remove('p-track__seg--now');
+      if (now >= 0) this.bar.children[now].classList.add('p-track__seg--now');
+      this.partNow = now;
+    }
     const width = this.span.to - this.span.from;
     const percent = width > 0 ? Math.min(100, Math.max(0, ((time - this.span.from) / width) * 100)) : 0;
     this.head.style.left = `${percent}%`;

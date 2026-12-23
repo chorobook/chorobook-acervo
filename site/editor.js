@@ -49,6 +49,7 @@ import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
 import { PlayerBar } from './editor/playerbar.js';
+import { partClass } from './editor/partcolor.js';
 import {
   listenSpan,
   MAX_BPM,
@@ -161,7 +162,6 @@ const ui = {
   selRecalc: byId('sel-recalc'),
   selMeters: byId('sel-meters'),
   selLock: byId('sel-lock'),
-  selLockText: byId('sel-lock-text'),
   selFree: byId('sel-free'),
   selScope: byId('sel-scope'),
   cGate: byId('c-gate'),
@@ -879,7 +879,9 @@ function renderSelection(scope = null) {
   ui.selRecalc.textContent = recalculating ? 'Cancelar' : 'Recalcular';
   ui.selRecalc.disabled = !recalculating && (listening || pinned || !bridge.connected);
   ui.selLock.setAttribute('aria-pressed', String(allPinned));
-  ui.selLockText.textContent = allPinned ? 'Travado' : 'Travar';
+  const lockText = allPinned ? 'Travado: tirar o cadeado (L)' : 'Travar (L)';
+  ui.selLock.setAttribute('aria-label', lockText);
+  ui.selLock.title = lockText;
   ui.selLock.disabled = listening;
   ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão do ChoroBook' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
   selMeter.set(meterAt(timing, sel.from));
@@ -919,7 +921,19 @@ function renderPlayer() {
     loop: view.loop,
     metronome: metronome.on,
     rate: view.rate,
+    parts: playerParts(),
   });
+}
+
+/** As partes da música de agora, em segundos, para a trilha do player (nenhuma sem cifra ou tempo). */
+function playerParts() {
+  const { timing, cifra } = song();
+  if (!timing || !cifra) return [];
+  const measures = measuresOf(timing).filter((m) => m.index >= 0);
+  const count = measures.length;
+  return partsOf(cifra, count)
+    .filter((part) => part.start < count)
+    .map(({ label, name, start, end }) => ({ label, name, from: measures[start].start, to: measures[Math.min(end, count) - 1].end }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1488,6 +1502,7 @@ function markButtons() {
   return PART_LABELS.map((label) => {
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = `markbtn ${partClass(label)}`;
     button.textContent = label;
     button.addEventListener('click', () => markSelection(label));
     return button;
@@ -1512,8 +1527,8 @@ function renderCifraSelection(cifra, beatsOf) {
     button.setAttribute('aria-pressed', String(on));
   }
   ui.cPaste.disabled = !cview.clip;
-  ui.cPaste.textContent = cview.clip ? `Colar (${clipText(cview.clip)})` : 'Colar';
-  ui.cPaste.title = cview.clip ? `Cola a partir do compasso ${sel.from + 1} (Ctrl+V)` : 'Copie compassos primeiro (Ctrl+C)';
+  ui.cPaste.title = cview.clip ? `Colar ${clipText(cview.clip)} a partir do compasso ${sel.from + 1} (Ctrl+V)` : 'Copie compassos primeiro (Ctrl+C)';
+  ui.cPaste.setAttribute('aria-label', ui.cPaste.title);
   ui.cMarkTitle.textContent = single ? `Marcar parte a partir do ${sel.from + 1}:` : `Marcar parte nos ${sel.to - sel.from + 1} compassos:`;
   if (ui.cMarkLabels.childElementCount === 0) ui.cMarkLabels.replaceChildren(...markButtons());
 }
