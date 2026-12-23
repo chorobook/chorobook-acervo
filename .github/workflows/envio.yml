@@ -1,7 +1,8 @@
 name: Envio
 
 # Prepara para a moderação um envio do formulário "Enviar transcrição": valida o arquivo anexado,
-# abre um PR com ele e comenta o link para avaliar no editor. Ver scripts/envio.mjs.
+# abre um PR com ele, comenta o link para avaliar no editor e roda os testes do acervo no branch do
+# envio. Ver scripts/envio.mjs.
 # Roda só quando quem modera manda (Actions → Envio → Run workflow, ou
 # gh workflow run envio.yml -f issue=<nº>): assim dá para escolher quais envios avaliar.
 
@@ -13,6 +14,8 @@ on:
         required: true
 
 permissions:
+  # actions: para disparar o workflow Acervo no branch do envio.
+  actions: write
   contents: write
   issues: write
   pull-requests: write
@@ -32,7 +35,16 @@ jobs:
         with:
           node-version: 24
       # O número vai por variável de ambiente, nunca dentro do comando; o script lê a issue pela API.
-      - run: node scripts/envio.mjs
+      - id: envio
+        run: node scripts/envio.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ inputs.issue }}
+      # Um PR aberto pelo GITHUB_TOKEN não dispara o workflow do PR; workflow_dispatch é a exceção.
+      # A verificação roda no commit do branch e aparece no PR.
+      - if: steps.envio.outputs.kind == 'ok'
+        run: gh workflow run acervo.yml --ref "$BRANCH"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ steps.envio.outputs.branch }}
