@@ -10,8 +10,8 @@
 import { beatsInMeasure, beatsPerMeasure, bpmOfMeasures, downbeatIndex, measureCount, meterAt, timeOfMeasure } from '../vendor/chorobook.js';
 import { gridOf } from './timing.js';
 
-/** O andamento que dá para escrever na seleção. */
-export const MIN_BPM = 30;
+/** O andamento que dá para escrever na seleção; o mínimo baixo é para o ralentando de um ou outro compasso. */
+export const MIN_BPM = 10;
 export const MAX_BPM = 300;
 /** A ponte só ouve trechos a partir de 5 s; um pouco de folga para a borda. */
 const MIN_LISTEN_SECONDS = 5.5;
