@@ -654,6 +654,32 @@ input:focus-visible,
   align-items: center;
 }
 
+.choices {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.choices button {
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.choices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+}
+
+.choices--small button {
+  min-height: 32px;
+  font-size: 13px;
+}
+
 .meterpick {
   position: relative;
 }

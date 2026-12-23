@@ -100,6 +100,8 @@ test('cifras: casas, marcar e mover partes', () => {
   assert.deepEqual(markPart(base, 4, 4, 'A', 16).parts.map((p) => [p.label, p.startMeasure]), [['A', 0], ['A', 4], ['B', 8]]);
   assert.deepEqual(markPart(base, 0, 1, 'Intro', 16).parts.map((p) => [p.label, p.startMeasure]), [['Intro', 0], ['A', 2], ['B', 8]]);
   assert.match(markPart(base, 0, 0, '  ', 16).error, /nome/);
+  assert.match(markPart(base, 6, 9, 'C', 16).error, /por cima de B, que começa no compasso 9/, 'não engole a parte seguinte');
+  assert.deepEqual(markPart(base, 8, 9, 'Coda', 16).parts.map((p) => [p.label, p.startMeasure]), [['A', 0], ['Coda', 8], ['B', 10]], 'no começo dela, substitui');
 
   const later = movePart(base, 8, 1, false, 16);
   assert.deepEqual(later.parts.map((p) => p.startMeasure), [0, 9]);
@@ -108,6 +110,9 @@ test('cifras: casas, marcar e mover partes', () => {
   assert.deepEqual(movePart(base, 0, 2, true, 16).parts.map((p) => p.startMeasure), [2, 10]);
   assert.match(movePart(base, 8, -8, false, 16).error, /antes da anterior/);
   assert.deepEqual(removePart(base, 8).parts, [{ label: 'A', startMeasure: 0 }]);
+  const filled = { ...base, chords: [chord(6, 0, 'C'), chord(7, 0, 'G7'), chord(8, 0, 'F')] };
+  assert.match(movePart(filled, 8, -1, false, 16).error, /por cima de A no compasso 8/, 'não apaga o fim da anterior');
+  assert.deepEqual(movePart(filled, 8, 1, false, 16).parts.map((p) => p.startMeasure), [0, 9], 'para a frente, no vazio, anda');
 });
 
 test('cifras: o acorde de agora e o seguinte', () => {
@@ -126,10 +131,15 @@ test('cifras: importar uma parte de cada vez', () => {
   assert.equal(second.end, 6);
   assert.deepEqual(second.cifra.chords.filter((c) => c.measure === 4), [chord(4, 0, 'A7'), chord(4, 2, 'Dm')], 'nos tempos do 3/4');
   assert.deepEqual(second.cifra.endings, [{ measure: 5, number: 1 }]);
-  // Por cima do que já havia: substitui só os compassos que ocupa; cortada no fim da música.
-  const over = placeSongPart(second.cifra, song, 0, 5, beatsOf);
-  assert.deepEqual([over.end, over.replaces], [7, true]);
-  assert.deepEqual(over.cifra.parts.map((p) => [p.label, p.startMeasure, p.length]), [['B', 1, 2], ['A', 3, 3], ['A', 5, 2]]);
+  // Não passa por cima de outra parte, nem começa no meio de uma importada.
+  assert.match(placeSongPart(second.cifra, song, 0, 2, beatsOf).error, /por cima de A, que começa no compasso 4/);
+  assert.match(placeSongPart(second.cifra, song, 0, 5, beatsOf).error, /dentro de A/);
+  // No começo de uma parte, a substitui; cortada no fim da música.
+  const over = placeSongPart(second.cifra, song, 1, 3, beatsOf);
+  assert.deepEqual([over.end, over.replaces], [5, true]);
+  assert.deepEqual(over.cifra.parts.map((p) => [p.label, p.startMeasure, p.length]), [['B', 1, 2], ['B', 3, 2]]);
+  const tail = placeSongPart(second.cifra, song, 0, 6, beatsOf);
+  assert.deepEqual([tail.end, tail.cifra.parts.at(-1).length], [7, 1], 'cortada no fim da música');
   assert.ok(placeSongPart(emptyCifra(), song, 0, 7, beatsOf).error);
 });
 

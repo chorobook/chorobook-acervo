@@ -119,6 +119,14 @@ export function placeSongPart(cifra, song, index, start, beatsOf) {
   const template = song.parts[index];
   const end = Math.max(start, Math.min(beatsOf.length, start + template.measures.length));
   if (end === start) return error(`O compasso ${start + 1} passa do fim da música.`);
+  const spans = partsOf(cifra, beatsOf.length);
+  const crossed = partStartIn(spans, start, end - 1);
+  if (crossed) {
+    return error(`A parte ${template.label} (${end - start} compassos) passaria por cima de ${crossed.name}, que começa no compasso ${crossed.start + 1}. Comece antes, ou mova ${crossed.name}.`);
+  }
+  // Uma parte importada tem tamanho: começar no meio dela a cortaria (no começo, a substitui).
+  const holder = spans.find((s) => s.start < start && start < s.end && cifra.parts.some((p) => p.startMeasure === s.start && p.length !== undefined));
+  if (holder) return error(`O compasso ${start + 1} está dentro de ${holder.name}: comece no ${holder.end + 1}, depois dela, ou no ${holder.start + 1}, para substituí-la.`);
   const outside = (measure) => measure < start || measure >= end;
   const kept = {
     parts: cifra.parts.filter((p) => outside(p.startMeasure)),
@@ -136,6 +144,11 @@ export function placeSongPart(cifra, song, index, start, beatsOf) {
     end,
     replaces,
   };
+}
+
+/** A parte que começa depois de `from` e até `to`: o que for de `from` a `to` passaria por cima dela. */
+function partStartIn(spans, from, to) {
+  return spans.find((s) => s.start > from && s.start <= to) ?? null;
 }
 
 /** As partes com onde começam e terminam, para desenhar: { label, start, end, name }. */
@@ -193,6 +206,8 @@ export function markPart(cifra, from, to, text, count) {
   const label = text.trim();
   if (label === '' || label.length > MAX_LABEL) return error(`Escreva o nome da parte (até ${MAX_LABEL} letras).`);
   const spans = partSpans(cifra.parts, count);
+  const crossed = partStartIn(partsOf(cifra, count), from, to);
+  if (crossed) return error(`A seleção passa por cima de ${crossed.name}, que começa no compasso ${crossed.start + 1}. Selecione até o compasso ${crossed.start}, ou tire ${crossed.name} antes.`);
   const inside = (m) => m >= from && m <= to;
   let parts = cifra.parts.filter((p) => !(inside(p.startMeasure) && p.startMeasure !== from));
   parts = [...parts.filter((p) => p.startMeasure !== from), { label, startMeasure: from }];
@@ -222,6 +237,13 @@ export function movePart(cifra, start, delta, withNext, count) {
   if (!withNext && next && span.start + delta >= next.start) return error('A parte encostaria na seguinte: marque "levar as seguintes junto".');
   if (from + delta >= count) return error('A parte sairia da música.');
   const moves = (x) => x.measure >= from && x.measure <= to;
+  // Não pousa sobre os acordes de outra parte (eles sairiam).
+  const landing = (x) => !moves(x) && x.measure >= from + delta && x.measure <= to + delta;
+  const covered = cifra.chords.find(landing);
+  if (covered) {
+    const owner = partsOf(cifra, count).find((s) => s.start <= covered.measure && covered.measure < s.end);
+    return error(`A parte passaria por cima de ${owner ? owner.name : 'acordes'} no compasso ${covered.measure + 1}.`);
+  }
   const shift = (x) => ({ ...x, measure: x.measure + delta });
   const keep = (x) => !moves(x) && !(x.measure >= from + delta && x.measure <= to + delta);
   const shifted = (items) => items.filter(moves).map(shift).filter((x) => x.measure >= 0 && x.measure < count);
