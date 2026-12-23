@@ -39,6 +39,7 @@ import { ReviewSheet } from './editor/reviewsheet.js';
 import { ReviewTrack } from './editor/reviewtrack.js';
 import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
+import { Ask } from './editor/ask.js';
 import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
@@ -269,6 +270,7 @@ const selStepper = new Stepper(ui.selBpm, {
   max: MAX_BPM,
   onCommit: (text) => applyBpm(text, view.bpmFor),
 });
+const ask = new Ask();
 const songMeter = new MeterPicker(ui.meters, {
   label: 'Compasso da música',
   onPick(meter) {
@@ -621,9 +623,9 @@ function addSong(range = newSongRange(doc.songs, videoDuration())) {
   save(`${nameOf(added.index)} marcada de ${formatClock(range.from)} a ${formatClock(range.to)}.`);
 }
 
-function removeSong() {
+async function removeSong() {
   const name = nameOf(doc.current);
-  if (doc.songs.length < 2 || !window.confirm(`Remover ${name} do vídeo? Os tempos dela saem do rascunho.`)) return;
+  if (doc.songs.length < 2 || !(await ask.confirm(`Remover ${name} do vídeo? Os tempos dela saem do rascunho.`, 'Remover'))) return;
   history.clear();
   const songs = doc.songs.filter((_, i) => i !== doc.current);
   doc = { ...doc, songs, current: Math.min(doc.current, songs.length - 1) };
@@ -1022,7 +1024,7 @@ async function listenTo(span, index, say, selection = undefined) {
 ui.compute.addEventListener('click', async () => {
   const index = doc.current;
   const { range, timing, timeSignature } = song();
-  if (timing && !window.confirm('Os tempos atuais serão substituídos pelos calculados. Continuar?')) return;
+  if (timing && !(await ask.confirm('Os tempos atuais serão substituídos pelos calculados.', 'Calcular de novo'))) return;
   ui.compute.disabled = true;
   const result = await listenTo(range, index, (text) => {
     ui.result.textContent = text;
@@ -1050,7 +1052,7 @@ function draftWork(songs) {
 /** Troca as músicas do rascunho pelas do acervo, com os tempos de cada uma. */
 ui.importButton.addEventListener('click', async () => {
   const lost = draftWork(doc.songs);
-  if (lost && !window.confirm(`O rascunho será trocado pela versão do acervo: ${lost} saem, e o Desfazer não volta. Trazer do acervo?`)) return;
+  if (lost && !(await ask.confirm(`O rascunho será trocado pela versão do acervo: ${lost} saem, e o Desfazer não volta.`, 'Trazer do acervo'))) return;
   try {
     const document = await loadFromAcervo(doc.videoId);
     const { songs, transcriber, version } = document;
@@ -1083,11 +1085,13 @@ ui.pickupMinus.addEventListener('click', () => change(onSong(withPickup, -1)));
 ui.pickupPlus.addEventListener('click', () => change(onSong(withPickup, 1)));
 ui.earlier.addEventListener('click', () => change(onSong(withShift, -SHIFT_STEP_MS)));
 ui.later.addEventListener('click', () => change(onSong(withShift, SHIFT_STEP_MS)));
-ui.startHere.addEventListener('click', () => {
-  const at = formatClock(currentTime(), 2);
-  const warning = `O compasso 1 passa a começar em ${at}, onde está a agulha, e todos os compassos se deslocam junto.${song().cifra?.chords.length ? ' Os acordes ficam presos aos compassos e se deslocam também.' : ''} Dá para desfazer com Ctrl+Z. Continuar?`;
-  if (!window.confirm(warning)) return;
-  change(onSong(startAt, currentTime()), `O compasso 1 começa na agulha (${at}).`);
+ui.startHere.addEventListener('click', async () => {
+  // A agulha de quando se clicou: o vídeo pode andar enquanto a pergunta está aberta.
+  const time = currentTime();
+  const at = formatClock(time, 2);
+  const warning = `O compasso 1 passa a começar em ${at}, onde está a agulha, e todos os compassos se deslocam junto.${song().cifra?.chords.length ? ' Os acordes ficam presos aos compassos e se deslocam também.' : ''} Dá para desfazer com Ctrl+Z.`;
+  if (!(await ask.confirm(warning, 'Começar na agulha'))) return;
+  change(onSong(startAt, time), `O compasso 1 começa na agulha (${at}).`);
 });
 
 ui.repair.addEventListener('click', () => {
@@ -1250,9 +1254,9 @@ ui.conclude.addEventListener('click', () => {
   panels.open('revisao', true);
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
 });
-ui.reopen.addEventListener('click', () => {
+ui.reopen.addEventListener('click', async () => {
   const { cifra } = song();
-  if (cifra?.chords.length && !window.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição. Reabrir o tempo?')) return;
+  if (cifra?.chords.length && !(await ask.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição.', 'Reabrir o tempo'))) return;
   history.clear();
   clearCifraSelection();
   updateSong({ completed: without('tempo', 'chart') }, `Tempo de ${nameOf(doc.current)} reaberto.`);
@@ -1565,9 +1569,9 @@ function tempoMenu(x, y) {
 
 // Importar
 const importer = new Importer(localStorage, {
-  onSong(source, form, start) {
+  async onSong(source, form, start) {
     const { cifra } = song();
-    if (cifra?.chords.some((c) => c.measure >= start) && !window.confirm(`Os acordes a partir do compasso ${start + 1} saem. Importar ${source.title}?`)) return;
+    if (cifra?.chords.some((c) => c.measure >= start) && !(await ask.confirm(`Os acordes a partir do compasso ${start + 1} saem.`, `Importar ${source.title}`))) return;
     const imported = importSong(source, form, cifraGrid().beatsOf, start);
     resetCifraView();
     const where = start > 0 ? ` a partir do compasso ${start + 1}` : '';
