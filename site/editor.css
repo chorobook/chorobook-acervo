@@ -2245,3 +2245,33 @@ input:focus-visible,
 #c-file-info:empty {
   display: none;
 }
+
+/* Avaliação de um envio (moderação) */
+.envio-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid var(--info);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--info) 12%, var(--panel));
+  color: var(--info);
+}
+
+.envio-bar strong {
+  color: var(--text);
+}
+
+.envio-bar p {
+  margin: 2px 0 0;
+}
+
+.envio-bar .btn {
+  text-decoration: none;
+  color: var(--text);
+}
+
+.send__icon {
+  display: inline-flex;
+}

@@ -1,6 +1,7 @@
 name: Enviar transcrição
 description: Uma transcrição nova ou uma versão melhor de uma que já está no acervo.
 title: "Transcrição: "
+labels: ["envio"]
 body:
   - type: markdown
     attributes:

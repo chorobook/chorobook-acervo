@@ -1,0 +1,175 @@
+// Prepara um envio para a moderação. Roda no GitHub Actions quando uma issue do formulário
+// "Enviar transcrição" é aberta, editada ou reaberta (.github/workflows/envio.yml):
+//
+// 1. acha o arquivo anexado (só anexos do próprio GitHub) e o valida como o acervo valida;
+// 2. se está certo, põe em charts/ num branch envio/<nº da issue> e abre um PR para a main;
+// 3. comenta na issue (um comentário só, atualizado a cada edição) com o resultado e o link para
+//    avaliar no editor. Envio inválido, ou de quem já tem envios demais abertos, é fechado.
+//
+// Nada daqui executa o conteúdo enviado: o arquivo só é lido como JSON e validado. Publicar é
+// fazer o merge do PR, o que só quem mantém o acervo pode.
+
+import { checkChart } from './charts.mjs';
+
+export const SITE = 'https://ricardo-kowalski.github.io/chorobook-acervo';
+export const LABEL = 'envio';
+export const FIRST_LABEL = 'primeiro envio';
+/** Envios abertos por conta, contando o novo. */
+export const MAX_OPEN = 3;
+const MARKER = '<!-- chorobook-envio -->';
+const MAX_DOWNLOAD = 1_000_000;
+/** Anexos de issue: os novos (user-attachments) e os antigos (<dono>/<repo>/files). */
+const ATTACHMENT = /https:\/\/github\.com\/(?:user-attachments\/files|[\w.-]+\/[\w.-]+\/files)\/\d+\/[^\s)<>"'\]]+/g;
+
+/** Os anexos .json do texto da issue, na ordem. */
+export function attachmentUrls(body) {
+  return [...new Set(String(body ?? '').match(ATTACHMENT) ?? [])].filter((url) => /\.json$/i.test(url));
+}
+
+/** O arquivo enviado conferido: { document, errors }. O nome do arquivo não conta: quem mantém não renomeia mais. */
+export function checkUpload(text) {
+  let videoId = '';
+  try {
+    videoId = String(JSON.parse(text)?.videoId ?? '');
+  } catch {
+    // checkChart diz que não é JSON.
+  }
+  return checkChart(`${videoId}.chart.json`, text);
+}
+
+export const branchOf = (issue) => `envio/${issue}`;
+export const reviewUrl = (videoId, issue) => `${SITE}/editor.html?v=${encodeURIComponent(videoId)}&envio=${issue}`;
+const songsText = (document) => document.songs.map((song) => song.title).join(', ');
+
+/** O comentário do robô: o que aconteceu e o que fazer. */
+export function commentFor(result) {
+  const lines = [MARKER];
+  if (result.kind === 'ok') {
+    const { document, issue, pull } = result;
+    lines.push(
+      `Arquivo recebido e válido: **${songsText(document)}**, transcrição de ${document.transcriber}, versão ${document.version}.`,
+      '',
+      `Para quem modera: [avaliar no editor](${reviewUrl(document.videoId, issue)}) · PR #${pull}. Para publicar, faça o merge do PR; para recusar, feche o PR e esta issue.`,
+      '',
+      'Para mandar outra versão, edite esta issue e troque o arquivo: o PR é atualizado.',
+    );
+  } else if (result.kind === 'missing') {
+    lines.push('Não achei o arquivo `.chart.json` anexado. Edite a issue e arraste o arquivo para o campo **Arquivo exportado**.');
+  } else if (result.kind === 'invalid') {
+    lines.push('O arquivo não passou na conferência do acervo:', '', ...result.errors.map((error) => `- ${error}`), '', 'Corrija no editor, baixe de novo e troque o arquivo editando esta issue.');
+  } else if (result.kind === 'too-many') {
+    lines.push(`Você já tem ${MAX_OPEN - 1} envios esperando a moderação. Este foi fechado: mande de novo quando algum deles for avaliado.`);
+  }
+  return lines.join('\n');
+}
+
+/** Cliente mínimo da API do GitHub. */
+export function github(token, repo, fetchImpl = fetch) {
+  return async function api(method, path, body) {
+    const response = await fetchImpl(`https://api.github.com/repos/${repo}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+        ...(body && { 'content-type': 'application/json' }),
+      },
+      body: body && JSON.stringify(body),
+    });
+    if (response.status === 404 && method === 'GET') return null;
+    if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
+    return response.status === 204 ? null : response.json();
+  };
+}
+
+async function download(url, fetchImpl) {
+  const response = await fetchImpl(url, { redirect: 'follow' });
+  if (!response.ok) throw new Error(`não consegui baixar o anexo (${response.status}).`);
+  const text = await response.text();
+  if (Buffer.byteLength(text) > MAX_DOWNLOAD) throw new Error('o anexo é grande demais.');
+  return text;
+}
+
+async function ensureLabel(api, name, color) {
+  try {
+    await api('POST', '/labels', { name, color });
+  } catch {
+    // Já existe.
+  }
+}
+
+/** O comentário do robô na issue: cria ou atualiza. */
+async function upsertComment(api, issue, body) {
+  const comments = (await api('GET', `/issues/${issue}/comments?per_page=100`)) ?? [];
+  const mine = comments.find((comment) => comment.body?.startsWith(MARKER));
+  if (mine) await api('PATCH', `/issues/comments/${mine.id}`, { body });
+  else await api('POST', `/issues/${issue}/comments`, { body });
+}
+
+/** Põe o arquivo no branch do envio (refeito a partir da main) e abre o PR se ainda não houver. */
+async function publishBranch(api, repo, issue, document, text) {
+  const branch = branchOf(issue);
+  const main = await api('GET', '/git/ref/heads/main');
+  const existing = await api('GET', `/git/ref/heads/${branch}`);
+  if (existing) await api('PATCH', `/git/refs/heads/${branch}`, { sha: main.object.sha, force: true });
+  else await api('POST', '/git/refs', { ref: `refs/heads/${branch}`, sha: main.object.sha });
+  const path = `charts/${document.videoId}.chart.json`;
+  const current = await api('GET', `/contents/${path}?ref=${encodeURIComponent(branch)}`);
+  await api('PUT', `/contents/${path}`, {
+    message: `Envio #${issue}: ${songsText(document)}`,
+    content: Buffer.from(text).toString('base64'),
+    branch,
+    ...(current?.sha && { sha: current.sha }),
+  });
+  const [owner] = repo.split('/');
+  const [open] = (await api('GET', `/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`)) ?? [];
+  if (open) return open.number;
+  const pull = await api('POST', '/pulls', {
+    title: `Envio #${issue}: ${songsText(document)}`,
+    head: branch,
+    base: 'main',
+    body: `Transcrição enviada na issue #${issue}, por ${document.transcriber}.\n\n[Avaliar no editor](${reviewUrl(document.videoId, issue)}). O merge publica; fechar recusa.\n\nCloses #${issue}`,
+  });
+  return pull.number;
+}
+
+/** O envio todo. `event`: { issue, author, body }. */
+export async function handle({ issue, author, body }, { api, repo, fetchImpl = fetch }) {
+  await ensureLabel(api, LABEL, 'e0a458');
+  await api('POST', `/issues/${issue}/labels`, { labels: [LABEL] });
+  const others = ((await api('GET', `/issues?state=all&labels=${encodeURIComponent(LABEL)}&creator=${encodeURIComponent(author)}&per_page=100`)) ?? []).filter(
+    (item) => item.number !== issue && !item.pull_request,
+  );
+  if (others.filter((item) => item.state === 'open').length >= MAX_OPEN - 1) return finish(api, issue, { kind: 'too-many' });
+  if (others.length === 0) {
+    await ensureLabel(api, FIRST_LABEL, '6fb3d2');
+    await api('POST', `/issues/${issue}/labels`, { labels: [FIRST_LABEL] });
+  }
+  const [url] = attachmentUrls(body);
+  if (!url) return finish(api, issue, { kind: 'missing' });
+  let text;
+  try {
+    text = await download(url, fetchImpl);
+  } catch (error) {
+    return finish(api, issue, { kind: 'invalid', errors: [error.message] });
+  }
+  const { document, errors } = checkUpload(text);
+  if (errors.length > 0) return finish(api, issue, { kind: 'invalid', errors });
+  const pull = await publishBranch(api, repo, issue, document, text);
+  return finish(api, issue, { kind: 'ok', document, issue, pull });
+}
+
+/** Comenta e deixa a issue aberta (envio bom) ou fechada (o resto). */
+async function finish(api, issue, result) {
+  await upsertComment(api, issue, commentFor(result));
+  const open = result.kind === 'ok';
+  await api('PATCH', `/issues/${issue}`, open ? { state: 'open' } : { state: 'closed', state_reason: 'not_planned' });
+  return result.kind;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const { GITHUB_TOKEN, GITHUB_REPOSITORY, ISSUE_NUMBER, ISSUE_AUTHOR, ISSUE_BODY } = process.env;
+  const api = github(GITHUB_TOKEN, GITHUB_REPOSITORY);
+  const kind = await handle({ issue: Number(ISSUE_NUMBER), author: ISSUE_AUTHOR, body: ISSUE_BODY }, { api, repo: GITHUB_REPOSITORY });
+  console.log(`Envio #${ISSUE_NUMBER}: ${kind}`);
+}

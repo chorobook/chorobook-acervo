@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { attachmentUrls, checkUpload, commentFor, handle, MAX_OPEN, reviewUrl } from '../scripts/envio.mjs';
+
+const CHART = readFileSync('charts/z6nA_gmZcSM.chart.json', 'utf8');
+const FILE = 'https://github.com/user-attachments/files/123/ingenuo.z6nA_gmZcSM.chart.json';
+const BODY = `### Música e artista\n\nIngênuo\n\n### Arquivo exportado\n\n[ingenuo.z6nA_gmZcSM.chart.json](${FILE})\n`;
+
+/** API falsa: responde pelo método e caminho e guarda as chamadas. */
+function fakeApi(routes = {}) {
+  const calls = [];
+  const api = async (method, path, body) => {
+    calls.push([method, path, body]);
+    const route = Object.entries(routes).find(([key]) => `${method} ${path}`.startsWith(key));
+    return route ? route[1] : null;
+  };
+  return { api, calls };
+}
+const fetchFile = (text, status = 200) => async () => ({ ok: status === 200, status, text: async () => text });
+
+test('envio: só anexos .json do GitHub', () => {
+  assert.deepEqual(attachmentUrls(BODY), [FILE]);
+  assert.deepEqual(attachmentUrls('veja https://example.com/x.chart.json e https://github.com/user-attachments/files/1/foto.png'), []);
+  assert.deepEqual(attachmentUrls('https://github.com/dono/repo/files/9/a.json'), ['https://github.com/dono/repo/files/9/a.json']);
+  assert.deepEqual(attachmentUrls(undefined), []);
+});
+
+test('envio: o arquivo é conferido como o acervo confere, sem exigir o nome', () => {
+  assert.deepEqual(checkUpload(CHART).errors, []);
+  assert.match(checkUpload('{').errors[0], /JSON/);
+  const empty = JSON.parse(CHART);
+  empty.transcriber = '';
+  assert.match(checkUpload(JSON.stringify(empty)).errors.join(), /quem fez a transcrição/);
+});
+
+test('envio válido: branch, PR e comentário com o link do editor', async () => {
+  const { api, calls } = fakeApi({
+    'GET /git/ref/heads/main': { object: { sha: 'abc' } },
+    'POST /pulls': { number: 42 },
+  });
+  const kind = await handle({ issue: 7, author: 'ana', body: BODY }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(CHART) });
+  assert.equal(kind, 'ok');
+  const called = (method, path) => calls.find(([m, p]) => m === method && p.startsWith(path));
+  assert.deepEqual(called('POST', '/git/refs')[2], { ref: 'refs/heads/envio/7', sha: 'abc' });
+  const put = called('PUT', '/contents/charts/z6nA_gmZcSM.chart.json')[2];
+  assert.equal(put.branch, 'envio/7');
+  assert.equal(Buffer.from(put.content, 'base64').toString(), CHART);
+  assert.match(called('POST', '/pulls')[2].body, /Closes #7/);
+  assert.ok(calls.some(([m, p, b]) => m === 'POST' && p === '/issues/7/labels' && b.labels[0] === 'primeiro envio'));
+  const comment = called('POST', '/issues/7/comments')[2].body;
+  assert.ok(comment.includes(reviewUrl('z6nA_gmZcSM', 7)));
+  assert.match(comment, /PR #42/);
+  assert.deepEqual(called('PATCH', '/issues/7')[2], { state: 'open' });
+});
+
+test('envio editado: atualiza o branch, o PR e o comentário que já existem', async () => {
+  const { api, calls } = fakeApi({
+    'GET /git/ref/heads/main': { object: { sha: 'new' } },
+    'GET /git/ref/heads/envio/7': { object: { sha: 'old' } },
+    'GET /contents/': { sha: 'file' },
+    'GET /pulls': [{ number: 42 }],
+    'GET /issues/7/comments': [{ id: 5, body: commentFor({ kind: 'missing' }) }],
+    'GET /issues?': [{ number: 3, state: 'closed' }],
+  });
+  await handle({ issue: 7, author: 'ana', body: BODY }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(CHART) });
+  assert.ok(calls.some(([m, p, b]) => m === 'PATCH' && p === '/git/refs/heads/envio/7' && b.force));
+  assert.ok(calls.some(([m, p, b]) => m === 'PUT' && p.startsWith('/contents/') && b.sha === 'file'));
+  assert.ok(!calls.some(([m, p]) => m === 'POST' && p === '/pulls'), 'sem PR novo');
+  assert.ok(calls.some(([m, p]) => m === 'PATCH' && p === '/issues/comments/5'), 'o mesmo comentário');
+  assert.ok(!calls.some(([, , b]) => b?.labels?.[0] === 'primeiro envio'), 'já enviou antes');
+});
+
+test('envio sem arquivo, inválido ou além do limite: comenta e fecha', async () => {
+  const run = async (body, fetchImpl, routes) => {
+    const { api, calls } = fakeApi(routes);
+    const kind = await handle({ issue: 8, author: 'bot', body }, { api, repo: 'dono/acervo', fetchImpl });
+    const comment = calls.find(([m, p]) => m === 'POST' && p === '/issues/8/comments')[2].body;
+    assert.deepEqual(calls.find(([m, p]) => m === 'PATCH' && p === '/issues/8')[2], { state: 'closed', state_reason: 'not_planned' });
+    assert.ok(!calls.some(([m]) => m === 'PUT'), 'nada vai para o repositório');
+    return { kind, comment };
+  };
+  assert.equal((await run('sem anexo', fetchFile(''))).kind, 'missing');
+  const invalid = await run(BODY, fetchFile('{"schemaVersion": 2}'));
+  assert.equal(invalid.kind, 'invalid');
+  assert.match(invalid.comment, /^- /m);
+  assert.equal((await run(BODY, fetchFile('', 404))).kind, 'invalid');
+  const open = Array.from({ length: MAX_OPEN - 1 }, (_, i) => ({ number: i + 1, state: 'open' }));
+  const many = await run(BODY, fetchFile(CHART), { 'GET /issues?': open });
+  assert.equal(many.kind, 'too-many');
+});

@@ -1,0 +1,39 @@
+name: Envio
+
+# Prepara para a moderação as issues do formulário "Enviar transcrição": valida o arquivo anexado,
+# abre um PR com ele e comenta o link para avaliar no editor. Ver scripts/envio.mjs.
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: envio-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    if: >-
+      startsWith(github.event.issue.title, 'Transcrição:') ||
+      startsWith(github.event.issue.title, 'Correção:') ||
+      contains(github.event.issue.labels.*.name, 'envio')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # O texto da issue vai por variável de ambiente, nunca dentro do comando.
+      - run: node scripts/envio.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_BODY: ${{ github.event.issue.body }}

@@ -10,9 +10,15 @@ No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preench
 
 ## Para quem mantém
 
-1. Baixe o arquivo do envio, renomeie para `<ID do vídeo>.chart.json` e ponha em `charts/`. Há uma transcrição por vídeo: uma correção substitui o arquivo.
-2. Confira com `npm run validate` e ouvindo na extensão (popup, **Importar documento de vídeo**).
-3. Faça o commit na `main`, direto ou por pull request. A validação roda de novo, e o índice e a página são publicados sozinhos.
+Ninguém publica sozinho: o envio vira uma issue, e só quem tem permissão de escrita põe o arquivo na `main`.
+
+1. Quando a issue do formulário é aberta ou editada, a automação **Envio** (`scripts/envio.mjs`) baixa o arquivo anexado, confere como o `npm run validate` confere e, se estiver certo, põe em `charts/` num branch `envio/<nº da issue>` e abre um PR para a `main`. Ela comenta na issue o resultado e o link **avaliar no editor**. Envio sem arquivo, inválido ou de quem já tem 3 abertos é fechado com a explicação; quem envia pela primeira vez ganha o rótulo `primeiro envio`.
+2. Abra o link: o editor traz o envio já completo (`editor.html?v=<vídeo>&envio=<nº>`), num rascunho separado dos seus. Ouça e confira cada painel.
+3. Para publicar, faça o merge do PR: a página é publicada sozinha. Para recusar, feche o PR e a issue com um comentário. Para corrigir antes, reabra a etapa no editor, ajuste, clique em **Baixar o arquivo** e ponha o arquivo no branch do envio.
+
+Há uma transcrição por vídeo: uma correção substitui o arquivo. Quem usa git também pode pôr o arquivo em `charts/` e fazer o commit na `main`, direto ou por pull request.
+
+A automação precisa que o repositório deixe o GitHub Actions criar pull requests (Settings → Actions → General → *Allow GitHub Actions to create and approve pull requests*). Os PRs abertos por ela não rodam a validação do `acervo.yml` (o GitHub não dispara workflows por ações do próprio token), mas o arquivo já foi conferido, e o merge na `main` roda tudo de novo antes de publicar.
 
 ### Novidades
 
