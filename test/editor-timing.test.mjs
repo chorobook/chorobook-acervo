@@ -172,17 +172,19 @@ test('rascunho: salva as músicas, lê, recusa o que não serve e apaga', () => 
   const { timing, model } = placeAndRepair(newModel(bridgeResult()), '2/4');
   const range = { from: 10, to: 40 };
   const songs = [
-    { title: 'Ingênuo', range, timeSignature: '2/4', timing, model, cifra: { parts: [{ label: 'A', startMeasure: 0 }], chords: [], endings: [] }, completed: ['tempo'] },
+    { title: 'Ingênuo', artist: 'Conjunto', key: 'Dm', range, timeSignature: '2/4', timing, model, cifra: { parts: [{ label: 'A', startMeasure: 0 }], chords: [], endings: [] }, completed: ['tempo'] },
     { title: '', range: { from: 60, to: 90 }, timeSignature: '3/4' },
   ];
-  assert.ok(saveDraft(storage, 'z6nA_gmZcSM', { songs, current: 1 }));
+  assert.ok(saveDraft(storage, 'z6nA_gmZcSM', { songs, current: 1, transcriber: 'Ana' }));
   const draft = loadDraft(storage, 'z6nA_gmZcSM');
   assert.equal(draft.current, 1);
+  assert.equal(draft.transcriber, 'Ana');
+  assert.deepEqual([draft.songs[0].artist, draft.songs[0].key], ['Conjunto', 'Dm']);
   assert.equal(draft.songs.length, 2);
   assert.deepEqual(draft.songs[0].timing, timing);
   assert.deepEqual(draft.songs[0].completed, ['tempo']);
   assert.deepEqual(draft.songs[0].cifra.parts, [{ label: 'A', startMeasure: 0 }]);
-  assert.deepEqual(draft.songs[1], { title: '', range: { from: 60, to: 90 }, timeSignature: '3/4', timing: null, model: null, cifra: null, completed: [] });
+  assert.deepEqual(draft.songs[1], { title: '', artist: '', key: '', range: { from: 60, to: 90 }, timeSignature: '3/4', timing: null, model: null, cifra: null, completed: [] });
   // O modelo lido do rascunho continua servindo para os encaixes.
   assert.deepEqual(place(draft.songs[0].model, '2/4').timing, place(model, '2/4').timing);
   assert.equal(loadDraft(storage, 'outro_video'), null);
@@ -231,6 +233,13 @@ test('documento no formato do acervo', () => {
   assert.equal(song.beats.length, BEATS.length);
   assert.deepEqual([song.start, song.end], [9, 41]);
   assert.equal(documentFileName('z6nA_gmZcSM'), 'z6nA_gmZcSM.chart.json');
+  // Com os dados da revisão e as cifras.
+  const cifra = { parts: [{ label: 'A', startMeasure: 0 }], chords: [{ measure: 0, beat: 0, name: 'Dm' }], endings: [{ measure: 1, number: 1 }] };
+  const full = chartDocument('z6nA_gmZcSM', [{ title: 'Ingênuo', artist: 'Conjunto', key: 'Dm', range, timing, cifra }], 'Ana');
+  assert.equal(full.transcriber, 'Ana');
+  assert.deepEqual([full.songs[0].artist, full.songs[0].key], ['Conjunto', 'Dm']);
+  assert.deepEqual(full.songs[0].chords, cifra.chords);
+  assert.deepEqual(full.songs[0].endings, cifra.endings);
   assert.throws(() => chartDocument('z6nA_gmZcSM', [{ title: '', range, timing: { ...timing, beats: [2, 1] } }]));
   assert.throws(() => chartDocument('z6nA_gmZcSM', [{ title: '', range: { from: 20, to: 41 }, timing }]), /entre/);
   const later = { title: 'Outra', range: { from: 50, to: 60 }, timing: { ...timing, beats: [51, 52], pickupBeats: 0 } };

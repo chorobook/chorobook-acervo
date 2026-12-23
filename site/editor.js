@@ -29,6 +29,8 @@ import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
 import { History } from './editor/history.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { ContextMenu } from './editor/menu.js';
+import { META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
+import { ReviewSheet } from './editor/reviewsheet.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
@@ -66,7 +68,7 @@ import {
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
-import { meterAt, parseSong, positionInGrid } from './vendor/chorobook.js';
+import { meterAt, normalizeKey, parseSong, positionInGrid } from './vendor/chorobook.js';
 
 placeIcons();
 const byId = (id) => document.getElementById(id);
@@ -175,6 +177,23 @@ const ui = {
   cReimport: byId('c-reimport'),
   cInfo: byId('c-info'),
   cConclude: byId('c-conclude'),
+  rGate: byId('r-gate'),
+  rArea: byId('r-area'),
+  rStats: byId('r-stats'),
+  rIssues: byId('r-issues'),
+  rIssuesTitle: byId('r-issues-title'),
+  rIssueList: byId('r-issue-list'),
+  rClean: byId('r-clean'),
+  rMeta: byId('r-meta'),
+  rArtist: byId('r-artist'),
+  rKey: byId('r-key'),
+  rTranscriber: byId('r-transcriber'),
+  rConcludeRow: byId('r-conclude-row'),
+  rHint: byId('r-hint'),
+  rConclude: byId('r-conclude'),
+  rDone: byId('r-done'),
+  rDoneText: byId('r-done-text'),
+  rReopen: byId('r-reopen'),
 };
 
 /** Quanto esperar a extensão responder antes de avisar que ela não está lá. */
@@ -225,6 +244,7 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
   onSeek: (time) => player.seek(time),
 });
 const menu = new ContextMenu();
+const reviewSheet = new ReviewSheet(byId('r-sheet'), { onSeek: (time) => player.seek(time) });
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
   onStart: () => player.seek(span().from),
@@ -271,6 +291,8 @@ const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: nu
  * importar e o aviso do painel.
  */
 const cview = { sel: null, part: null, editing: false, clip: null, source: null, note: '', beatsOf: [] };
+/** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
+const rview = { tried: false };
 /** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
 let job = null;
 let handshake = 0;
@@ -279,11 +301,16 @@ let playerSeen = '';
 let acervoEntry = null;
 let discardArmed = null;
 
-const blankSong = (range = null) => ({ title: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [] });
+const blankSong = (range = null) => ({ title: '', artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [] });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
 const tempoDone = (item = song()) => item.completed.includes('tempo');
 const cifraDone = (item = song()) => item.completed.includes('chart');
+const reviewDone = (item = song()) => item.completed.includes('review');
+/** Pronta para o acervo: o tempo e a revisão concluídos (as cifras são opcionais). */
+const songReady = (item) => tempoDone(item) && reviewDone(item);
+/** Sem as etapas dadas (e sem a revisão, que depende delas). */
+const without = (...stages) => song().completed.filter((stage) => !stages.includes(stage) && stage !== 'review');
 const videoDuration = () => player.duration ?? Math.max(0, ...doc.songs.map((item) => item.range?.to ?? 0));
 
 window.addEventListener('message', (event) => {
@@ -307,7 +334,9 @@ function open(videoId) {
     videoId,
     songs: (draft?.songs ?? [blankSong()]).map((item) => ({ ...item, timeSignature: item.timeSignature ?? DEFAULT_SIGNATURE })),
     current: draft?.current ?? 0,
+    transcriber: draft?.transcriber ?? '',
   };
+  rview.tried = false;
   view.mode = 'song';
   view.sel = null;
   view.selNote = '';
@@ -485,6 +514,7 @@ function render() {
   renderSong();
   renderTempo();
   renderCifras();
+  renderReview();
   renderPlayer();
 }
 
@@ -510,10 +540,10 @@ function songTab(item, index) {
   tab.setAttribute('aria-pressed', String(index === doc.current));
   tab.title = `${nameOf(index)}: ${spanText(item)}`;
   tab.disabled = job !== null && index !== doc.current;
-  if (tempoDone(item)) {
+  if (songReady(item)) {
     const done = document.createElement('span');
     done.className = 'tab__done';
-    done.setAttribute('aria-label', 'tempo concluído');
+    done.setAttribute('aria-label', 'tempo e revisão concluídos');
     done.append(icon('check', 12, 3));
     tab.append(done);
   }
@@ -530,18 +560,21 @@ function renderTop() {
   ui.addSong.title = room
     ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
     : 'Não há espaço livre no vídeo para outra música';
-  const pending = doc.songs.flatMap((item, i) => (tempoDone(item) ? [] : [nameOf(i)]));
-  const missing = [pending.length > 0 ? `concluir o tempo de ${pending.join(', ')}` : null, 'as cifras', 'a revisão'].filter(Boolean);
-  ui.send.title = `Para enviar, falta: ${missing.join('; ')}. As cifras e a revisão chegam nos próximos passos do editor.`;
+  const pending = doc.songs.flatMap((item, i) => (songReady(item) ? [] : [nameOf(i)]));
+  ui.send.title = pending.length
+    ? `Para enviar, falta concluir o tempo e a revisão de ${pending.join(', ')}. O envio chega no próximo passo do editor.`
+    : 'O envio chega no próximo passo do editor.';
   const done = doc.songs.length - pending.length;
   const progress =
     doc.songs.length > 1
-      ? `${done} de ${doc.songs.length} com tempo concluído`
+      ? `${done} de ${doc.songs.length} revisadas`
       : !song().timing
         ? 'sem tempos'
-        : tempoDone()
-          ? 'tempo concluído'
-          : 'tempo em edição';
+        : reviewDone()
+          ? 'revisada'
+          : tempoDone()
+            ? 'tempo concluído'
+            : 'tempo em edição';
   const saved = view.resumedAt
     ? `Rascunho de ${dayOfDate(view.resumedAt)} às ${clockOfDate(view.resumedAt)} retomado`
     : view.savedAt
@@ -762,6 +795,7 @@ function frame() {
       const grid = gridOf(timing);
       metronome.tick({ time, rate: bridgeTime?.rate ?? player.rate, playing, beats: grid.beats, kindOf: (i) => beatKind(i, grid) });
       if (song().cifra) followCifra(time, playing, grid);
+      reviewSheet.follow(time);
     }
   }
   requestAnimationFrame(frame);
@@ -870,14 +904,16 @@ ui.importButton.addEventListener('click', async () => {
   const worked = doc.songs.some((item) => item.timing);
   if (worked && !window.confirm('As músicas e os tempos do rascunho serão trocados pelos do acervo. Continuar?')) return;
   try {
-    const { songs } = await loadFromAcervo(doc.videoId);
+    const { songs, transcriber } = await loadFromAcervo(doc.videoId);
     history.clear();
     doc = {
       ...doc,
+      transcriber: doc.transcriber || transcriber,
       current: 0,
       songs: songs.map((item) => {
         const timing = timingOf(item);
-        return { ...blankSong({ from: item.start, to: item.end }), title: item.title, timeSignature: timing.timeSignature, timing, cifra: cifraOf(item) };
+        const { title, artist, key } = item;
+        return { ...blankSong({ from: item.start, to: item.end }), title, artist, key, timeSignature: timing.timeSignature, timing, cifra: cifraOf(item) };
       }),
     };
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
@@ -1026,6 +1062,7 @@ ui.conclude.addEventListener('click', () => {
   history.clear();
   clearSelection();
   panels.open('cifras', true);
+  panels.open('revisao', true);
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
 });
 ui.reopen.addEventListener('click', () => {
@@ -1033,7 +1070,7 @@ ui.reopen.addEventListener('click', () => {
   if (cifra?.chords.length && !window.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição. Reabrir o tempo?')) return;
   history.clear();
   clearCifraSelection();
-  updateSong({ completed: song().completed.filter((stage) => stage !== 'tempo' && stage !== 'chart') }, `Tempo de ${nameOf(doc.current)} reaberto.`);
+  updateSong({ completed: without('tempo', 'chart') }, `Tempo de ${nameOf(doc.current)} reaberto.`);
 });
 
 // ---------------------------------------------------------------------------
@@ -1391,12 +1428,130 @@ ui.cPartRemove.addEventListener('click', () => {
 ui.cConclude.addEventListener('click', () => {
   resetCifraView();
   cview.note = `Cifras de ${nameOf(doc.current)} concluídas. Ficam neste computador até você enviar.`;
+  panels.open('revisao', true);
   updateSong({ completed: [...new Set([...song().completed, 'chart'])] });
 });
 ui.cReopen.addEventListener('click', () => {
   cview.note = '';
-  updateSong({ completed: song().completed.filter((stage) => stage !== 'chart') });
+  updateSong({ completed: without('chart') });
 });
+
+// ---------------------------------------------------------------------------
+// Painel 4: revisão
+
+const WHERE_TEXT = { tempo: 'Tempo e compassos', cifras: 'Cifras', dados: 'Dados da música' };
+const META_INPUTS = { artist: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber };
+/** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu, do vídeo. */
+const metaOf = () => ({ artist: song().artist, key: song().key, transcriber: doc.transcriber });
+
+function renderReview() {
+  const current = song();
+  const { timing, model } = current;
+  const done = reviewDone();
+  ui.rGate.hidden = !!timing;
+  ui.rArea.hidden = !timing;
+  ui.rMeta.hidden = false;
+  ui.rGate.textContent = `Calcule o tempo de ${nameOf(doc.current)} para ver a revisão.`;
+  const meta = metaOf();
+  const missing = missingMeta(meta);
+  for (const [field, input] of Object.entries(META_INPUTS)) {
+    if (document.activeElement !== input) input.value = meta[field] ?? '';
+    input.disabled = done;
+    input.setAttribute('aria-invalid', String(rview.tried && missing.includes(field)));
+  }
+  ui.rConcludeRow.hidden = done;
+  ui.rDone.hidden = !done;
+  ui.rDoneText.textContent = `Revisão de ${nameOf(doc.current)} concluída. Os dados estão travados.`;
+  ui.rConclude.textContent = `Concluir a revisão de ${nameOf(doc.current)}`;
+  ui.rConclude.disabled = !tempoDone();
+  if (!timing) {
+    ui.rHint.textContent = '';
+    panels.set('revisao', { done: false, summary: `${nameOf(doc.current)} · depois de calcular o tempo` });
+    return;
+  }
+  const doubts = doubtful(timing, model);
+  const { stats, issues } = reviewOf(current, doc.transcriber, measureStatus(timing, model, doubts));
+  ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+  reviewSheet.render(readingLines(current));
+  renderIssues(issues);
+  const names = Object.fromEntries(META_FIELDS);
+  ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
+  ui.rHint.textContent = !tempoDone()
+    ? `Conclua o tempo de ${nameOf(doc.current)} antes.`
+    : missing.length
+      ? `Falta preencher: ${missing.map((field) => names[field]).join(', ')}.`
+      : issues.length
+        ? `${issues.length === 1 ? '1 ponto ficou aberto' : `${issues.length} pontos ficaram abertos`}: dá para concluir mesmo assim.`
+        : 'Tudo certo para concluir.';
+  const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
+  panels.set('revisao', { done, summary: `${nameOf(doc.current)} · ${done ? 'concluída · ' : ''}${stats.slice(0, 2).join(' · ')} · ${open}` });
+}
+
+function renderIssues(issues) {
+  ui.rIssues.hidden = issues.length === 0;
+  ui.rClean.hidden = issues.length > 0;
+  ui.rIssuesTitle.textContent = `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir`;
+  ui.rIssueList.replaceChildren(
+    ...issues.map((issue) => {
+      const item = document.createElement('li');
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'rissues__go';
+      go.textContent = issue.text;
+      go.title = issue.where === 'dados' ? 'Ir ao campo' : 'Ir ao compasso';
+      go.addEventListener('click', () => goToIssue(issue));
+      const where = document.createElement('span');
+      where.className = 'rissues__where';
+      where.textContent = WHERE_TEXT[issue.where];
+      item.append(go, where);
+      return item;
+    }),
+  );
+}
+
+/** Leva ao ponto: abre o painel, seleciona os compassos (se dá para editar) e põe a agulha. */
+function goToIssue({ where, from, to }) {
+  if (where === 'dados') {
+    ui.rTranscriber.focus();
+    return;
+  }
+  const panel = where === 'tempo' ? 'tempo' : 'cifras';
+  panels.open(panel, true);
+  if (from !== null) {
+    if (where === 'tempo' && !tempoDone()) select({ from, to });
+    if (where === 'cifras' && !cifraDone()) selectCifra({ from, to });
+    const start = measuresOf(song().timing).find((m) => m.index === from)?.start;
+    if (start !== undefined) player.seek(start);
+  }
+  document.querySelector(`[data-panel="${panel}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+ui.rArtist.addEventListener('change', () => updateSong({ artist: ui.rArtist.value.trim() }));
+ui.rKey.addEventListener('change', () => {
+  const key = normalizeKey(ui.rKey.value);
+  if (key === null) {
+    ui.rHint.textContent = `Não reconheci o tom "${ui.rKey.value.trim()}": escreva como Dm, Bb ou F#m.`;
+    ui.rHint.classList.add('hint--bad');
+    return;
+  }
+  updateSong({ key });
+});
+ui.rTranscriber.addEventListener('change', () => {
+  doc = { ...doc, transcriber: ui.rTranscriber.value.trim() };
+  save();
+});
+ui.rConclude.addEventListener('click', () => {
+  const missing = missingMeta(metaOf());
+  if (missing.length) {
+    rview.tried = true;
+    renderReview();
+    META_INPUTS[missing[0]].focus();
+    return;
+  }
+  rview.tried = false;
+  updateSong({ completed: [...new Set([...song().completed, 'review'])] }, `Revisão de ${nameOf(doc.current)} concluída.`);
+});
+ui.rReopen.addEventListener('click', () => updateSong({ completed: song().completed.filter((stage) => stage !== 'review') }));
 
 // ---------------------------------------------------------------------------
 // Rascunho

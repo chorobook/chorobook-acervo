@@ -753,6 +753,7 @@ export {
   irregularBeats,
   measureCount,
   meterAt,
+  normalizeKey,
   parseChart,
   parseForm,
   parseSong,
