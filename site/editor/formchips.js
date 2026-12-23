@@ -1,7 +1,7 @@
 // A forma da música em etiquetas (Intro A B A Coda), como na extensão: um clique leva a agulha ao
 // começo da parte; a da agulha fica acesa.
 
-const PART_CLASSES = new Set(['A', 'B', 'C', 'D', 'E']);
+import { partClass } from './partcolor.js';
 
 export class FormChips {
   /** `onJump(time)`: leva a agulha ao começo da parte. */
@@ -24,7 +24,7 @@ export class FormChips {
       ...spans.map((span) => {
         const chip = document.createElement('button');
         chip.type = 'button';
-        chip.className = `cform__chip cform__chip--${PART_CLASSES.has(span.label) ? span.label : 'other'}`;
+        chip.className = `cform__chip ${partClass(span.label)}`;
         chip.textContent = span.label;
         chip.dataset.time = String(startOf(span.start));
         chip.title = `Ir para ${span.name} (compasso ${span.start + 1})`;
