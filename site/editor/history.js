@@ -14,6 +14,11 @@ export class History {
     this.states = [...this.states, state].slice(-this.limit);
   }
 
+  /** O estado que o próximo desfazer devolveria, sem tirá-lo. */
+  peek() {
+    return this.states.at(-1) ?? null;
+  }
+
   /** O estado anterior, ou null se não há o que desfazer. */
   undo() {
     return this.states.pop() ?? null;

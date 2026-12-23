@@ -5,6 +5,8 @@ export const PLAYER_ORIGIN = 'https://www.youtube-nocookie.com';
 
 /** Estados do player na API do iframe. */
 export const PLAYING = 1;
+/** Não iniciado e carregado sem tocar (-1 e 5). */
+const NOT_STARTED = new Set([-1, 5]);
 
 /** Folga de cue: o aviso de posição do player chega com atraso. */
 const CUE_SLACK_SECONDS = 0.5;
@@ -56,8 +58,10 @@ export class Player {
     this.command('pauseVideo');
   }
 
+  /** Leva a agulha a `seconds`. Num vídeo que ainda não tocou, seekTo dá play: pausa de novo. */
   seek(seconds) {
     this.command('seekTo', [seconds, true]);
+    if (NOT_STARTED.has(this.state)) this.pause();
   }
 
   setRate(rate) {
@@ -105,7 +109,7 @@ export class Player {
   async cue(seconds, { timeout = 15000, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
     const there = () => this.state === PLAYING && this.time >= seconds - CUE_SLACK_SECONDS;
     this.command('mute');
-    this.seek(seconds);
+    this.command('seekTo', [seconds, true]);
     this.play();
     const started = Date.now();
     while (!there() && Date.now() - started < timeout) await wait(100);

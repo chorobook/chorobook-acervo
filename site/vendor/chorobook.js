@@ -82,8 +82,53 @@ function doubtfulMeasures(beats, downbeats, beatsPerMeasure2, pickupBeats, toler
 }
 
 // src/schema/song.ts
+var SONG_SCHEMA_VERSION = 1;
 var SchemaError = class extends Error {
 };
+function parseSong(data) {
+  if (!isObject(data)) throw new SchemaError("A cifra deve ser um objeto JSON.");
+  if (data.schemaVersion !== SONG_SCHEMA_VERSION) {
+    throw new SchemaError(`Versão de formato não suportada: ${String(data.schemaVersion)}.`);
+  }
+  if (typeof data.title !== "string" || data.title.trim() === "") {
+    throw new SchemaError("A cifra precisa de um título.");
+  }
+  if (!Array.isArray(data.parts) || data.parts.length === 0) {
+    throw new SchemaError("A cifra precisa de pelo menos uma parte.");
+  }
+  const parts = data.parts.map((part, p) => {
+    if (!isObject(part) || typeof part.label !== "string" || part.label.trim() === "") {
+      throw new SchemaError(`Parte ${p + 1} inválida: precisa de "label".`);
+    }
+    if (!Array.isArray(part.measures) || part.measures.length === 0) {
+      throw new SchemaError(`Parte ${p + 1} (${part.label}) precisa de pelo menos um compasso.`);
+    }
+    const measures = part.measures.map((m, i) => {
+      if (!isObject(m) || !Array.isArray(m.chords) || !m.chords.every((c) => typeof c === "string")) {
+        throw new SchemaError(
+          `Parte ${p + 1} (${part.label}), compasso ${i + 1} inválido: "chords" deve ser uma lista de textos.`
+        );
+      }
+      if (m.ending !== void 0 && !(typeof m.ending === "number" && Number.isInteger(m.ending) && m.ending > 0)) {
+        throw new SchemaError(`Parte ${p + 1} (${part.label}), compasso ${i + 1}: "ending" deve ser 1, 2...`);
+      }
+      return m.ending === void 0 ? { chords: m.chords } : { chords: m.chords, ending: m.ending };
+    });
+    return { label: part.label, measures };
+  });
+  return {
+    schemaVersion: SONG_SCHEMA_VERSION,
+    title: data.title,
+    key: optionalString(data.key, "key"),
+    timeSignature: optionalString(data.timeSignature, "timeSignature"),
+    parts
+  };
+}
+function optionalString(value, field) {
+  if (value === void 0) return void 0;
+  if (typeof value !== "string") throw new SchemaError(`"${field}" deve ser texto.`);
+  return value;
+}
 function isObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -170,7 +215,7 @@ function parseChart(data) {
   if (!isNonNegativeInteger(version)) throw new SchemaError('"version" deve ser um inteiro ≥ 0.');
   const songsData = data.songs;
   if (!Array.isArray(songsData) || songsData.length === 0) throw new SchemaError('"songs" deve listar pelo menos uma música.');
-  const songs = songsData.map((song, i) => parseSong(song, songsData.length > 1 ? `Música ${i + 1}: ` : ""));
+  const songs = songsData.map((song, i) => parseSong2(song, songsData.length > 1 ? `Música ${i + 1}: ` : ""));
   for (let i = 1; i < songs.length; i++) {
     if (songs[i].start < songs[i - 1].end) {
       throw new SchemaError(`As músicas ${i} e ${i + 1} se sobrepõem: cada uma começa depois do fim da anterior.`);
@@ -178,7 +223,7 @@ function parseChart(data) {
   }
   return { schemaVersion: CHART_SCHEMA_VERSION, videoId: data.videoId, transcriber, version, songs };
 }
-function parseSong(data, where) {
+function parseSong2(data, where) {
   const fail = (message) => {
     throw new SchemaError(where + message);
   };
@@ -275,6 +320,73 @@ function isNonNegativeInteger(value) {
 }
 function isHalfBeat(value) {
   return typeof value === "number" && isNonNegativeInteger(value * 2);
+}
+
+// src/chart/parts.ts
+function partSpans(parts, measureCount2) {
+  const sorted = [...parts].sort((a, b) => a.startMeasure - b.startMeasure);
+  const seen = /* @__PURE__ */ new Map();
+  return sorted.map((part, i) => {
+    const occurrence = (seen.get(part.label) ?? 0) + 1;
+    seen.set(part.label, occurrence);
+    const limit = sorted[i + 1]?.startMeasure ?? Math.max(measureCount2, part.startMeasure);
+    return {
+      label: part.label,
+      start: part.startMeasure,
+      end: part.length === void 0 ? limit : Math.min(limit, part.startMeasure + part.length),
+      occurrence
+    };
+  });
+}
+function spanName(span) {
+  return span.occurrence > 1 ? `${span.label} (${span.occurrence}ª)` : span.label;
+}
+
+// src/chart/chords.ts
+function distribute(names, beatsPerMeasure2) {
+  const k = names.length;
+  if (k <= beatsPerMeasure2) return names.map((name, j) => ({ beat: Math.round(j * beatsPerMeasure2 / k), name }));
+  const whole = Math.max(0, 2 * beatsPerMeasure2 - k);
+  const slots = Array.from({ length: beatsPerMeasure2 }, (_, b) => b < whole ? [b] : [b, b + 0.5]).flat();
+  return slots.map((beat, i) => ({
+    beat,
+    name: i === slots.length - 1 ? names.slice(i).join(" ") : names[i]
+  }));
+}
+function setEnding(endings, measure, number) {
+  const others = endings.filter((e) => e.measure !== measure);
+  return number === null ? others : [...others, { measure, number }].sort((a, b) => a.measure - b.measure);
+}
+function partsFromSong(song, form, startMeasure, measureCount2) {
+  const labels = form.length > 0 ? form : song.parts.map((p) => p.label);
+  const parts = [];
+  const warnings = [];
+  const seen = /* @__PURE__ */ new Map();
+  let measure = startMeasure;
+  for (const label of labels) {
+    const occurrence = (seen.get(label) ?? 0) + 1;
+    seen.set(label, occurrence);
+    const templates = song.parts.filter((p) => p.label === label);
+    if (templates.length === 0) {
+      warnings.push(`A cifra não tem parte ${label}: as partes a partir dela não foram posicionadas.`);
+      break;
+    }
+    if (measure >= measureCount2) {
+      warnings.push(
+        `A forma passa do último compasso marcado (${measureCount2}): as partes a partir de ${label} ficaram de fora.`
+      );
+      break;
+    }
+    parts.push({ label, startMeasure: measure });
+    measure += (templates[occurrence - 1] ?? templates[0]).measures.length;
+  }
+  return { parts, warnings };
+}
+function parseForm(text) {
+  const trimmed = text.trim();
+  if (trimmed === "") return [];
+  if (/^[A-Z]+$/.test(trimmed)) return trimmed.split("");
+  return trimmed.split(/[\s,;>→-]+/).filter(Boolean);
 }
 
 // src/sync/timeline.ts
@@ -629,6 +741,7 @@ export {
   chartOf,
   cleanModelBeats,
   decodeFloats,
+  distribute,
   doubtfulMeasures,
   downbeatIndex,
   emptyDocument,
@@ -641,11 +754,17 @@ export {
   measureCount,
   meterAt,
   parseChart,
+  parseForm,
+  parseSong,
+  partSpans,
+  partsFromSong,
   positionInGrid,
   regionsOf,
   repairRange,
+  setEnding,
   shiftAnalysis,
   songAt,
+  spanName,
   startMeasureAt,
   tempoMarks,
   timeOfMeasure2 as timeOfMeasure,

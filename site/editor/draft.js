@@ -3,7 +3,7 @@
 const PREFIX = 'chorobook-editor:';
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
-const SONG_FIELDS = ['title', 'range', 'timeSignature', 'timing', 'model', 'completed'];
+const SONG_FIELDS = ['title', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed'];
 
 /** Guarda as músicas do vídeo; devolve o instante salvo, ou null se não deu. */
 export function saveDraft(storage, videoId, { songs, current }) {
@@ -24,6 +24,7 @@ export function saveDraft(storage, videoId, { songs, current }) {
 }
 
 const validTiming = (timing) => Array.isArray(timing?.beats) && typeof timing.timeSignature === 'string';
+const validCifra = (cifra) => ['parts', 'chords', 'endings'].every((field) => Array.isArray(cifra?.[field]));
 const validRange = (range) => Number.isFinite(range?.from) && Number.isFinite(range?.to) && range.to > range.from;
 
 /** Uma música do rascunho, com os campos ausentes preenchidos; null se ela não serve. */
@@ -37,6 +38,7 @@ function readSong(song) {
     // Rascunhos de antes do compasso variável não têm as mudanças nem os livres.
     timing: song.timing && { meterChanges: [], freeMeasures: [], ...song.timing },
     model: song.model ?? null,
+    cifra: validCifra(song.cifra) ? song.cifra : null,
     completed: Array.isArray(song.completed) ? song.completed : [],
   };
 }
