@@ -1,6 +1,6 @@
 # Acervo do ChoroBook
 
-Transcrições de choro sincronizadas com vídeos do YouTube, feitas com a extensão do ChoroBook.
+Transcrições de choro sincronizadas com vídeos do YouTube, feitas no editor deste site e lidas no YouTube com a extensão ChoroBook Play.
 
 [Ver o acervo](https://ricardo-kowalski.github.io/chorobook-acervo/)
 
@@ -54,7 +54,7 @@ O código (página, editor, scripts) vai por pull request para a `develop`; a `d
 
 ### Editor (prévia)
 
-`site/editor.html` é o editor de transcrições, em construção. Ele mostra o vídeo embutido (youtube-nocookie) e conversa com a extensão pela ponte, que ouve o vídeo e calcula os tempos. O protocolo está em `docs/PONTE.md`, no repositório da extensão. Para testar em casa, gere a extensão aceitando a página local e carregue `dist/` dela no Chrome:
+`site/editor.html` é o editor de transcrições. Ele mostra o vídeo embutido (youtube-nocookie) e conversa com a extensão pela ponte, que ouve o vídeo e calcula os tempos. O protocolo está em `docs/PONTE.md`, no repositório da extensão. Para testar em casa, gere a extensão aceitando a página local e carregue `dist/` dela no Chrome:
 
 ```sh
 EDITOR_ORIGINS=http://localhost:8000 npm run build   # no repositório da extensão
