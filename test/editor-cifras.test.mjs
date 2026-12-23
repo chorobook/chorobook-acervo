@@ -14,6 +14,7 @@ import {
   pasteMeasures,
   placeSongPart,
   removePart,
+  withoutMeasures,
   textOfChords,
   withEnding,
   withMeasureText,
@@ -155,4 +156,20 @@ test('cifras usadas antes ficam no navegador', async () => {
   assert.equal(formOf(song), 'A B');
   items.set('chorobook-editor:cifras', '[{"title":1}]');
   assert.deepEqual(recentSongs(storage), [], 'cifra que não valida sai');
+});
+
+test('cifras: compassos que saem da grade levam os acordes, e os seguintes recuam', () => {
+  const cifra = {
+    parts: [{ label: 'Intro', startMeasure: 0 }, { label: 'A', startMeasure: 2 }, { label: 'B', startMeasure: 6, length: 4 }],
+    chords: [chord(0, 0, 'G7'), chord(1, 0, 'G7'), chord(2, 0, 'C'), chord(7, 0, 'F')],
+    endings: [{ measure: 5, number: 1 }],
+  };
+  const start = withoutMeasures(cifra, 0, 1);
+  assert.deepEqual(start.parts, [{ label: 'A', startMeasure: 0 }, { label: 'B', startMeasure: 4, length: 4 }], 'a Intro some: a A começa ali');
+  assert.deepEqual(start.chords, [chord(0, 0, 'C'), chord(5, 0, 'F')]);
+  assert.deepEqual(start.endings, [{ measure: 3, number: 1 }]);
+  const one = withoutMeasures(cifra, 0, 0);
+  assert.deepEqual(one.parts.map((p) => [p.label, p.startMeasure]), [['Intro', 0], ['A', 1], ['B', 5]], 'a Intro fica, mais curta');
+  const end = withoutMeasures(cifra, 8, 9);
+  assert.deepEqual(end.parts.at(-1), { label: 'B', startMeasure: 6, length: 2 }, 'a B, com tamanho, encurta');
 });
