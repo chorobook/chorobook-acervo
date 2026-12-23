@@ -35,13 +35,15 @@ export class TempoGrid {
    * `onSeek(time)` num clique na régua ou num compasso; `onBeatsToggle(show)` no olho;
    * `onSelect(from, to)` quando a seleção de compassos muda; `onMenu(x, y)` no clique direito
    * num compasso (que entra na seleção, se ainda não estava); `onTempo(text)` quando o andamento
-   * escrito na célula (clique duplo) é aplicado aos compassos selecionados.
+   * escrito na célula (clique duplo) é aplicado aos compassos selecionados; `onAddEnd()` no
+   * compasso tracejado depois do último.
    */
-  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, limits }) {
+  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, limits }) {
     this.onSeek = onSeek;
     this.onSelect = onSelect;
     this.onMenu = onMenu;
     this.onTempo = onTempo;
+    this.onAddEnd = onAddEnd;
     this.limits = limits;
     /** O compasso com o andamento aberto para escrever, ou null. */
     this.editing = null;
@@ -142,7 +144,7 @@ export class TempoGrid {
     });
     // O ponteiro fica preso na faixa ao clicar: o compasso sai da posição, não do alvo.
     this.cells.addEventListener('dblclick', (event) => {
-      if (event.target.closest('.cell-edit')) return;
+      if (event.target.closest('.cell-edit, .cell-add')) return;
       const index = this.measureAt(event.clientX);
       if (index !== null) this.startEdit(index);
     });
@@ -228,6 +230,19 @@ export class TempoGrid {
     return (real.findLast((m) => m.start <= time) ?? real[0]).index;
   }
 
+  /** O compasso tracejado depois do último, `last`: um clique acrescenta um compasso. */
+  addCell(last) {
+    const width = (last.end - last.start) * this.pxPerSecond - 1;
+    const add = node('button', 'cell-add');
+    add.type = 'button';
+    add.title = 'Mais um compasso no fim, no andamento e na fórmula do último';
+    add.setAttribute('aria-label', 'Acrescentar um compasso no fim');
+    Object.assign(add.style, { left: `${this.x(last.end)}px`, width: `${width}px` });
+    add.append(icon('plus', 20));
+    add.addEventListener('click', () => this.onAddEnd());
+    return add;
+  }
+
   /** Marca a seleção nos compassos já desenhados. */
   select(selection) {
     this.selection = selection;
@@ -288,7 +303,10 @@ export class TempoGrid {
     this.zoomOut.disabled = this.zoom === ZOOMS[0];
     this.zoomIn.disabled = this.zoom === ZOOMS.at(-1);
     if (measures.length === 0) return;
-    this.view = { from: measures[0].start - MARGIN_SECONDS, to: measures.at(-1).end + MARGIN_SECONDS };
+    const last = measures.at(-1);
+    // Destravada, a grade guarda depois do último compasso o lugar do tracejado, da largura dele.
+    const tail = this.data.locked ? 0 : last.end - last.start;
+    this.view = { from: measures[0].start - MARGIN_SECONDS, to: last.end + tail + MARGIN_SECONDS };
     const width = `${this.x(this.view.to)}px`;
     for (const part of [this.inner, this.scrub, this.cells]) part.style.width = width;
     this.drawRuler();
@@ -357,6 +375,7 @@ export class TempoGrid {
       cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}`);
       cells.push(cell);
     }
+    if (!this.data.locked) cells.push(this.addCell(measures.at(-1)));
     this.cells.replaceChildren(...cells);
   }
 
