@@ -1,7 +1,7 @@
 // A música em leitura (painel 4, visão em grade), como no protótipo: uma linha por parte, com o
 // rótulo na cor da parte à esquerda e os compassos em seguida, 8 por linha, em colunas iguais. A
 // fórmula fica grande à esquerda da barra onde começa ou muda; a casa, num colchete em cima; os
-// acordes no meio, cada um no tempo em que cai (como no linear); embaixo o ♩ (só onde muda) e o
+// acordes no meio, cada um no tempo em que cai (como na faixa das cifras); embaixo o ♩ (só onde muda) e o
 // número do compasso, pequeno, à direita. Como nas partituras: barra dupla onde a parte muda, barra
 // final no fim e "%" no compasso que repete os acordes do anterior.
 //

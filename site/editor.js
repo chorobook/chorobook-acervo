@@ -39,7 +39,6 @@ import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
 import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
-import { ReviewTrack } from './editor/reviewtrack.js';
 import { ComposerField } from './editor/composerfield.js';
 import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
 import { Stepper } from './editor/stepper.js';
@@ -207,12 +206,10 @@ const ui = {
   rGate: byId('r-gate'),
   rArea: byId('r-area'),
   rStats: byId('r-stats'),
-  rViews: byId('r-views'),
   rSizes: byId('r-sizes'),
   rSuggest: byId('r-suggest'),
   rViewHint: byId('r-view-hint'),
   rSheet: byId('r-sheet'),
-  rTrack: byId('r-track'),
   rIssues: byId('r-issues'),
   rIssuesTitle: byId('r-issues-title'),
   rIssueList: byId('r-issue-list'),
@@ -321,7 +318,6 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
 });
 const menu = new ContextMenu();
 const reviewSheet = new ReviewSheet(byId('r-sheet'), { onSeek: (time) => player.seek(time) });
-const reviewTrack = new ReviewTrack(byId('r-track'), { onSeek: (time) => player.seek(time) });
 /** A lista de compositores, publicada junto com o editor (dist/compositores.json). */
 const COMPOSERS_URL = 'compositores.json';
 /** O último nome em "quem transcreveu", neste navegador: vira sugestão nos vídeos seguintes. */
@@ -387,11 +383,10 @@ const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: nu
 /** `importing`: o menu de importar aberto pelo botão (sem cifra, ele fica sempre à vista). */
 const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [] };
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
-const rview = { tried: false, view: 'grid', compact: false };
+const rview = { tried: false, compact: false };
 const VIEW_HINTS = {
   grid: 'Clique num compasso para pôr a agulha nele. Tocando, o compasso da agulha acende.',
   compact: 'Como num caderno de cifras: ritornelos, casas e partes repetidas uma vez só. O compasso aceso mostra o número de verdade.',
-  linear: 'A faixa das cifras, completa: a trilha anda sob a agulha e o tempo da agulha acende. Clique num compasso para ir até ele.',
 };
 /** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
 let job = null;
@@ -1017,7 +1012,6 @@ function frame() {
       metronome.tick({ time, rate: bridgeTime?.rate ?? player.rate, playing, beats: grid.beats, kindOf: (i) => beatKind(i, grid) });
       if (song().cifra) followCifra(time, playing, grid);
       reviewSheet.follow(time);
-      reviewTrack.follow(positionInGrid(time, grid));
     }
   }
   requestAnimationFrame(frame);
@@ -1479,7 +1473,8 @@ function renderCifras() {
   if (cview.sel && cview.sel.to >= count) cview.sel = null;
   if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
-  chordStrip.render({ measures, beatsOf, cifra, parts, selection: cview.sel, part: cview.part });
+  const reading = readingLines(song()).flatMap((line) => line.bars);
+  chordStrip.render({ measures, beatsOf, cifra, parts, reading, selection: cview.sel, part: cview.part });
   ui.cFrozen.hidden = !done;
   ui.cReimport.hidden = done;
   ui.cConclude.hidden = done;
@@ -1885,17 +1880,11 @@ function renderReview() {
   panels.set('revisao', { done, summary: `${nameOf(doc.current)} · ${done ? 'concluída · ' : ''}${stats.slice(0, 2).join(' · ')} · ${open}` });
 }
 
-/** A folha em grade ou a trilha linear, só a que está à vista. */
+/** A grade, completa ou compacta. */
 function renderReviewView(lines) {
-  const linear = rview.view === 'linear';
-  for (const button of ui.rViews.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.view === rview.view));
-  ui.rViewHint.textContent = linear ? VIEW_HINTS.linear : rview.compact ? VIEW_HINTS.compact : VIEW_HINTS.grid;
-  ui.rSheet.hidden = linear;
-  ui.rTrack.hidden = !linear;
-  ui.rSizes.hidden = linear;
+  ui.rViewHint.textContent = rview.compact ? VIEW_HINTS.compact : VIEW_HINTS.grid;
   for (const button of ui.rSizes.querySelectorAll('button')) button.setAttribute('aria-pressed', String((button.dataset.size === 'compact') === rview.compact));
-  if (linear) reviewTrack.render(lines);
-  else reviewSheet.render(lines, rview.compact);
+  reviewSheet.render(lines, rview.compact);
 }
 
 /** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
@@ -1950,12 +1939,6 @@ function goToIssue({ where, from, to }) {
   document.querySelector(`[data-panel="${panel}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-ui.rViews.addEventListener('click', (event) => {
-  const view = event.target.closest('button')?.dataset.view;
-  if (!view || view === rview.view) return;
-  rview.view = view;
-  renderReview();
-});
 ui.rSizes.addEventListener('click', (event) => {
   const size = event.target.closest('button')?.dataset.size;
   if (!size || (size === 'compact') === rview.compact) return;

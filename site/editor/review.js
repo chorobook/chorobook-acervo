@@ -151,7 +151,7 @@ export function reviewOf({ timing, cifra }, transcriber, statuses) {
  * A música em leitura: uma linha por parte (sem cifra, por trecho de mesma fórmula). Cada compasso:
  * { index, start, chords, bpm (o ♩ só onde muda), meter (onde começa, muda, é livre ou volta de um
  * livre), ending e endingStart (a casa e se ela começa ali), beats e marks (os acordes com o tempo
- * em que caem, para a trilha linear), barline ('double' onde a parte muda, 'final' no último, ou
+ * em que caem, para a faixa das cifras), barline ('double' onde a parte muda, 'final' no último, ou
  * null) e repeat (os mesmos acordes do anterior na mesma linha: a grade mostra "%") }.
  */
 export function readingLines({ timing, cifra }) {

@@ -1634,12 +1634,6 @@ input:focus-visible,
   font-size: 12px;
 }
 
-.cbar__meter {
-  margin-left: auto;
-  font: 700 12px/1 Georgia, 'Times New Roman', serif;
-  color: var(--accent);
-}
-
 .cbar__slots {
   display: flex;
   flex: 1;
@@ -2176,38 +2170,6 @@ input:focus-visible,
   color: var(--off);
 }
 
-/* Revisão, visão linear: a faixa das cifras, só para ler, com a agulha parada a 30% */
-.ltrack {
-  position: relative;
-  height: 128px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--inset);
-}
-
-.ltrack__bars {
-  position: absolute;
-  inset: 0 auto 0 0;
-  will-change: transform;
-}
-
-.ltrack__parts {
-  position: relative;
-  height: 32px;
-}
-
-.ltrack__measures {
-  display: flex;
-  gap: 2px;
-}
-
-.ltrack .cbar {
-  position: relative;
-  flex: 0 0 calc(var(--measure-width) - 2px);
-  cursor: pointer;
-}
-
 .cbar__body {
   flex: 1;
   min-height: 0;
@@ -2234,17 +2196,18 @@ input:focus-visible,
   font-style: italic;
 }
 
-.ltrack .cbar--double,
-.ltrack .cbar--final {
+/* Barra dupla onde a parte muda e final no último compasso */
+.cbar--double,
+.cbar--final {
   border-right: 1px solid var(--text);
 }
 
-.ltrack .cbar--final {
+.cbar--final {
   border-right-width: 4px;
 }
 
-.ltrack .cbar--double::after,
-.ltrack .cbar--final::after {
+.cbar--double::after,
+.cbar--final::after {
   content: '';
   position: absolute;
   top: 0;
@@ -2254,25 +2217,8 @@ input:focus-visible,
   background: var(--text);
 }
 
-.ltrack .cbar:hover {
-  filter: brightness(1.15);
-}
-
 .cbar__bpm {
   color: var(--soft);
-}
-
-.ltrack__playhead {
-  position: absolute;
-  z-index: 3;
-  top: 32px;
-  bottom: 4px;
-  left: 30%;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--text);
-  box-shadow: 0 0 8px var(--text);
-  pointer-events: none;
 }
 
 /* Envio ao acervo */
