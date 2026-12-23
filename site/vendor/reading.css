@@ -59,6 +59,16 @@
   line-height: 1;
 }
 
+/* O ° do diminuto, desenhado: um círculo do tamanho de uma letra pequena da qualidade. */
+.cby-chord__dim {
+  display: inline-block;
+  width: 0.62em;
+  height: 0.62em;
+  margin: 0 0.06em 0 0.04em;
+  border: 0.15em solid currentColor;
+  border-radius: 50%;
+}
+
 .cby-chord__bass {
   margin-left: 0.04em;
   font-size: 0.62em;
@@ -274,7 +284,9 @@
   align-self: stretch;
   display: flex;
   gap: 4px;
-  overflow: hidden;
+  /* Corta o que passa dos lados, mas deixa o acidente da cifra subir acima da linha. */
+  overflow: clip;
+  overflow-clip-margin: 0.4em;
   white-space: nowrap;
   font: 700 15px/1.2 Georgia, 'Times New Roman', serif;
 }

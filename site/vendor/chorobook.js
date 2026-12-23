@@ -944,10 +944,16 @@ function chordNode(name, className = "") {
     const column = el("span", `cby-chord__col cby-chord__col--${floors}`, void 0, node);
     column.setAttribute("aria-hidden", "true");
     if (parts.accidental) el("span", "cby-chord__acc", parts.accidental, column);
-    if (parts.quality) el("span", "cby-chord__quality", parts.quality, column);
+    if (parts.quality) qualityNode(parts.quality, column);
   }
   if (parts.bass) el("span", "cby-chord__bass", `/${parts.bass}`, node).setAttribute("aria-hidden", "true");
   return node;
+}
+function qualityNode(quality, parent) {
+  const node = el("span", "cby-chord__quality", void 0, parent);
+  const diminished = /^[°º]/.test(quality);
+  if (diminished) el("span", "cby-chord__dim", void 0, node);
+  node.append(diminished ? quality.slice(1) : quality);
 }
 
 // src/reading/sheet.ts
