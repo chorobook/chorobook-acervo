@@ -1785,6 +1785,10 @@ input:focus-visible,
   color: var(--soft);
 }
 
+.rpreview-note:empty {
+  display: none;
+}
+
 .rsheet__head {
   display: flex;
   flex-wrap: wrap;

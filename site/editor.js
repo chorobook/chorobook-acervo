@@ -207,6 +207,8 @@ const ui = {
   rArea: byId('r-area'),
   rStats: byId('r-stats'),
   rSizes: byId('r-sizes'),
+  rPreview: byId('r-preview'),
+  rPreviewNote: byId('r-preview-note'),
   rSuggest: byId('r-suggest'),
   rViewHint: byId('r-view-hint'),
   rSheet: byId('r-sheet'),
@@ -704,6 +706,10 @@ function renderExt(missing = false) {
     : missing
       ? 'A extensão do ChoroBook não respondeu: instale ou atualize, e recarregue a página.'
       : 'Procurando a extensão…';
+  ui.rPreview.disabled = !bridge.canPreview;
+  ui.rPreview.title = bridge.canPreview
+    ? 'Abre o vídeo no YouTube com esta cifra na extensão, como o leitor vai ver. Só neste computador: nada é publicado.'
+    : 'Precisa da extensão do ChoroBook atualizada';
   if (doc) renderSong();
 }
 
@@ -1939,6 +1945,23 @@ function goToIssue({ where, from, to }) {
   document.querySelector(`[data-panel="${panel}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/** O vídeo no YouTube, a partir de `from` segundos. */
+const watchUrl = (videoId, from) => `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&t=${Math.floor(from)}s`;
+
+/** Manda as músicas calculadas para a extensão e abre o vídeo no YouTube, onde ela as mostra. */
+async function previewOnYoutube() {
+  ui.rPreviewNote.textContent = '';
+  try {
+    const songs = doc.songs.filter((item) => item.timing && item.range);
+    await bridge.preview(chartDocument(doc.videoId, songs, doc.transcriber, doc.acervoVersion));
+    window.open(watchUrl(doc.videoId, song().range?.from ?? 0), '_blank', 'noopener');
+    ui.rPreviewNote.textContent = 'Prévia aberta numa aba nova. Mudou algo aqui? Clique de novo para atualizar.';
+  } catch (error) {
+    ui.rPreviewNote.textContent = `Não deu para abrir a prévia: ${error.message}`;
+  }
+}
+
+ui.rPreview.addEventListener('click', previewOnYoutube);
 ui.rSizes.addEventListener('click', (event) => {
   const size = event.target.closest('button')?.dataset.size;
   if (!size || (size === 'compact') === rview.compact) return;
