@@ -357,6 +357,8 @@
 .cby-lin__track {
   position: relative;
   height: 128px;
+  /* Seguindo o vídeo, a faixa anda por transform (ver ReadingStrip). */
+  will-change: transform;
 }
 
 .cby-lin--diagrams .cby-lin__track {
@@ -386,6 +388,9 @@
   position: absolute;
   z-index: 3;
   top: 32px;
+  /* A posição vem por transform (translateX), que não refaz o layout. */
+  left: 0;
+  will-change: transform;
   bottom: 4px;
   width: 2px;
   margin-left: -1px;
