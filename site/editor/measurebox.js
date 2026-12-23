@@ -1,4 +1,4 @@
-// O compasso das cifras e da revisão: os acordes em casas (uma por tempo, ou por colcheia quando há
+// O compasso das cifras e da grade da revisão: os acordes em casas (uma por tempo, ou por colcheia quando há
 // acorde no contratempo), com um pontilhado entre elas. Todos os compassos de uma música têm a
 // mesma largura: a que cabe o acorde mais comprido, até um teto (passou disso, o nome corta e fica
 // inteiro na dica).
@@ -26,6 +26,15 @@ export function slotsOf(beats, chords) {
 export function measureWidth(slotLists) {
   const needed = slotLists.map((slots) => slots.length * Math.max(...slots.map((slot) => slotWidth(slot.name)), SLOT_PX));
   return Math.min(MAX_MEASURE_PX, Math.max(MIN_MEASURE_PX, ...needed));
+}
+
+/** A fórmula empilhada (2 sobre 4), grande e colada na barra, ou "livre". */
+export function drawSignature(meter, parent) {
+  const box = document.createElement('span');
+  box.className = meter === 'livre' ? 'cbar__sig cbar__sig--free' : 'cbar__sig';
+  if (meter === 'livre') box.textContent = 'livre';
+  else box.append(...meter.split('/').map((number) => Object.assign(document.createElement('span'), { textContent: number })));
+  parent.append(box);
 }
 
 /** As casas `slots` dentro de `parent`; em colcheias, a linha do meio de cada tempo mais apagada. */

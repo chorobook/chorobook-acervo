@@ -7,7 +7,7 @@
 // ao tempo seguinte, Esc desiste); fora dele, o duplo clique escreve o compasso todo. Clique direito
 // abre as ações dos compassos. Clique numa parte seleciona a parte.
 
-import { drawSlots, measureWidth, slotsOf } from './measurebox.js';
+import { drawSignature, drawSlots, measureWidth, slotsOf } from './measurebox.js';
 import { partClass } from './partcolor.js';
 import { Reclick } from './reclick.js';
 
@@ -182,10 +182,11 @@ export class ChordStrip {
 
   /**
    * `measures`: os compassos de measuresOf (só os de índice ≥ 0); `beatsOf`: tempos de cada um;
-   * `cifra`: { parts, chords, endings }; `parts`: de partsOf; `selection`: { from, to } ou null;
-   * `part`: início da parte selecionada ou null.
+   * `cifra`: { parts, chords, endings }; `parts`: de partsOf; `reading`: os compassos de
+   * readingLines, na ordem (o ♩ onde muda, a fórmula onde começa ou muda, a barra dupla ou final);
+   * `selection`: { from, to } ou null; `part`: início da parte selecionada ou null.
    */
-  render({ measures, beatsOf, cifra, parts, selection, part }) {
+  render({ measures, beatsOf, cifra, parts, reading, selection, part }) {
     let x = Math.max(MIN_LEAD_PX, Math.round(this.scroll.clientWidth * NEEDLE_AT));
     const slotLists = measures.map((measure) => slotsOf(beatsOf[measure.index], cifra.chords.filter((c) => c.measure === measure.index)));
     const width = measureWidth(slotLists);
@@ -196,7 +197,7 @@ export class ChordStrip {
     });
     this.inner.style.width = `${x + this.scroll.clientWidth * (1 - NEEDLE_AT)}px`;
     this.drawParts(parts, part);
-    this.drawMeasures(cifra.endings, parts);
+    this.drawMeasures(cifra.endings, parts, reading);
     this.current = null;
     this.slot = null;
     this.select(selection);
@@ -221,7 +222,7 @@ export class ChordStrip {
     );
   }
 
-  drawMeasures(endings, parts) {
+  drawMeasures(endings, parts, reading) {
     this.measureRow.replaceChildren(
       ...this.boxes.map((box) => {
         const bar = node('button', 'cbar');
@@ -239,8 +240,12 @@ export class ChordStrip {
           bar.classList.add('cbar--ending');
           node('strong', 'cbar__ending', head, `${ending.number}.`);
         }
-        if (box.meter) node('span', 'cbar__meter', head, box.meter);
-        drawSlots(box.slots, bar);
+        const { bpm, meter, barline } = reading[box.index] ?? {};
+        if (bpm) node('span', 'cbar__bpm', head, `♩ ${bpm}`);
+        if (barline) bar.classList.add(`cbar--${barline}`);
+        const body = node('span', 'cbar__body', bar);
+        if (meter) drawSignature(meter, body);
+        drawSlots(box.slots, body);
         const names = box.slots.filter((s) => s.name).map((s) => s.name);
         bar.setAttribute('aria-label', `Compasso ${box.index + 1}${ending ? `, casa ${ending.number}` : ''}: ${names.length ? names.join(' ') : 'sem acorde'}`);
         return bar;
