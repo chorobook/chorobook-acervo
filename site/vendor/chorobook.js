@@ -732,6 +732,23 @@ function cleanModelBeats(beats, analysis) {
   return result;
 }
 
+// src/chart/export.ts
+function exportedContent(document) {
+  const { version: _version, ...rest } = document;
+  const songs = document.songs.map(({ completed: _completed, ...song }) => song);
+  return JSON.stringify({ ...rest, songs });
+}
+function nextExport(document, last) {
+  if (last && last.content === exportedContent(document)) return { version: last.version, unchanged: true };
+  return { version: Math.max(document.version, last?.version ?? 0) + 1, unchanged: false };
+}
+function exportFileName({ songs, videoId, version }) {
+  return `${slug(songs[0]?.title ?? "")}.${videoId}${version > 1 ? `.v${version}` : ""}.chart.json`;
+}
+function slug(text) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "video";
+}
+
 // src/chart/layout.ts
 function chordKey(measure, beat) {
   return `${measure}:${beat}`;
@@ -771,6 +788,8 @@ export {
   downbeatIndex,
   emptyDocument,
   emptySong,
+  exportFileName,
+  exportedContent,
   fitMeter,
   fitRange,
   gridOf,
@@ -779,6 +798,7 @@ export {
   layoutMeasures,
   measureCount,
   meterAt,
+  nextExport,
   normalizeKey,
   parseChart,
   parseForm,
