@@ -2036,7 +2036,19 @@ ui.rConclude.addEventListener('click', () => {
   }
   rview.tried = false;
   updateSong({ completed: [...new Set([...song().completed, 'review'])] }, `Revisão de ${nameOf(doc.current)} concluída.`);
+  // Pronto: a revisão fecha e a página volta ao topo, onde fica o envio (que brilha, se já dá para enviar).
+  panels.open('revisao', false);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (!ui.send.disabled) flash(ui.send);
 });
+
+/** Um brilho rápido no botão, para chamar o olho até ele. */
+function flash(button) {
+  button.classList.remove('send--flash');
+  void button.offsetWidth; // recomeça a animação se ela já tinha rodado
+  button.classList.add('send--flash');
+  button.addEventListener('animationend', () => button.classList.remove('send--flash'), { once: true });
+}
 ui.rReopen.addEventListener('click', () => updateSong({ completed: song().completed.filter((stage) => stage !== 'review') }));
 
 // ---------------------------------------------------------------------------

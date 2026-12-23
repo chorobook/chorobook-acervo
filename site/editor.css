@@ -349,6 +349,21 @@ input:focus-visible,
   gap: 8px;
 }
 
+/* Ao concluir a revisão: o envio brilha rápido, duas vezes, para mostrar o próximo passo. */
+.send--flash {
+  animation: send-flash 0.7s ease-out 2;
+}
+
+@keyframes send-flash {
+  0% { box-shadow: 0 0 0 0 rgb(224 164 88 / 0.9); filter: brightness(1.5); }
+  60% { box-shadow: 0 0 0 10px rgb(224 164 88 / 0); filter: brightness(1.15); }
+  100% { box-shadow: 0 0 0 0 rgb(224 164 88 / 0); filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .send--flash { animation-iteration-count: 1; }
+}
+
 .state__line {
   display: flex;
   gap: 6px;
