@@ -123,9 +123,10 @@ function cifraIssues(cifra, beatsOf) {
 
 /**
  * O resumo e os pontos a conferir de uma música: `song` com { timing, cifra }, `transcriber` do
- * vídeo e `statuses` de measureStatus (a situação de cada compasso).
+ * vídeo (numa correção, quem corrige, com `correction`) e `statuses` de measureStatus (a situação de
+ * cada compasso).
  */
-export function reviewOf({ timing, cifra }, transcriber, statuses) {
+export function reviewOf({ timing, cifra, title = '' }, transcriber, statuses, { correction = false } = {}) {
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
   const count = measures.length;
   const beatsOf = measureBeats(timing);
@@ -143,7 +144,8 @@ export function reviewOf({ timing, cifra }, transcriber, statuses) {
     cifra ? plural(cifra.chords.length, 'acorde', 'acordes') : '',
   ].filter(Boolean);
   const issues = [...tempoIssues(measures, statuses), ...(cifra ? cifraIssues(cifra, beatsOf) : [])];
-  if (!String(transcriber ?? '').trim()) issues.push({ text: 'Falta dizer quem fez a transcrição.', where: 'dados', from: null, to: null });
+  if (title.includes('|')) issues.push({ text: 'O nome da música tem "|": quem compôs vai em Quem compôs, e o nome fica só com o título.', where: 'dados', field: 'title', from: null, to: null });
+  if (!String(transcriber ?? '').trim()) issues.push({ text: correction ? 'Falta dizer quem fez a correção.' : 'Falta dizer quem fez a transcrição.', where: 'dados', from: null, to: null });
   return { count, stats, issues };
 }
 

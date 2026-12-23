@@ -38,6 +38,7 @@ import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
 import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
+import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
 import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
@@ -88,7 +89,7 @@ import {
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
-import { meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+import { creditText, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
 
 placeIcons();
 const byId = (id) => document.getElementById(id);
@@ -220,7 +221,11 @@ const ui = {
   rMeta: byId('r-meta'),
   rArtist: byId('r-artist'),
   rKey: byId('r-key'),
+  rTitle: byId('r-title'),
   rTranscriber: byId('r-transcriber'),
+  rReviser: byId('r-reviser'),
+  rReviserField: byId('r-reviser-field'),
+  rCreditNote: byId('r-credit-note'),
   rConcludeRow: byId('r-conclude-row'),
   rHint: byId('r-hint'),
   rConclude: byId('r-conclude'),
@@ -452,6 +457,8 @@ function open(videoId, envio = null) {
     current: draft?.current ?? 0,
     transcriber: draft?.transcriber ?? '',
     acervoVersion: draft?.acervoVersion ?? 0,
+    revisers: draft?.revisers ?? [],
+    reviser: draft?.reviser ?? '',
   };
   rview.tried = false;
   view.mode = 'song';
@@ -489,7 +496,7 @@ async function fetchEnvio() {
     const document = await loadEnvio(envio, videoId);
     if (doc.videoId !== videoId || doc.envio !== envio) return;
     history.clear();
-    doc = { ...doc, transcriber: document.transcriber, acervoVersion: document.version, current: 0, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
+    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
     panels.open('trechos', false);
     panels.open('revisao', true);
     save(`Envio nº ${envio} carregado: ${doc.songs.length > 1 ? `${doc.songs.length} músicas` : doc.songs[0].title}.`);
@@ -510,14 +517,15 @@ function renderEnvio() {
   if (!envio) return;
   const songs = doc.songs.map((item, i) => nameOf(i)).join(', ');
   const version = doc.acervoVersion ? `, versão ${doc.acervoVersion}` : '';
-  ui.envioTitle.textContent = `Avaliando o envio nº ${envio}: ${songs}${doc.transcriber ? `, transcrição de ${doc.transcriber}` : ''}${version}`;
+  const credit = creditText(doc);
+  ui.envioTitle.textContent = `Avaliando o envio nº ${envio}: ${songs}${credit ? `, ${credit}` : ''}${version}`;
   ui.envioIssue.href = `${ISSUES_URL}/${envio}`;
 }
 
 /** Na moderação: o arquivo como está agora, com o nome que ele tem em charts/ e a versão que veio. */
 function downloadEnvio() {
   try {
-    const document = chartDocument(doc.videoId, doc.songs, doc.transcriber, doc.acervoVersion);
+    const document = chartDocument(doc.videoId, doc.songs, doc.transcriber, doc.acervoVersion, doc.revisers);
     downloadDocument({ document, fileName: documentFileName(doc.videoId) });
     ui.result.textContent = `Baixado: ${documentFileName(doc.videoId)}. Ponha em charts/ no branch envio/${doc.envio}.`;
   } catch (error) {
@@ -791,7 +799,9 @@ function renderSong() {
   if (document.activeElement !== ui.to) ui.to.value = range ? formatClock(range.to) : '';
   songMeter.set(current.timeSignature);
   const locked = tempoDone();
-  for (const input of [ui.title, ui.from, ui.to]) input.disabled = locked;
+  // O nome não mexe nos tempos: só trava com a revisão concluída (ele é um dos dados da música).
+  for (const input of [ui.from, ui.to]) input.disabled = locked;
+  ui.title.disabled = reviewDone();
   // Com compassos travados, nada que mexa na música toda (a fórmula reagrupa todos).
   songMeter.disabled = locked || current.locks.length > 0;
   ui.songStatus.textContent = !timing
@@ -1052,6 +1062,7 @@ function togglePlay() {
 ui.addSong.addEventListener('click', () => addSong());
 ui.removeSong.addEventListener('click', removeSong);
 ui.title.addEventListener('change', () => updateSong({ title: ui.title.value.trim() }));
+ui.rTitle.addEventListener('change', () => updateSong({ title: ui.rTitle.value.trim() }));
 
 function onRangeInput() {
   const from = parseClock(ui.from.value);
@@ -1161,11 +1172,15 @@ ui.importButton.addEventListener('click', async () => {
   if (lost && !(await ask.confirm(`O rascunho será trocado pela versão do acervo: ${lost} saem, e o Desfazer não volta.`, 'Trazer do acervo'))) return;
   try {
     const document = await loadFromAcervo(doc.videoId);
-    const { songs, transcriber, version } = document;
+    const { songs, transcriber, revisers, version } = document;
     history.clear();
+    // O autor da transcrição fica; quem estava no rascunho passa a quem corrige (se não for o próprio autor).
+    const mine = doc.reviser || (doc.transcriber !== transcriber ? doc.transcriber : '');
     doc = {
       ...doc,
-      transcriber: doc.transcriber || transcriber,
+      transcriber: transcriber || doc.transcriber,
+      revisers,
+      reviser: transcriber ? mine : doc.reviser,
       acervoVersion: version,
       current: 0,
       songs: songsFromDocument(document).map((item) => ({ ...blankSong(), ...item })),
@@ -1874,9 +1889,12 @@ ui.cReopen.addEventListener('click', () => {
 // Painel 4: revisão
 
 const WHERE_TEXT = { tempo: 'Tempo e compassos', cifras: 'Cifras', dados: 'Dados da música' };
-const META_INPUTS = { artist: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber };
-/** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu, do vídeo. */
-const metaOf = () => ({ artist: song().artist, key: song().key, transcriber: doc.transcriber });
+const META_INPUTS = { artist: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber, reviser: ui.rReviser };
+/** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu e quem corrige, do vídeo. */
+const metaOf = () => ({ artist: song().artist, key: song().key, transcriber: doc.transcriber, reviser: doc.reviser });
+/** O que falta preencher: numa correção, também quem corrige. */
+const missingNow = () => [...missingMeta(metaOf()), ...(isCorrection(doc) && !doc.reviser.trim() ? ['reviser'] : [])];
+const META_NAMES = { ...Object.fromEntries(META_FIELDS), reviser: 'quem corrigiu' };
 
 function renderReview() {
   const current = song();
@@ -1887,12 +1905,19 @@ function renderReview() {
   ui.rMeta.hidden = false;
   ui.rGate.textContent = `Calcule o tempo de ${nameOf(doc.current)} para ver a revisão.`;
   const meta = metaOf();
-  const missing = missingMeta(meta);
+  const missing = missingNow();
+  const correction = isCorrection(doc);
   for (const [field, input] of Object.entries(META_INPUTS)) {
     if (document.activeElement !== input) input.value = meta[field] ?? '';
-    input.disabled = done;
+    // Numa correção, o autor fica travado: o crédito de quem começou não sai.
+    input.disabled = done || (field === 'transcriber' && correction);
     input.setAttribute('aria-invalid', String(rview.tried && missing.includes(field)));
   }
+  if (document.activeElement !== ui.rTitle) ui.rTitle.value = song().title;
+  ui.rTitle.placeholder = nameOf(doc.current);
+  ui.rTitle.disabled = done;
+  ui.rReviserField.hidden = !correction;
+  ui.rCreditNote.hidden = !correction;
   composerField.render(current.composers, catalog, done);
   renderSuggestions(current, done);
   ui.rConcludeRow.hidden = done;
@@ -1906,7 +1931,7 @@ function renderReview() {
     return;
   }
   const doubts = doubtful(timing, model);
-  const { stats, issues } = reviewOf(current, doc.transcriber, measureStatus(timing, model, doubts));
+  const { stats, issues } = reviewOf(current, creditName(doc), measureStatus(timing, model, doubts), { correction: isCorrection(doc) });
   renderReviewView(readingLines(current));
   ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   renderIssues(issues);
@@ -1929,8 +1954,7 @@ function reviewHint(missing, issues) {
   if (!tempoDone()) return `Conclua o tempo de ${name} antes.`;
   if (!cifraDone()) return `Conclua as cifras de ${name} antes: a revisão confere os acordes.`;
   if (missing.length) {
-    const names = Object.fromEntries(META_FIELDS);
-    return `Falta preencher: ${missing.map((field) => names[field]).join(', ')}.`;
+    return `Falta preencher: ${missing.map((field) => META_NAMES[field]).join(', ')}.`;
   }
   if (issues.length) return `${issues.length === 1 ? '1 ponto ficou aberto' : `${issues.length} pontos ficaram abertos`}: dá para concluir mesmo assim.`;
   return 'Tudo certo para concluir.';
@@ -1959,9 +1983,9 @@ function renderIssues(issues) {
 }
 
 /** Leva ao ponto: abre o painel, seleciona os compassos (se dá para editar) e põe a agulha. */
-function goToIssue({ where, from, to }) {
+function goToIssue({ where, field, from, to }) {
   if (where === 'dados') {
-    ui.rTranscriber.focus();
+    (field === 'title' ? ui.rTitle : isCorrection(doc) ? ui.rReviser : ui.rTranscriber).focus();
     return;
   }
   const panel = where === 'tempo' ? 'tempo' : 'cifras';
@@ -1983,7 +2007,7 @@ async function previewOnYoutube() {
   ui.previewNote.textContent = '';
   try {
     const songs = doc.songs.filter((item) => item.timing && item.range);
-    await bridge.preview(chartDocument(doc.videoId, songs, doc.transcriber, doc.acervoVersion));
+    await bridge.preview(chartDocument(doc.videoId, songs, doc.transcriber, doc.acervoVersion, revisersOf(doc)));
     window.open(watchUrl(doc.videoId, song().range?.from ?? 0), '_blank', 'noopener');
     ui.previewNote.textContent = 'Prévia aberta numa aba nova. Mudou algo aqui? Clique de novo para atualizar.';
   } catch (error) {
@@ -2016,12 +2040,16 @@ function suggestionsFor(current) {
   const composers = current.composers.length ? null : composersOf(catalog, current.title);
   const key = current.key ? null : keyFromCifra(current.cifra);
   const artist = current.artist ? '' : player.author;
-  const transcriber = doc.transcriber ? '' : (localStorage.getItem(TRANSCRIBER_KEY) ?? '');
+  const correction = isCorrection(doc);
+  const saved = localStorage.getItem(TRANSCRIBER_KEY) ?? '';
+  const transcriber = correction || doc.transcriber ? '' : saved;
+  const reviser = correction && !doc.reviser && saved !== doc.transcriber ? saved : '';
   return [
     composers && { text: `Compositores (pelo título): ${composers.join(' e ')}`, apply: () => ({ song: { composers } }) },
     key && { text: `Tom (pela cifra): ${key}`, apply: () => ({ song: { key } }) },
     artist && { text: `Quem toca (canal do vídeo): ${artist}`, apply: () => ({ song: { artist } }) },
     transcriber && { text: `Quem transcreveu: ${transcriber}`, apply: () => ({ transcriber }) },
+    reviser && { text: `Quem corrigiu: ${reviser}`, apply: () => ({ reviser }) },
   ].filter(Boolean);
 }
 
@@ -2050,6 +2078,8 @@ function applySuggestions(items) {
   const picked = items.map((item) => item.apply());
   const transcriber = picked.find((item) => item.transcriber)?.transcriber;
   if (transcriber) doc = { ...doc, transcriber };
+  const reviser = picked.find((item) => item.reviser)?.reviser;
+  if (reviser) doc = { ...doc, reviser };
   updateSong(Object.assign({}, ...picked.map((item) => item.song ?? {})));
 }
 
@@ -2068,8 +2098,13 @@ ui.rTranscriber.addEventListener('change', () => {
   if (doc.transcriber) localStorage.setItem(TRANSCRIBER_KEY, doc.transcriber);
   save();
 });
+ui.rReviser.addEventListener('change', () => {
+  doc = { ...doc, reviser: ui.rReviser.value.trim() };
+  if (doc.reviser) localStorage.setItem(TRANSCRIBER_KEY, doc.reviser);
+  save();
+});
 ui.rConclude.addEventListener('click', () => {
-  const missing = missingMeta(metaOf());
+  const missing = missingNow();
   if (missing.length) {
     rview.tried = true;
     renderReview();
@@ -2115,7 +2150,7 @@ function openSend() {
   ui.sError.hidden = true;
   ui.sAgree.checked = false;
   try {
-    sending = prepareSend(doc, lastExport(localStorage, draftKey(doc)));
+    sending = prepareSend({ ...doc, revisers: revisersOf(doc) }, lastExport(localStorage, draftKey(doc)));
   } catch (error) {
     sending = null;
     ui.sError.textContent = `O documento não está no formato do acervo: ${error.message}`;
@@ -2131,7 +2166,8 @@ function renderSend() {
   if (ready) {
     const { document, fileName, unchanged } = sending;
     const fix = doc.acervoVersion > 0 ? ` · correção da versão ${doc.acervoVersion} do acervo` : '';
-    ui.sFile.textContent = `Transcrição de ${document.transcriber} · versão ${document.version}${fix} · ${fileName}`;
+    const credit = creditText(document);
+    ui.sFile.textContent = `${credit.charAt(0).toUpperCase()}${credit.slice(1)} · versão ${document.version}${fix} · ${fileName}`;
     ui.sDownloadNote.textContent = unchanged ? 'Igual ao último envio deste vídeo: baixe de novo se precisar.' : '';
   }
   ui.sFile.hidden = !ready;

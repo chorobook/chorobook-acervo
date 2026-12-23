@@ -351,17 +351,17 @@ function emptySong(title = "", timeSignature = "2/4") {
   };
 }
 function emptyDocument(videoId, title = "", timeSignature = "2/4") {
-  return { schemaVersion: CHART_SCHEMA_VERSION, videoId, transcriber: "", version: 0, songs: [emptySong(title, timeSignature)] };
+  return { schemaVersion: CHART_SCHEMA_VERSION, videoId, transcriber: "", revisers: [], version: 0, songs: [emptySong(title, timeSignature)] };
 }
 function chartOf(document2, index) {
   const song = document2.songs[index] ?? emptySong();
-  return { ...song, videoId: document2.videoId, transcriber: document2.transcriber, version: document2.version };
+  return { ...song, videoId: document2.videoId, transcriber: document2.transcriber, revisers: document2.revisers, version: document2.version };
 }
 function withChart(document2, index, chart) {
-  const { videoId: _videoId, transcriber, version, ...song } = chart;
+  const { videoId: _videoId, transcriber, revisers, version, ...song } = chart;
   const songs = document2.songs.slice();
   songs[index] = song;
-  return { ...document2, transcriber, version, songs };
+  return { ...document2, transcriber, revisers, version, songs };
 }
 function songAt(document2, time) {
   let found = 0;
@@ -406,6 +406,11 @@ function parseChart(data) {
   if (typeof data.videoId !== "string" || data.videoId === "") throw new SchemaError("Falta o id do vídeo.");
   const transcriber = data.transcriber ?? "";
   if (typeof transcriber !== "string") throw new SchemaError('"transcriber" deve ser texto.');
+  const revisersData = data.revisers ?? [];
+  if (!Array.isArray(revisersData) || !revisersData.every((name) => typeof name === "string")) {
+    throw new SchemaError('"revisers" deve ser uma lista de nomes.');
+  }
+  const revisers = withReviser(transcriber, revisersData, null);
   const version = data.version ?? 0;
   if (!isNonNegativeInteger(version)) throw new SchemaError('"version" deve ser um inteiro ≥ 0.');
   const songsData = data.songs;
@@ -416,7 +421,24 @@ function parseChart(data) {
       throw new SchemaError(`As músicas ${i} e ${i + 1} se sobrepõem: cada uma começa depois do fim da anterior.`);
     }
   }
-  return { schemaVersion: CHART_SCHEMA_VERSION, videoId: data.videoId, transcriber, version, songs };
+  return { schemaVersion: CHART_SCHEMA_VERSION, videoId: data.videoId, transcriber, revisers, version, songs };
+}
+function withReviser(transcriber, revisers, name) {
+  const key = (text) => text.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+  const seen = /* @__PURE__ */ new Set([key(transcriber)]);
+  const out = [];
+  for (const raw of [...revisers, ...name === null ? [] : [name]]) {
+    const text = raw.trim().replace(/\s+/g, " ");
+    if (text === "" || seen.has(key(text))) continue;
+    seen.add(key(text));
+    out.push(text);
+  }
+  return out;
+}
+function creditText({ transcriber, revisers }) {
+  const names = (list) => list.length < 2 ? list[0] ?? "" : `${list.slice(0, -1).join(", ")} e ${list.at(-1)}`;
+  const parts = [transcriber ? `transcrição de ${transcriber}` : "", revisers.length ? `${revisers.length > 1 ? "correções" : "correção"} de ${names(revisers)}` : ""];
+  return parts.filter(Boolean).join(" · ");
 }
 function parseSong2(data, where) {
   const fail = (message) => {
@@ -1291,6 +1313,7 @@ export {
   chartOf,
   cleanModelBeats,
   compactLines,
+  creditText,
   decodeFloats,
   distribute,
   doubtfulMeasures,
@@ -1333,5 +1356,6 @@ export {
   timeOfMeasure2 as timeOfMeasure,
   uncertainMeasures,
   withChart,
+  withReviser,
   withoutMeasures
 };
