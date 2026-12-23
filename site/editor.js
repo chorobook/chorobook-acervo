@@ -368,7 +368,7 @@ const cview = { sel: null, part: null, editing: false, clip: null, importing: fa
 const rview = { tried: false, view: 'grid' };
 const VIEW_HINTS = {
   grid: 'Clique num compasso para pôr a agulha nele. Tocando, o compasso da agulha acende.',
-  linear: 'Como na extensão, embaixo do vídeo no YouTube: a trilha anda sob a agulha. Clique num compasso para ir até ele.',
+  linear: 'A faixa das cifras, completa: a trilha anda sob a agulha e o tempo da agulha acende. Clique num compasso para ir até ele.',
 };
 /** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
 let job = null;

@@ -1,22 +1,15 @@
 // Faixa das cifras (painel 3): em cima as partes, embaixo os compassos com os acordes em casas
-// (uma por tempo, ou por colcheia quando há acorde no contratempo). A largura de cada compasso vem
-// dos tempos, não da duração no vídeo, para caber o nome do acorde. Enquanto toca, a agulha fica a
-// 30% da largura e a faixa rola por baixo.
+// (measurebox.js). Os compassos têm todos a mesma largura, não a duração no vídeo. Enquanto toca, a
+// agulha fica a 30% da largura e a faixa rola por baixo.
 //
 // Clique seleciona um compasso (Shift+clique ou arrastar estende; de novo no único selecionado, tira
 // a seleção), duplo clique escreve os acordes, clique direito abre as ações. Clique numa parte
 // seleciona a parte.
 
+import { drawSlots, measureWidth, slotsOf } from './measurebox.js';
 import { partClass } from './partcolor.js';
 import { Reclick } from './reclick.js';
 
-/** Largura mínima de uma casa e de um compasso, e quanto cada letra do acorde alarga a casa (px). */
-const SLOT_PX = 40;
-const MIN_MEASURE_PX = 72;
-const CHAR_PX = 10;
-const SLOT_PADDING_PX = 14;
-/** Cada casa alarga para caber o nome do acorde. */
-const slotWidth = (name) => Math.max(SLOT_PX, name.length * CHAR_PX + SLOT_PADDING_PX);
 /** Onde a agulha fica enquanto toca (fração da largura visível). */
 const NEEDLE_AT = 0.3;
 /**
@@ -31,15 +24,6 @@ function node(tag, className, parent, text = '') {
   element.textContent = text;
   parent?.append(element);
   return element;
-}
-
-/** Casas de um compasso: os tempos, ou colcheias se algum acorde cai no contratempo. */
-function slotsOf(beats, chords) {
-  const step = chords.some((c) => !Number.isInteger(c.beat)) ? 0.5 : 1;
-  return Array.from({ length: Math.round(beats / step) }, (_, k) => {
-    const beat = k * step;
-    return { beat, name: chords.find((c) => c.beat === beat)?.name ?? '' };
-  });
 }
 
 export class ChordStrip {
@@ -145,11 +129,10 @@ export class ChordStrip {
    */
   render({ measures, beatsOf, cifra, parts, selection, part }) {
     let x = Math.max(MIN_LEAD_PX, Math.round(this.scroll.clientWidth * NEEDLE_AT));
-    this.boxes = measures.map((measure) => {
-      const chords = cifra.chords.filter((c) => c.measure === measure.index);
-      const slots = slotsOf(beatsOf[measure.index], chords);
-      const width = Math.max(MIN_MEASURE_PX, slots.reduce((sum, slot) => sum + slotWidth(slot.name), 0));
-      const box = { ...measure, x, width, slots };
+    const slotLists = measures.map((measure) => slotsOf(beatsOf[measure.index], cifra.chords.filter((c) => c.measure === measure.index)));
+    const width = measureWidth(slotLists);
+    this.boxes = measures.map((measure, k) => {
+      const box = { ...measure, x, width, slots: slotLists[k] };
       x += width;
       return box;
     });
@@ -198,11 +181,7 @@ export class ChordStrip {
           node('strong', 'cbar__ending', head, `${ending.number}.`);
         }
         if (box.meter) node('span', 'cbar__meter', head, box.meter);
-        const eighths = box.slots.length > box.beats.length;
-        const slots = node('span', eighths ? 'cbar__slots cbar__slots--eighths' : 'cbar__slots', bar);
-        for (const slot of box.slots) {
-          node('span', slot.name ? 'cbar__slot' : 'cbar__slot cbar__slot--empty', slots, slot.name || '·').style.flexGrow = String(slotWidth(slot.name));
-        }
+        drawSlots(box.slots, bar);
         const names = box.slots.filter((s) => s.name).map((s) => s.name);
         bar.setAttribute('aria-label', `Compasso ${box.index + 1}${ending ? `, casa ${ending.number}` : ''}: ${names.length ? names.join(' ') : 'sem acorde'}`);
         return bar;
