@@ -56,13 +56,13 @@
 
         <!-- 1. Trechos do vídeo -->
         <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos">
-          <button class="panel__head" type="button" aria-expanded="true">
+          <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">1</span>
             <strong class="panel__title">Trechos do vídeo</strong>
             <span class="panel__summary"></span>
           </button>
-          <div class="panel__body">
+          <div class="panel__body" hidden>
             <p class="intro">Marque onde a música começa e termina no vídeo e calcule: a extensão ouve o trecho em velocidade dobrada, sem som, e encontra os tempos.</p>
             <div class="track-head">
               <strong>Faixa do vídeo</strong>
@@ -92,13 +92,13 @@
 
         <!-- 2. Tempo e compassos -->
         <section class="panel" aria-label="Tempo e compassos" data-panel="tempo">
-          <button class="panel__head" type="button" aria-expanded="true">
+          <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">2</span>
             <strong class="panel__title">Tempo e compassos</strong>
             <span class="panel__summary"></span>
           </button>
-          <div class="panel__body">
+          <div class="panel__body" hidden>
             <p id="no-grid" class="intro">Calcule a música no painel 1 (ou traga a versão do acervo) para ver os compassos aqui.</p>
             <div id="frozen" class="frozen" role="status" hidden>
               <span data-icon="lock"></span>
