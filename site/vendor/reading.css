@@ -260,8 +260,26 @@
   color: var(--cby-ground);
 }
 
-.cby-cell__meter--free {
+/* "livre" de pé (lido de baixo para cima, como numa lombada): ocupa a largura de uma letra, como
+   a fórmula empilhada, e não a da palavra deitada. */
+.cby-cell__meter--free,
+.cby-m__sig--free {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
   font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+.cby-cell__meter--free {
+  padding: 0;
+  margin: 0 2px 0 6px;
+}
+
+/* A margem e não o padding: o padding gira junto e trocaria de lado. */
+.cby-cell--repeat-start .cby-cell__meter--free {
+  padding-left: 0;
+  margin-left: 12px;
 }
 
 .cby-cell__body {
@@ -524,6 +542,8 @@
 }
 
 .cby-m__sig--free {
+  padding: 0;
+  margin: 0 3px;
   font-size: 12px;
   font-style: italic;
 }
