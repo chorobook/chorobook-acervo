@@ -654,24 +654,47 @@ input:focus-visible,
   align-items: center;
 }
 
-.meters {
-  display: flex;
-  gap: 4px;
+.meterpick {
+  position: relative;
 }
 
-.meters button {
+.meterpick__button {
   min-height: 40px;
   padding: 0 10px;
   border-radius: 8px;
   border: 1px solid var(--edge);
-  background: var(--raised);
+  background: transparent;
+  display: flex;
+  gap: 6px;
+  align-items: center;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.meters button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--ground);
+.meterpick__button svg {
+  transform: rotate(180deg);
+}
+
+.meterpick__button[aria-expanded='true'] svg {
+  transform: none;
+}
+
+.meterpick--small .meterpick__button {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+/* Abre para baixo: o .drawer, mais adiante, abre para cima. */
+.meterpick .meterpick__list {
+  top: calc(100% + 6px);
+  bottom: auto;
+  left: 0;
+  min-width: 250px;
+}
+
+.meterpick__meter {
+  min-width: 30px;
+  font-variant-numeric: tabular-nums;
 }
 
 .result {
@@ -1038,15 +1061,6 @@ input:focus-visible,
   width: 64px;
   min-height: 32px;
   font-variant-numeric: tabular-nums;
-}
-
-.meters--small {
-  align-items: center;
-}
-
-.meters--small button {
-  min-height: 32px;
-  font-size: 13px;
 }
 
 #sel-free[aria-pressed='true'] {

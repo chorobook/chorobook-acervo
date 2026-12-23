@@ -38,6 +38,7 @@ import { META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/revie
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ReviewTrack } from './editor/reviewtrack.js';
 import { Stepper } from './editor/stepper.js';
+import { MeterPicker } from './editor/meterpicker.js';
 import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
@@ -267,6 +268,24 @@ const selStepper = new Stepper(ui.selBpm, {
   min: MIN_BPM,
   max: MAX_BPM,
   onCommit: (text) => applyBpm(text, view.bpmFor),
+});
+const songMeter = new MeterPicker(ui.meters, {
+  label: 'Compasso da música',
+  onPick(meter) {
+    const { model, timing } = song();
+    const note = `Compasso ${meter}.`;
+    if (model) change(withTimeSignature(model, meter), note);
+    // Tempos do acervo, sem as batidas ouvidas: os mesmos tempos se reagrupam na fórmula nova.
+    else if (timing) change({ timing: withMeterFrom(timing, 0, meter), model: null }, note);
+    else updateSong({ timeSignature: meter });
+  },
+});
+const selMeter = new MeterPicker(ui.selMeters, {
+  label: 'Fórmula a partir do 1º compasso selecionado',
+  onPick(meter) {
+    const { from, timing } = selected();
+    editSelection(withMeterFrom(timing, from, meter), `A partir do compasso ${from + 1}, ${meter}.`);
+  },
 });
 const chordStrip = new ChordStrip(byId('chord-strip'), {
   onSelect: (from, to) => selectCifra({ from, to }),
@@ -710,10 +729,10 @@ function renderSong() {
   ui.title.placeholder = nameOf(doc.current);
   if (document.activeElement !== ui.from) ui.from.value = range ? formatClock(range.from) : '';
   if (document.activeElement !== ui.to) ui.to.value = range ? formatClock(range.to) : '';
-  for (const button of ui.meters.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.meter === current.timeSignature));
+  songMeter.set(current.timeSignature);
   const locked = tempoDone();
   for (const input of [ui.title, ui.from, ui.to]) input.disabled = locked;
-  for (const button of ui.meters.querySelectorAll('button')) button.disabled = locked;
+  songMeter.disabled = locked;
   ui.songStatus.textContent = !timing
     ? 'não calculada'
     : `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos${locked ? ' · travada' : ''}`;
@@ -821,13 +840,12 @@ function renderSelection(scope = null) {
   // O modo vale para os compassos que o campo mostra (os de antes, se ainda há um número a aplicar).
   selStepper.auto = view.bpmFor?.from === view.bpmFor?.to;
   selStepper.disabled = listening;
-  for (const control of [ui.selApply, ui.selFree, ...ui.selMeters.querySelectorAll('button')]) control.disabled = listening;
+  for (const control of [ui.selApply, ui.selFree, selMeter]) control.disabled = listening;
   ui.selApply.disabled = listening || bpm === null;
   ui.selRecalc.textContent = recalculating ? 'Cancelar' : 'Recalcular';
   ui.selRecalc.disabled = !recalculating && (listening || !bridge.connected);
   ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão do ChoroBook' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
-  const meter = meterAt(timing, sel.from);
-  for (const button of ui.selMeters.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.meter === meter));
+  selMeter.set(meterAt(timing, sel.from));
   ui.selFree.setAttribute('aria-pressed', String(free));
   ui.selScope.textContent = scope ? SCOPE[scope](sel, last) : view.selNote;
 }
@@ -956,13 +974,7 @@ function onRangeInput() {
 ui.from.addEventListener('change', onRangeInput);
 ui.to.addEventListener('change', onRangeInput);
 
-ui.meters.addEventListener('click', (event) => {
-  const meter = event.target.closest('[data-meter]')?.dataset.meter;
-  const { model, timeSignature } = song();
-  if (!meter || meter === timeSignature) return;
-  if (model) change(withTimeSignature(model, meter), `Compasso ${meter}.`);
-  else updateSong({ timeSignature: meter });
-});
+
 
 /**
  * Pede à ponte para ouvir `span` para a música `index` (e, ao recalcular, os compassos `selection`).
@@ -1212,12 +1224,7 @@ ui.selClear.addEventListener('click', clearSelection);
 ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.sel)));
 ui.selApply.addEventListener('click', () => selStepper.commit());
 ui.selRecalc.addEventListener('click', recalcSelection);
-ui.selMeters.addEventListener('click', (event) => {
-  const meter = event.target.closest('[data-meter]')?.dataset.meter;
-  if (!meter) return;
-  const { from, timing } = selected();
-  editSelection(withMeterFrom(timing, from, meter), `A partir do compasso ${from + 1}, ${meter}.`);
-});
+
 ui.selFree.addEventListener('click', () => {
   const { from, to, timing } = selected();
   const result = withFree(timing, from, to);
