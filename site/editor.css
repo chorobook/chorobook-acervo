@@ -2186,6 +2186,28 @@ input:focus-visible,
   display: inline-flex;
 }
 
+/* O envio é o passo final do editor (o site não tem outro botão de envio): maior e na cor de
+   destaque, para não se perder entre os outros botões. */
+#send {
+  min-height: 52px;
+  padding: 0 26px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+  font-size: 17px;
+  gap: 10px;
+}
+
+#send:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+#send:disabled {
+  border-color: var(--edge);
+  background: var(--raised);
+  color: var(--muted);
+}
+
 /* Calculando: janela modal com o andamento */
 /* Embaixo, perto da barra do player: o vídeo que está sendo ouvido fica à vista. */
 .busy {

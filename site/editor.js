@@ -505,7 +505,7 @@ function renderEnvio() {
   const label = envio ? 'Baixar o arquivo' : 'Enviar ao acervo';
   if (ui.sendText.textContent !== label || !ui.sendIcon.firstChild) {
     ui.sendText.textContent = label;
-    ui.sendIcon.replaceChildren(icon(envio ? 'download' : 'upload'));
+    ui.sendIcon.replaceChildren(icon(envio ? 'download' : 'upload', 22));
   }
   if (!envio) return;
   const songs = doc.songs.map((item, i) => nameOf(i)).join(', ');
