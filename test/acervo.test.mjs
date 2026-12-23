@@ -105,7 +105,7 @@ test('o índice tem uma entrada por música, em ordem de título', () => {
     ['Zinha', 'b', 0, 0],
   ]);
   assert.deepEqual(Object.keys(index.charts[0]), [
-    'videoId', 'song', 'start', 'title', 'artist', 'key', 'transcriber', 'timeSignature', 'revision', 'updatedAt',
+    'videoId', 'song', 'start', 'title', 'composers', 'artist', 'key', 'transcriber', 'timeSignature', 'revision', 'updatedAt',
   ]);
   assert.throws(() => buildIndex(entries, new Map()), /commit/);
 });

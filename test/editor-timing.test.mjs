@@ -186,7 +186,7 @@ test('rascunho: salva as músicas, lê, recusa o que não serve e apaga', () => 
   assert.deepEqual(draft.songs[0].timing, timing);
   assert.deepEqual(draft.songs[0].completed, ['tempo']);
   assert.deepEqual(draft.songs[0].cifra.parts, [{ label: 'A', startMeasure: 0 }]);
-  assert.deepEqual(draft.songs[1], { title: '', artist: '', key: '', range: { from: 60, to: 90 }, timeSignature: '3/4', timing: null, model: null, cifra: null, completed: [], locks: [] });
+  assert.deepEqual(draft.songs[1], { title: '', composers: [], artist: '', key: '', range: { from: 60, to: 90 }, timeSignature: '3/4', timing: null, model: null, cifra: null, completed: [], locks: [] });
   // O modelo lido do rascunho continua servindo para os encaixes.
   assert.deepEqual(place(draft.songs[0].model, '2/4').timing, place(model, '2/4').timing);
   assert.equal(loadDraft(storage, 'outro_video'), null);

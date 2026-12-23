@@ -4,7 +4,7 @@
 // Os pontos a conferir são sugestões: não impedem concluir. Cada um diz onde está (`where`: tempo,
 // cifras ou dados) e, quando é de compassos, quais (`from` e `to`, a partir de 0).
 
-import { meterAt } from '../vendor/chorobook.js';
+import { meterAt, normalizeKey } from '../vendor/chorobook.js';
 import { measureBeats, partsOf, textOfChords } from './cifras.js';
 import { measuresOf } from './timing.js';
 
@@ -21,6 +21,16 @@ const NEIGHBORS = 3;
 /** Os campos de META_FIELDS ainda vazios. */
 export function missingMeta(data) {
   return META_FIELDS.filter(([field]) => !String(data[field] ?? '').trim()).map(([field]) => field);
+}
+
+/**
+ * O tom que a cifra sugere: o do último acorde (as músicas acabam na tônica), maior ou menor como
+ * ele; null sem acorde.
+ */
+export function keyFromCifra(cifra) {
+  const last = cifra?.chords.reduce((best, chord) => (!best || chord.measure > best.measure || (chord.measure === best.measure && chord.beat > best.beat) ? chord : best), null);
+  const match = last?.name.match(/^([A-G][#b]?)(m(?!aj))?/);
+  return match ? normalizeKey(`${match[1]}${match[2] ?? ''}`) : null;
 }
 
 /** Compassos seguidos juntos: [2, 3, 4, 7] → [[2, 4], [7, 7]]. */

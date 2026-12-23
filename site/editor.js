@@ -36,9 +36,11 @@ import { History } from './editor/history.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
-import { META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
+import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ReviewTrack } from './editor/reviewtrack.js';
+import { ComposerField } from './editor/composerfield.js';
+import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
 import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
 import { Ask } from './editor/ask.js';
@@ -206,6 +208,7 @@ const ui = {
   rStats: byId('r-stats'),
   rViews: byId('r-views'),
   rSizes: byId('r-sizes'),
+  rSuggest: byId('r-suggest'),
   rViewHint: byId('r-view-hint'),
   rSheet: byId('r-sheet'),
   rTrack: byId('r-track'),
@@ -316,6 +319,23 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
 const menu = new ContextMenu();
 const reviewSheet = new ReviewSheet(byId('r-sheet'), { onSeek: (time) => player.seek(time) });
 const reviewTrack = new ReviewTrack(byId('r-track'), { onSeek: (time) => player.seek(time) });
+/** A lista de compositores, publicada junto com o editor (dist/compositores.json). */
+const COMPOSERS_URL = 'compositores.json';
+/** O último nome em "quem transcreveu", neste navegador: vira sugestão nos vídeos seguintes. */
+const TRANSCRIBER_KEY = 'chorobook-editor:transcriber';
+const composerField = new ComposerField(
+  { chips: byId('r-composers'), input: byId('r-composer'), list: byId('r-composer-list'), ask: byId('r-composer-ask') },
+  { onChange: (composers) => updateSong({ composers }) },
+);
+/** A lista de compositores do acervo; vazia até chegar (ou se não chegar: os nomes ficam como escritos). */
+let catalog = EMPTY_CATALOG;
+fetch(COMPOSERS_URL)
+  .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+  .then((data) => {
+    catalog = catalogOf(data);
+    if (doc) renderReview();
+  })
+  .catch(() => {});
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
   onStart: () => player.seek(span().from),
@@ -386,7 +406,7 @@ let playerSeen = '';
 let acervoEntry = null;
 let discardArmed = null;
 
-const blankSong = (range = null) => ({ title: '', artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
+const blankSong = (range = null) => ({ title: '', composers: [], artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
 const tempoDone = (item = song()) => item.completed.includes('tempo');
@@ -1817,6 +1837,8 @@ function renderReview() {
     input.disabled = done;
     input.setAttribute('aria-invalid', String(rview.tried && missing.includes(field)));
   }
+  composerField.render(current.composers, catalog, done);
+  renderSuggestions(current, done);
   ui.rConcludeRow.hidden = done;
   ui.rDone.hidden = !done;
   ui.rDoneText.textContent = `Revisão de ${nameOf(doc.current)} concluída. Os dados estão travados.`;
@@ -1915,6 +1937,51 @@ ui.rSizes.addEventListener('click', (event) => {
   rview.compact = size === 'compact';
   renderReview();
 });
+/**
+ * O que dá para preencher sozinho nos dados vazios: os compositores pelo título (lista do acervo),
+ * o tom pela cifra, quem toca pelo canal do vídeo e quem transcreveu pelo último nome usado aqui.
+ */
+function suggestionsFor(current) {
+  const composers = current.composers.length ? null : composersOf(catalog, current.title);
+  const key = current.key ? null : keyFromCifra(current.cifra);
+  const artist = current.artist ? '' : player.author;
+  const transcriber = doc.transcriber ? '' : (localStorage.getItem(TRANSCRIBER_KEY) ?? '');
+  return [
+    composers && { text: `Compositores (pelo título): ${composers.join(' e ')}`, apply: () => ({ song: { composers } }) },
+    key && { text: `Tom (pela cifra): ${key}`, apply: () => ({ song: { key } }) },
+    artist && { text: `Quem toca (canal do vídeo): ${artist}`, apply: () => ({ song: { artist } }) },
+    transcriber && { text: `Quem transcreveu: ${transcriber}`, apply: () => ({ transcriber }) },
+  ].filter(Boolean);
+}
+
+function renderSuggestions(current, done) {
+  const items = done ? [] : suggestionsFor(current);
+  ui.rSuggest.hidden = items.length === 0;
+  if (items.length === 0) return;
+  const use = (list, text) => {
+    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small', textContent: text });
+    button.addEventListener('click', () => applySuggestions(list));
+    return button;
+  };
+  ui.rSuggest.replaceChildren(
+    Object.assign(document.createElement('strong'), { className: 'small', textContent: 'Sugestões' }),
+    ...items.map((item) => {
+      const row = Object.assign(document.createElement('span'), { className: 'rsuggest__item small' });
+      row.append(item.text, use([item], 'Usar'));
+      return row;
+    }),
+    ...(items.length > 1 ? [use(items, 'Usar todas')] : []),
+  );
+}
+
+/** Põe as sugestões escolhidas de uma vez. */
+function applySuggestions(items) {
+  const picked = items.map((item) => item.apply());
+  const transcriber = picked.find((item) => item.transcriber)?.transcriber;
+  if (transcriber) doc = { ...doc, transcriber };
+  updateSong(Object.assign({}, ...picked.map((item) => item.song ?? {})));
+}
+
 ui.rArtist.addEventListener('change', () => updateSong({ artist: ui.rArtist.value.trim() }));
 ui.rKey.addEventListener('change', () => {
   const key = normalizeKey(ui.rKey.value);
@@ -1927,6 +1994,7 @@ ui.rKey.addEventListener('change', () => {
 });
 ui.rTranscriber.addEventListener('change', () => {
   doc = { ...doc, transcriber: ui.rTranscriber.value.trim() };
+  if (doc.transcriber) localStorage.setItem(TRANSCRIBER_KEY, doc.transcriber);
   save();
 });
 ui.rConclude.addEventListener('click', () => {

@@ -3,7 +3,7 @@
 const PREFIX = 'chorobook-editor:';
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
-const SONG_FIELDS = ['title', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
+const SONG_FIELDS = ['title', 'composers', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
 
 /**
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
@@ -38,6 +38,7 @@ function readSong(song) {
   if (song?.model != null && !Array.isArray(song.model.beats)) return null;
   return {
     title: typeof song.title === 'string' ? song.title : '',
+    composers: Array.isArray(song.composers) ? song.composers.filter((name) => typeof name === 'string') : [],
     artist: typeof song.artist === 'string' ? song.artist : '',
     key: typeof song.key === 'string' ? song.key : '',
     range: validRange(song.range) ? song.range : null,
