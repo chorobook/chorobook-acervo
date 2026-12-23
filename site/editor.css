@@ -1600,6 +1600,10 @@ input:focus-visible,
   border-color: var(--part);
 }
 
+.cbar--part-start {
+  border-left: 5px solid var(--part);
+}
+
 .cbar--ending {
   border-top: 3px solid var(--text);
 }

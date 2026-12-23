@@ -37,7 +37,9 @@ export class ReviewTrack {
 
   /** `lines` de readingLines. */
   render(lines) {
-    this.bars = lines.flatMap((line) => line.bars.map((bar) => ({ ...bar, part: line.part, slots: slotsOf(bar.beats, bar.marks) })));
+    this.bars = lines.flatMap((line) =>
+      line.bars.map((bar, i) => ({ ...bar, part: line.part, partStart: i === 0 && line.part !== null, slots: slotsOf(bar.beats, bar.marks) })),
+    );
     this.width = measureWidth(this.bars.map((bar) => bar.slots));
     this.root.style.setProperty('--measure-width', `${this.width}px`);
     this.active = { measure: null, slot: null };
@@ -59,6 +61,7 @@ export class ReviewTrack {
   cellOf(bar) {
     const cell = node('div', 'cbar');
     if (bar.part !== null) cell.classList.add('cbar--in-part', partClass(bar.part));
+    if (bar.partStart) cell.classList.add('cbar--part-start');
     const head = node('span', 'cbar__head', cell);
     node('span', 'cbar__num', head, String(bar.index + 1));
     if (bar.ending) {
