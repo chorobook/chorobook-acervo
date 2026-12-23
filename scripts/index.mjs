@@ -8,7 +8,7 @@ export function buildIndex(entries, history) {
   const charts = entries.flatMap(({ name, document }) => {
     const publication = history.get(name);
     if (!publication) throw new Error(`charts/${name} ainda não está num commit.`);
-    const { videoId, transcriber } = document;
+    const { videoId, transcriber, revisers } = document;
     return document.songs.map(({ title, composers, artist, key, timeSignature, start }, song) => ({
       videoId,
       song,
@@ -18,6 +18,7 @@ export function buildIndex(entries, history) {
       artist,
       key,
       transcriber,
+      revisers,
       timeSignature,
       ...publication,
     }));

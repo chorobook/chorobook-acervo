@@ -13,6 +13,7 @@
 
 import { appendFileSync } from 'node:fs';
 import { checkChart } from './charts.mjs';
+import { creditText } from './vendor/chart.mjs';
 
 export const SITE = 'https://ricardo-kowalski.github.io/chorobook-acervo';
 export const LABEL = 'envio';
@@ -50,7 +51,7 @@ export function commentFor(result) {
   if (result.kind === 'ok') {
     const { document, issue, pull } = result;
     lines.push(
-      `Arquivo recebido e válido: **${songsText(document)}**, transcrição de ${document.transcriber}, versão ${document.version}.`,
+      `Arquivo recebido e válido: **${songsText(document)}**, ${creditText(document)}, versão ${document.version}.`,
       '',
       `Para quem modera: [avaliar no editor](${reviewUrl(document.videoId, issue)}) · PR #${pull}. Para publicar, faça o merge do PR; para recusar, feche o PR e esta issue.`,
       '',
@@ -131,7 +132,7 @@ async function publishBranch(api, repo, issue, document, text) {
     title: `Envio #${issue}: ${songsText(document)}`,
     head: branch,
     base: 'main',
-    body: `Transcrição enviada na issue #${issue}, por ${document.transcriber}.\n\n[Avaliar no editor](${reviewUrl(document.videoId, issue)}). Os testes do acervo rodam neste branch (verificação Acervo). O merge publica; fechar recusa.\n\nCloses #${issue}`,
+    body: `Transcrição enviada na issue #${issue} (${creditText(document)}).\n\n[Avaliar no editor](${reviewUrl(document.videoId, issue)}). Os testes do acervo rodam neste branch (verificação Acervo). O merge publica; fechar recusa.\n\nCloses #${issue}`,
   });
   return pull.number;
 }

@@ -36,6 +36,11 @@ function parseChart(data) {
   if (typeof data.videoId !== "string" || data.videoId === "") throw new SchemaError("Falta o id do vídeo.");
   const transcriber = data.transcriber ?? "";
   if (typeof transcriber !== "string") throw new SchemaError('"transcriber" deve ser texto.');
+  const revisersData = data.revisers ?? [];
+  if (!Array.isArray(revisersData) || !revisersData.every((name) => typeof name === "string")) {
+    throw new SchemaError('"revisers" deve ser uma lista de nomes.');
+  }
+  const revisers = withReviser(transcriber, revisersData, null);
   const version = data.version ?? 0;
   if (!isNonNegativeInteger(version)) throw new SchemaError('"version" deve ser um inteiro ≥ 0.');
   const songsData = data.songs;
@@ -46,7 +51,24 @@ function parseChart(data) {
       throw new SchemaError(`As músicas ${i} e ${i + 1} se sobrepõem: cada uma começa depois do fim da anterior.`);
     }
   }
-  return { schemaVersion: CHART_SCHEMA_VERSION, videoId: data.videoId, transcriber, version, songs };
+  return { schemaVersion: CHART_SCHEMA_VERSION, videoId: data.videoId, transcriber, revisers, version, songs };
+}
+function withReviser(transcriber, revisers, name) {
+  const key = (text) => text.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+  const seen = /* @__PURE__ */ new Set([key(transcriber)]);
+  const out = [];
+  for (const raw of [...revisers, ...name === null ? [] : [name]]) {
+    const text = raw.trim().replace(/\s+/g, " ");
+    if (text === "" || seen.has(key(text))) continue;
+    seen.add(key(text));
+    out.push(text);
+  }
+  return out;
+}
+function creditText({ transcriber, revisers }) {
+  const names = (list) => list.length < 2 ? list[0] ?? "" : `${list.slice(0, -1).join(", ")} e ${list.at(-1)}`;
+  const parts = [transcriber ? `transcrição de ${transcriber}` : "", revisers.length ? `${revisers.length > 1 ? "correções" : "correção"} de ${names(revisers)}` : ""];
+  return parts.filter(Boolean).join(" · ");
 }
 function parseSong(data, where) {
   const fail = (message) => {
@@ -186,6 +208,7 @@ function measureCount(grid) {
 export {
   CHART_SCHEMA_VERSION,
   beatsPerMeasure,
+  creditText,
   gridOf,
   measureCount,
   meterAt,

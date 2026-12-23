@@ -328,6 +328,7 @@
             </div>
             <div id="r-meta" class="rmeta" role="group" aria-label="Dados da música" hidden>
               <strong>Dados da música <span class="small muted">vão para o acervo junto com o vídeo</span></strong>
+              <label class="cimport__field rtitle"><span class="toolbar__label">Nome da música</span><input id="r-title" class="field" type="text" autocomplete="off" placeholder="Três estrelinhas" /></label>
               <div class="cimport__field rcomposers">
                 <span id="r-composers-label" class="toolbar__label">Quem compôs</span>
                 <div class="rcomposers__box">
@@ -341,8 +342,10 @@
                 <label class="cimport__field"><span class="toolbar__label">Quem toca no vídeo</span><input id="r-artist" class="field" type="text" autocomplete="off" placeholder="Conjunto, solista…" /></label>
                 <label class="cimport__field"><span class="toolbar__label">Tom</span><input id="r-key" class="field field--key" type="text" autocomplete="off" placeholder="Dm" /></label>
                 <label class="cimport__field"><span class="toolbar__label">Quem transcreveu</span><input id="r-transcriber" class="field" type="text" autocomplete="name" placeholder="Seu nome" /></label>
+                <label id="r-reviser-field" class="cimport__field" hidden><span class="toolbar__label">Quem corrigiu (você)</span><input id="r-reviser" class="field" type="text" autocomplete="name" placeholder="Seu nome" /></label>
               </div>
               <div id="r-suggest" class="rsuggest" role="group" aria-label="Sugestões" hidden></div>
+              <p id="r-credit-note" class="small muted" hidden>Esta é uma correção de uma transcrição do acervo: o crédito de quem transcreveu fica, e o seu nome entra nas correções.</p>
               <p class="small muted">Quem transcreveu vale para todas as músicas do vídeo. Escolha os compositores da lista do acervo: assim o mesmo nome não aparece escrito de dois jeitos.</p>
             </div>
             <div id="r-conclude-row" class="conclude" hidden>

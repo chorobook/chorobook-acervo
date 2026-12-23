@@ -34,6 +34,10 @@ test('revisão: resumo e pontos do tempo', () => {
   assert.match(issues[1].text, /irregular no compasso 5/);
   // Sem quem transcreveu: um ponto dos dados.
   assert.equal(reviewOf({ timing: timing(), cifra: null }, '', ok(8)).issues.at(-1).where, 'dados');
+  // Compositor no nome ("Ingênuo | Pixinguinha"): ponto dos dados que leva ao campo do nome.
+  const piped = reviewOf({ timing: timing(), cifra: null, title: 'Ingênuo | Pixinguinha' }, 'Ana', ok(8)).issues;
+  assert.deepEqual(piped.map((i) => [i.where, i.field]), [['dados', 'title']]);
+  assert.equal(reviewOf({ timing: timing(), cifra: null, title: 'Ingênuo' }, 'Ana', ok(8)).issues.length, 0);
 });
 
 test('revisão: pontos das cifras', () => {

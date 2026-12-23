@@ -16,7 +16,7 @@ Ninguém publica sozinho: o envio vira uma issue, e só quem tem permissão de e
 2. Abra o link: o editor traz o envio já completo (`editor.html?v=<vídeo>&envio=<nº>`), num rascunho separado dos seus. Ouça e confira cada painel.
 3. Para publicar, faça o merge do PR: a página é publicada sozinha. Para recusar, feche o PR e a issue com um comentário. Para corrigir antes, reabra a etapa no editor, ajuste, clique em **Baixar o arquivo** e ponha o arquivo no branch do envio. Se quem enviou trocar o arquivo editando a issue, rode a automação de novo: o branch e o PR são atualizados.
 
-Há uma transcrição por vídeo: uma correção substitui o arquivo. Quem usa git também pode pôr o arquivo em `charts/` e fazer o commit na `main`, direto ou por pull request.
+Há uma transcrição por vídeo: uma correção substitui o arquivo. Quem transcreveu continua no crédito, e quem corrige entra em `revisers`. O "Corrigir esta transcrição" da extensão abre `editor.html?v=<vídeo>&corrigir=1`, que traz a versão publicada para o rascunho. Uma correção já em andamento continua, e um rascunho com outro trabalho só é trocado depois de perguntar. Quem usa git também pode pôr o arquivo em `charts/` e fazer o commit na `main`, direto ou por pull request.
 
 A automação precisa que o repositório deixe o GitHub Actions criar pull requests (Settings → Actions → General → *Allow GitHub Actions to create and approve pull requests*). Os PRs abertos por ela não rodam a validação do `acervo.yml` (o GitHub não dispara workflows por ações do próprio token), mas o arquivo já foi conferido, e o merge na `main` roda tudo de novo antes de publicar.
 
@@ -41,7 +41,7 @@ Os destaques do alto da página são escolhidos à mão em `site/destaques.json`
 ## O que é publicado
 
 - A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.
-- `index.json`: a lista, com uma entrada por música: `videoId`, `song` (a posição dela no vídeo), `start` (onde ela começa, em segundos), `title`, `composers`, `artist`, `key`, `transcriber`, `timeSignature`, `revision` e `updatedAt`.
+- `index.json`: a lista, com uma entrada por música: `videoId`, `song` (a posição dela no vídeo), `start` (onde ela começa, em segundos), `title`, `composers`, `artist`, `key`, `transcriber`, `revisers` (quem corrigiu, em ordem), `timeSignature`, `revision` e `updatedAt`.
 - `compositores.json`: a lista de compositores, um nome por pessoa (com as outras grafias como apelidos), e as obras conhecidas com os seus compositores. O editor busca os nomes nela e sugere os compositores pelo título; o validador confere que não há nome repetido. Para acrescentar um compositor ou uma obra, abra um PR mudando este arquivo.
 - `charts/<videoId>.chart.json`: cada transcrição, no formato 2 da extensão (um vídeo, com uma ou mais músicas).
 
