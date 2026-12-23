@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="Política de privacidade do ChoroBook Play e do editor do acervo." />
+    <title>Privacidade · ChoroBook Play</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>Privacidade</h1>
+      <p>ChoroBook Play (extensão para o Chrome) e o editor do acervo. Atualizada em 23 de dezembro de 2026.</p>
+      <nav>
+        <a href="./">Voltar ao acervo</a>
+      </nav>
+    </header>
+
+    <main>
+      <section>
+        <h2>Em resumo</h2>
+        <p>Tudo o que você faz fica no seu computador. A extensão não tem contas, anúncios nem rastreamento, e não vende nem repassa dados a ninguém. Uma transcrição só sai do seu computador quando você mesmo a envia ao acervo pelo GitHub.</p>
+      </section>
+
+      <section>
+        <h2>O que a extensão guarda</h2>
+        <p>No armazenamento local do Chrome (<code>chrome.storage.local</code>), neste computador:</p>
+        <ul>
+          <li>as transcrições que você importou ou abriu, com o identificador de cada vídeo do YouTube;</li>
+          <li>a prévia que o editor manda para você ver no YouTube antes de enviar;</li>
+          <li>uma cópia da lista do acervo, para não baixá-la a cada vídeo;</li>
+          <li>as suas preferências: atraso da faixa, metrônomo, instrumento dos desenhos e modo de leitura.</li>
+        </ul>
+        <p>Nada disso é enviado a ninguém. Para apagar tudo, use <b>Apagar tudo o que a extensão guardou</b>, no popup da extensão, ou desinstale a extensão.</p>
+      </section>
+
+      <section>
+        <h2>O som dos vídeos</h2>
+        <p>Para encontrar os tempos de uma música, a extensão ouve o trecho escolhido no editor: ele toca acelerado e sem som, e o áudio é analisado na memória, neste computador, por um modelo que vai dentro da extensão. O áudio não é gravado em arquivo, não é guardado e não é enviado. Ficam guardados só os tempos encontrados. Isso só acontece quando você clica em <b>Calcular</b>, depois de um aviso.</p>
+      </section>
+
+      <section>
+        <h2>O que o editor guarda</h2>
+        <p>O editor do acervo é uma página deste site. Ele guarda no armazenamento local do navegador (<code>localStorage</code>) os rascunhos das transcrições, o nome que você usa no crédito e as suas preferências. Para apagar, limpe os dados deste site nas configurações do navegador.</p>
+      </section>
+
+      <section>
+        <h2>Acesso à internet</h2>
+        <ul>
+          <li>A extensão baixa a lista do acervo e as transcrições deste site, hospedado no GitHub Pages. O GitHub recebe o endereço IP e o arquivo pedido, como em qualquer site; veja a <a href="https://docs.github.com/pt/site-policy/privacy-policies/github-general-privacy-statement">declaração de privacidade do GitHub</a>.</li>
+          <li>O editor mostra o vídeo pelo player do YouTube em modo de privacidade avançada (<code>youtube-nocookie.com</code>). O que o YouTube coleta segue a <a href="https://policies.google.com/privacy">política de privacidade do Google</a>.</li>
+          <li>A extensão não envia nada além desses pedidos.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Enviar ao acervo</h2>
+        <p>Enviar uma transcrição é abrir uma issue no repositório público do acervo no GitHub, com a sua conta, e anexar o arquivo. O envio, o arquivo e o crédito ficam públicos, sob os termos do GitHub. Você escolhe o que enviar e pode pedir a remoção a qualquer momento.</p>
+      </section>
+
+      <section>
+        <h2>Uso limitado</h2>
+        <p>O uso das informações recebidas pela extensão segue a <a href="https://developer.chrome.com/docs/webstore/program-policies/policies">política do programa da Chrome Web Store</a>, incluindo os requisitos de uso limitado. Os dados servem só para mostrar e criar cifras sincronizadas com os vídeos, que é a única finalidade da extensão.</p>
+      </section>
+
+      <section>
+        <h2>Contato</h2>
+        <p>Dúvidas, problemas ou pedidos de remoção: abra uma <a href="https://github.com/ricardo-kowalski/chorobook-acervo/issues">issue no repositório do acervo</a>.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>YouTube é marca do Google LLC. O ChoroBook não tem vínculo com o YouTube nem com o Google.</p>
+    </footer>
+  </body>
+</html>
