@@ -205,6 +205,7 @@ const ui = {
   rArea: byId('r-area'),
   rStats: byId('r-stats'),
   rViews: byId('r-views'),
+  rSizes: byId('r-sizes'),
   rViewHint: byId('r-view-hint'),
   rSheet: byId('r-sheet'),
   rTrack: byId('r-track'),
@@ -363,9 +364,10 @@ const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: nu
 /** `importing`: o menu de importar aberto pelo botão (sem cifra, ele fica sempre à vista). */
 const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [] };
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
-const rview = { tried: false, view: 'grid' };
+const rview = { tried: false, view: 'grid', compact: false };
 const VIEW_HINTS = {
   grid: 'Clique num compasso para pôr a agulha nele. Tocando, o compasso da agulha acende.',
+  compact: 'Como num caderno de cifras: ritornelos, casas e partes repetidas uma vez só. O compasso aceso mostra o número de verdade.',
   linear: 'A faixa das cifras, completa: a trilha anda sob a agulha e o tempo da agulha acende. Clique num compasso para ir até ele.',
 };
 /** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
@@ -1833,10 +1835,13 @@ function renderReview() {
 function renderReviewView(lines) {
   const linear = rview.view === 'linear';
   for (const button of ui.rViews.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.view === rview.view));
-  ui.rViewHint.textContent = VIEW_HINTS[rview.view];
+  ui.rViewHint.textContent = linear ? VIEW_HINTS.linear : rview.compact ? VIEW_HINTS.compact : VIEW_HINTS.grid;
   ui.rSheet.hidden = linear;
   ui.rTrack.hidden = !linear;
-  (linear ? reviewTrack : reviewSheet).render(lines);
+  ui.rSizes.hidden = linear;
+  for (const button of ui.rSizes.querySelectorAll('button')) button.setAttribute('aria-pressed', String((button.dataset.size === 'compact') === rview.compact));
+  if (linear) reviewTrack.render(lines);
+  else reviewSheet.render(lines, rview.compact);
 }
 
 /** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
@@ -1895,6 +1900,12 @@ ui.rViews.addEventListener('click', (event) => {
   const view = event.target.closest('button')?.dataset.view;
   if (!view || view === rview.view) return;
   rview.view = view;
+  renderReview();
+});
+ui.rSizes.addEventListener('click', (event) => {
+  const size = event.target.closest('button')?.dataset.size;
+  if (!size || (size === 'compact') === rview.compact) return;
+  rview.compact = size === 'compact';
   renderReview();
 });
 ui.rArtist.addEventListener('change', () => updateSong({ artist: ui.rArtist.value.trim() }));

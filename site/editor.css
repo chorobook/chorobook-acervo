@@ -1859,6 +1859,66 @@ input:focus-visible,
   background: var(--soft);
 }
 
+/* Grade compacta: ritornelos (barra grossa e fina com dois pontos), "como acima" e a forma. */
+.rbar--repeat-start {
+  border-left: 4px solid var(--soft);
+}
+
+.rbar--repeat-end {
+  border-right: 4px solid var(--soft);
+}
+
+.rbar--repeat-start::before,
+.rbar--repeat-end::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 8px);
+  width: 4px;
+  height: 16px;
+  background: radial-gradient(circle, var(--soft) 2px, transparent 2.5px) 0 0 / 4px 8px repeat-y;
+}
+
+.rbar--repeat-start::before {
+  left: 3px;
+}
+
+.rbar--repeat-start .rbar__meter {
+  padding-left: 12px;
+}
+
+.rbar--repeat-end::after {
+  right: 3px;
+}
+
+.rform {
+  margin: 0;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.rline--ref .rline__label {
+  padding-top: 0;
+  align-self: center;
+}
+
+.rline__ref {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px dashed var(--part, var(--edge));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--soft);
+  font-size: 13px;
+  font-style: italic;
+  text-align: left;
+}
+
+.rline--current .rline__ref {
+  border-style: solid;
+  background: var(--accent);
+  color: var(--ground);
+}
+
 .rbar__chords--repeat {
   justify-content: center;
   font: 700 20px/1 Georgia, 'Times New Roman', serif;
