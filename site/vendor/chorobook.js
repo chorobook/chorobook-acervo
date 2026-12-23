@@ -1188,6 +1188,7 @@ var ReadingStrip = class {
   /** O espaço antes do compasso 1 e a largura da faixa, pela largura visível (que muda ao mostrar). */
   layout() {
     const { view } = this;
+    if (view === 0) return;
     const lead = Math.max(MIN_LEAD_PX, Math.round(view * NEEDLE_AT));
     if (lead === this.lead) return;
     this.lead = lead;
@@ -1216,6 +1217,11 @@ var ReadingStrip = class {
    */
   follow(offset, keepInView) {
     if (this.bars.length === 0) return;
+    if (this.lead < 0) {
+      this.view = this.element.clientWidth;
+      this.layout();
+      if (this.lead < 0) return;
+    }
     const measure = offset === null ? null : Math.min(this.bars.length - 1, Math.floor(offset));
     const outside = measure === null || measure < 0;
     if (this.needle.hidden !== outside) this.needle.hidden = outside;
