@@ -29,6 +29,8 @@ test('lê e escreve tempos em m:ss', () => {
   assert.equal(formatClock(232.54), '3:53');
   assert.equal(formatClock(62.04, 1), '1:02,0');
   assert.equal(formatClock(5.25, 1), '0:05,3');
+  assert.equal(formatClock(59.6), '1:00');
+  assert.equal(formatClock(119.97, 1), '2:00,0');
 });
 
 /** Iframe de mentira: guarda o que a página mandou. */
