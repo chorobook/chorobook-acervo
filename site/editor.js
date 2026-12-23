@@ -253,7 +253,7 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
     view.showBeats = show;
     renderTempo();
   },
-  onSelect: (from, to) => select({ from, to }),
+  onSelect: (from, to) => (from === null ? clearSelection() : select({ from, to })),
   onMenu: (x, y) => tempoMenu(x, y),
   onTempo: (text) => applyBpm(text, view.sel),
   onAddEnd: () => addMeasureAtEnd(),

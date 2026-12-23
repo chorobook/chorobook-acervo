@@ -30,10 +30,15 @@ function node(tag, className, parent, text = '') {
   return element;
 }
 
+/** Quanto esperar por um segundo clique antes de tirar a seleção. */
+const DOUBLE_CLICK_MS = 300;
+/** A folga, em px, em volta do andamento escrito para o clique duplo abrir o campo. */
+const TEMPO_TEXT_PAD = 6;
+
 export class TempoGrid {
   /**
    * `onSeek(time)` num clique na régua ou num compasso; `onBeatsToggle(show)` no olho;
-   * `onSelect(from, to)` quando a seleção de compassos muda; `onMenu(x, y)` no clique direito
+   * `onSelect(from, to)` quando a seleção de compassos muda (null, null: sem seleção); `onMenu(x, y)` no clique direito
    * num compasso (que entra na seleção, se ainda não estava); `onTempo(text)` quando o andamento
    * escrito na célula (clique duplo) é aplicado aos compassos selecionados; `onAddEnd()` no
    * compasso tracejado depois do último.
@@ -138,15 +143,29 @@ export class TempoGrid {
       this.onMenu(event.clientX, event.clientY);
     });
     // Pelo teclado (Enter num compasso): seleciona só ele.
+    // A seleção sai só se o clique não virar duplo: o duplo abre o andamento no compasso, e tirar
+    // a barra da seleção no meio dele mexeria a página sob o segundo clique.
+    this.cells.addEventListener('click', () => {
+      if (!this.unselecting) return;
+      this.unselecting = false;
+      clearTimeout(this.unselectTimer);
+      this.unselectTimer = setTimeout(() => {
+        this.anchor = null;
+        this.onSelect(null, null);
+      }, DOUBLE_CLICK_MS);
+    });
     this.cells.addEventListener('click', (event) => {
       const index = Number(event.target.closest('.cell')?.dataset.index);
       if (event.detail === 0 && Number.isInteger(index)) this.pick(index);
     });
-    // O ponteiro fica preso na faixa ao clicar: o compasso sai da posição, não do alvo.
+    // Clique duplo no andamento (♩ 112) abre o campo. O ponteiro fica preso na faixa ao clicar: o
+    // compasso e o número saem da posição, não do alvo.
     this.cells.addEventListener('dblclick', (event) => {
       if (event.target.closest('.cell-edit, .cell-add')) return;
       const index = this.measureAt(event.clientX);
-      if (index !== null) this.startEdit(index);
+      if (index === null || !this.onTempoText(index, event)) return;
+      clearTimeout(this.unselectTimer);
+      this.startEdit(index);
     });
   }
 
@@ -165,6 +184,12 @@ export class TempoGrid {
     this.editing = null;
     this.editor = null;
     editor?.remove();
+    this.unmarkEditing();
+  }
+
+  /** Sem redesenho (nada mudou), a célula volta a mostrar o andamento que o campo cobria. */
+  unmarkEditing() {
+    this.cells.querySelector('.cell--editing')?.classList.remove('cell--editing');
   }
 
   /** O campo sobre a célula, refeito depois de cada desenho enquanto estiver aberto. */
@@ -172,6 +197,7 @@ export class TempoGrid {
     const typed = this.editor?.dataset.index === String(this.editing) ? this.editor.querySelector('input').value : null;
     this.editor?.remove();
     this.editor = null;
+    this.unmarkEditing();
     const cell = this.cells.querySelector(`.cell[data-index="${this.editing}"]`);
     const measure = this.measures.find((m) => m.index === this.editing);
     if (!cell || !measure) {
@@ -201,6 +227,9 @@ export class TempoGrid {
   pressCell(event) {
     const index = Number(event.target.closest('.cell')?.dataset.index);
     if (!Number.isInteger(index) || event.button !== 0) return;
+    // Clicar de novo no único compasso selecionado tira a seleção, no clique (ver o 'click').
+    this.unselecting = !event.shiftKey && this.selection?.from === index && this.selection?.to === index;
+    if (this.unselecting) return;
     this.selecting = true;
     this.cells.setPointerCapture?.(event.pointerId);
     if (event.shiftKey && this.anchor !== null) this.extendTo(index);
@@ -220,6 +249,14 @@ export class TempoGrid {
     const from = Math.min(this.anchor, index);
     const to = Math.max(this.anchor, index);
     if (this.selection?.from !== from || this.selection?.to !== to) this.onSelect(from, to);
+  }
+
+  /** Se o ponteiro está sobre o andamento escrito na célula do compasso `index`, com folga. */
+  onTempoText(index, { clientX, clientY }) {
+    const box = this.cells.querySelector(`.cell[data-index="${index}"] .cell__bpm`)?.getBoundingClientRect();
+    if (!box || box.width === 0) return false;
+    const pad = TEMPO_TEXT_PAD;
+    return clientX >= box.left - pad && clientX <= box.right + pad && clientY >= box.top - pad && clientY <= box.bottom + pad;
   }
 
   /** O compasso sob o ponteiro (o primeiro ou o último, fora deles). */
