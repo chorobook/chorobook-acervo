@@ -19,6 +19,11 @@ export function timingOf(song) {
   return { timeSignature, meterChanges, freeMeasures, beats, pickupBeats };
 }
 
+/** As cifras de uma música do documento, ou null se ela não tem partes nem acordes. */
+export function cifraOf({ parts, chords, endings = [] }) {
+  return parts.length > 0 || chords.length > 0 ? { parts, chords, endings } : null;
+}
+
 async function defaultFetch(path) {
   const response = await fetch(path, { cache: 'no-cache' });
   if (!response.ok) throw new Error(`${path}: ${response.status}`);

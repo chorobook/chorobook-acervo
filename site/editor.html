@@ -172,10 +172,79 @@
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">3</span>
             <strong class="panel__title">Cifras</strong>
-            <span class="panel__summary">chega no próximo passo do editor</span>
+            <span class="panel__summary"></span>
           </button>
           <div class="panel__body" hidden>
-            <p class="intro">Os acordes, as partes e as casas sobre a grade de compassos, como no protótipo. Ainda não estão no editor.</p>
+            <p id="c-gate" class="intro"></p>
+            <div id="c-import" class="cimport" role="group" aria-label="Importar a cifra" hidden>
+              <strong id="c-import-title" class="cimport__title"></strong>
+              <p class="small cimport__help">Escolha a cifra (arquivo <code>.song.json</code> do ChoroBook) e escreva a forma como ela é tocada no vídeo, uma letra por parte. As partes entram em sequência a partir do compasso 1, e depois você ajusta onde cada uma começa. As cifras são opcionais: o vídeo pode ir ao acervo só com o tempo.</p>
+              <div class="cimport__row">
+                <label class="cimport__field"><span class="toolbar__label">Cifra</span><input id="c-file" type="file" accept=".json,application/json" /></label>
+                <label class="cimport__field"><span class="toolbar__label">Forma tocada no vídeo</span><input id="c-form" class="field" type="text" autocomplete="off" placeholder="A A B A" /></label>
+                <button id="c-do-import" class="btn btn--primary" type="button" disabled>Importar</button>
+                <button id="c-blank" class="btn" type="button">Começar em branco</button>
+              </div>
+              <p id="c-file-info" class="small muted" aria-live="polite"></p>
+            </div>
+            <div id="c-area" hidden>
+              <div id="c-frozen" class="frozen" role="status" hidden>
+                <span data-icon="lock"></span>
+                <span class="frozen__text">Cifras concluídas e guardadas neste computador. Para mudar, reabra.</span>
+                <button id="c-reopen" class="btn" type="button">Reabrir as cifras</button>
+              </div>
+              <div class="cnow" aria-live="off">
+                <div class="cnow__box"><span class="toolbar__label">Agora</span><strong id="c-now" class="cnow__chord"></strong></div>
+                <div class="cnow__box cnow__box--next"><span class="toolbar__label">Depois</span><strong id="c-next" class="cnow__chord cnow__chord--next"></strong></div>
+                <span id="c-where" class="muted small"></span>
+              </div>
+              <div id="chord-strip" class="cstrip"></div>
+              <p class="small muted">Clique num compasso para selecionar (Shift+clique ou arraste para vários), clique duplo ou Enter para escrever os acordes; clique direito mostra as ações.</p>
+              <div id="c-part-bar" class="selbar" role="group" aria-label="Parte selecionada" hidden>
+                <div class="selbar__head">
+                  <strong id="c-part-title" class="selbar__title"></strong>
+                  <button id="c-part-prev" class="sq sq--small" type="button" aria-label="Começar a parte um compasso antes" title="Um compasso antes">‹</button>
+                  <button id="c-part-next" class="sq sq--small" type="button" aria-label="Começar a parte um compasso depois" title="Um compasso depois">›</button>
+                  <label class="selbar__check small"><input id="c-with-next" type="checkbox" /> levar as partes seguintes junto</label>
+                  <button id="c-part-remove" class="btn btn--small" type="button" title="Tira a etiqueta; os acordes ficam e o trecho passa à parte anterior">Remover a parte</button>
+                  <button id="c-part-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                </div>
+              </div>
+              <div id="c-sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
+                <div class="selbar__head">
+                  <strong id="c-sel-title" class="selbar__title"></strong>
+                  <span id="c-sel-chords" class="muted small"></span>
+                  <button id="c-sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                </div>
+                <div id="c-edit-row" class="selbar__tools" hidden>
+                  <label for="c-edit" class="toolbar__label">Acordes, separados por espaço</label>
+                  <input id="c-edit" class="field field--chords" type="text" autocomplete="off" placeholder="Dm D7" />
+                  <button id="c-edit-apply" class="btn btn--small btn--primary" type="button">Aplicar</button>
+                  <span class="small muted">Enter aplica, Esc cancela, vazio apaga. "." segura o acorde: <code>C . . G</code> põe o G no tempo 4; mais acordes que tempos viram colcheias.</span>
+                </div>
+                <div id="c-tools" class="selbar__tools">
+                  <button id="c-write" class="btn btn--small" type="button">Escrever acordes (Enter)</button>
+                  <button id="c-end1" class="btn btn--small" type="button" aria-pressed="false" title="Casa 1. nos compassos selecionados (colchete como na partitura)">1.</button>
+                  <button id="c-end2" class="btn btn--small" type="button" aria-pressed="false" title="Casa 2. nos compassos selecionados">2.</button>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <button id="c-copy" class="btn btn--small" type="button" title="Copiar (Ctrl+C)">Copiar</button>
+                  <button id="c-paste" class="btn btn--small" type="button">Colar</button>
+                  <button id="c-clear" class="btn btn--small" type="button" title="Apagar os acordes e as casas (Delete)">Apagar</button>
+                </div>
+                <div id="c-mark" class="selbar__tools" role="group" aria-label="Marcar parte">
+                  <span id="c-mark-title" class="toolbar__label"></span>
+                  <span id="c-mark-labels" class="meters meters--small"></span>
+                  <input id="c-mark-text" class="field field--label" type="text" autocomplete="off" maxlength="16" placeholder="Outra: Ponte" aria-label="Nome de outra parte" />
+                  <button id="c-mark-other" class="btn btn--small" type="button">Marcar</button>
+                </div>
+              </div>
+              <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
+              <div class="conclude">
+                <button id="c-reimport" class="btn btn--small" type="button" title="Volta à importação; as cifras atuais saem">Importar de novo</button>
+                <span id="c-info" class="conclude__note muted small"></span>
+                <button id="c-conclude" class="btn btn--primary" type="button" title="Trava as cifras e guarda neste computador. Nada vai para o acervo ainda.">Concluir as cifras</button>
+              </div>
+            </div>
           </div>
         </section>
         <section class="panel" aria-label="Revisão" data-panel="revisao">

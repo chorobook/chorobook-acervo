@@ -29,11 +29,13 @@ function node(tag, className, parent, text = '') {
 export class TempoGrid {
   /**
    * `onSeek(time)` num clique na régua ou num compasso; `onBeatsToggle(show)` no olho;
-   * `onSelect(from, to)` quando a seleção de compassos muda.
+   * `onSelect(from, to)` quando a seleção de compassos muda; `onMenu(x, y)` no clique direito
+   * num compasso (que entra na seleção, se ainda não estava).
    */
-  constructor(root, { onSeek, onBeatsToggle, onSelect }) {
+  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu }) {
     this.onSeek = onSeek;
     this.onSelect = onSelect;
+    this.onMenu = onMenu;
     this.selection = null;
     this.anchor = null;
     this.zoom = DEFAULT_ZOOM;
@@ -102,6 +104,14 @@ export class TempoGrid {
     });
     this.cells.addEventListener('pointerup', () => {
       this.selecting = false;
+    });
+    this.cells.addEventListener('contextmenu', (event) => {
+      const index = Number(event.target.closest('.cell')?.dataset.index);
+      if (!Number.isInteger(index)) return;
+      event.preventDefault();
+      const inside = this.selection && index >= this.selection.from && index <= this.selection.to;
+      if (!inside) this.pick(index);
+      this.onMenu(event.clientX, event.clientY);
     });
     // Pelo teclado (Enter ou espaço num compasso): seleciona só ele.
     this.cells.addEventListener('click', (event) => {

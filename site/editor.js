@@ -4,12 +4,31 @@
 //
 // O estado do vídeo aberto fica em `doc`. Mudanças nos tempos passam por `change`, que guarda o
 // estado anterior para desfazer; toda mudança salva o rascunho (`save`) e redesenha (`render`).
-import { findInAcervo, loadFromAcervo, timingOf } from './editor/acervo.js';
+import { cifraOf, findInAcervo, loadFromAcervo, timingOf } from './editor/acervo.js';
 import { Bridge, BridgeError } from './editor/bridge.js';
+import { ChordStrip } from './editor/chordstrip.js';
+import {
+  chordsAround,
+  clearMeasures,
+  copyMeasures,
+  emptyCifra,
+  importSong,
+  markPart,
+  measureBeats,
+  movePart,
+  PART_LABELS,
+  partsOf,
+  pasteMeasures,
+  removePart,
+  textOfChords,
+  withEnding,
+  withMeasureText,
+} from './editor/cifras.js';
 import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
 import { History } from './editor/history.js';
 import { icon, placeIcons } from './editor/icons.js';
+import { ContextMenu } from './editor/menu.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
@@ -47,7 +66,7 @@ import {
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
-import { meterAt } from './vendor/chorobook.js';
+import { meterAt, parseSong, positionInGrid } from './vendor/chorobook.js';
 
 placeIcons();
 const byId = (id) => document.getElementById(id);
@@ -112,6 +131,50 @@ const ui = {
   selFree: byId('sel-free'),
   selDelete: byId('sel-delete'),
   selScope: byId('sel-scope'),
+  cGate: byId('c-gate'),
+  cImport: byId('c-import'),
+  cImportTitle: byId('c-import-title'),
+  cFile: byId('c-file'),
+  cForm: byId('c-form'),
+  cDoImport: byId('c-do-import'),
+  cBlank: byId('c-blank'),
+  cFileInfo: byId('c-file-info'),
+  cArea: byId('c-area'),
+  cFrozen: byId('c-frozen'),
+  cReopen: byId('c-reopen'),
+  cNow: byId('c-now'),
+  cNext: byId('c-next'),
+  cWhere: byId('c-where'),
+  cPartBar: byId('c-part-bar'),
+  cPartTitle: byId('c-part-title'),
+  cPartPrev: byId('c-part-prev'),
+  cPartNext: byId('c-part-next'),
+  cWithNext: byId('c-with-next'),
+  cPartRemove: byId('c-part-remove'),
+  cPartClear: byId('c-part-clear'),
+  cSelBar: byId('c-sel-bar'),
+  cSelTitle: byId('c-sel-title'),
+  cSelChords: byId('c-sel-chords'),
+  cSelClear: byId('c-sel-clear'),
+  cEditRow: byId('c-edit-row'),
+  cEdit: byId('c-edit'),
+  cEditApply: byId('c-edit-apply'),
+  cTools: byId('c-tools'),
+  cWrite: byId('c-write'),
+  cEnd1: byId('c-end1'),
+  cEnd2: byId('c-end2'),
+  cCopy: byId('c-copy'),
+  cPaste: byId('c-paste'),
+  cClear: byId('c-clear'),
+  cMark: byId('c-mark'),
+  cMarkTitle: byId('c-mark-title'),
+  cMarkLabels: byId('c-mark-labels'),
+  cMarkText: byId('c-mark-text'),
+  cMarkOther: byId('c-mark-other'),
+  cNote: byId('c-note'),
+  cReimport: byId('c-reimport'),
+  cInfo: byId('c-info'),
+  cConclude: byId('c-conclude'),
 };
 
 /** Quanto esperar a extensão responder antes de avisar que ela não está lá. */
@@ -152,7 +215,16 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
     renderTempo();
   },
   onSelect: (from, to) => select({ from, to }),
+  onMenu: (x, y) => tempoMenu(x, y),
 });
+const chordStrip = new ChordStrip(byId('chord-strip'), {
+  onSelect: (from, to) => selectCifra({ from, to }),
+  onPickPart: (start) => pickPart(start),
+  onEdit: (measure) => startEditing(measure),
+  onMenu: (x, y) => cifraMenu(x, y),
+  onSeek: (time) => player.seek(time),
+});
+const menu = new ContextMenu();
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
   onStart: () => player.seek(span().from),
@@ -193,16 +265,25 @@ let doc = null;
  * compassos selecionados na grade ({ from, to } ou null), com o aviso da barra da seleção.
  */
 const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
+/**
+ * O que é só da tela nas cifras: compassos selecionados ({ from, to }) ou a parte selecionada (o
+ * compasso onde começa), se está escrevendo acordes, o que foi copiado, a cifra escolhida para
+ * importar e o aviso do painel.
+ */
+const cview = { sel: null, part: null, editing: false, clip: null, source: null, note: '', beatsOf: [] };
 /** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
 let job = null;
 let handshake = 0;
+/** Duração e título do vídeo da última vez que a tela foi redesenhada por um aviso do player. */
+let playerSeen = '';
 let acervoEntry = null;
 let discardArmed = null;
 
-const blankSong = (range = null) => ({ title: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, completed: [] });
+const blankSong = (range = null) => ({ title: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [] });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
 const tempoDone = (item = song()) => item.completed.includes('tempo');
+const cifraDone = (item = song()) => item.completed.includes('chart');
 const videoDuration = () => player.duration ?? Math.max(0, ...doc.songs.map((item) => item.range?.to ?? 0));
 
 window.addEventListener('message', (event) => {
@@ -218,6 +299,7 @@ function open(videoId) {
   if (job) bridge.cancel(job.id);
   player.reset();
   bridge.reset();
+  playerSeen = '';
   bridgeTime = null;
   history.clear();
   const draft = loadDraft(localStorage, videoId);
@@ -229,6 +311,7 @@ function open(videoId) {
   view.mode = 'song';
   view.sel = null;
   view.selNote = '';
+  resetCifraView();
   view.resumedAt = draft?.savedAt ?? null;
   view.savedAt = draft?.savedAt ?? null;
   ui.result.textContent = '';
@@ -289,6 +372,11 @@ function onPlayerChange() {
   if (doc.songs.length === 1 && !first.range && player.duration) {
     doc = { ...doc, songs: [{ ...first, range: { from: 0, to: player.duration }, title: first.title || player.title || '' }] };
   }
+  // Os avisos chegam várias vezes por segundo tocando; a tela só depende da duração e do título
+  // (a posição e o play vão a cada quadro).
+  const seen = `${player.duration}|${player.title}`;
+  if (seen === playerSeen) return;
+  playerSeen = seen;
   render();
 }
 
@@ -317,15 +405,26 @@ function change(next, message = '', index = doc.current) {
   updateSong({ timing: next.timing, model: next.model, timeSignature: next.timing.timeSignature }, message, index);
 }
 
+/** Desfaz a última mudança, nos tempos ou nas cifras ({ index, cifra }), da música a que ela pertence. */
 function undo() {
-  const previous = history.undo();
+  const previous = history.peek();
   if (!previous) return;
-  if (tempoDone(doc.songs[previous.index])) {
-    ui.result.textContent = `O tempo de ${nameOf(previous.index)} está concluído: reabra para desfazer.`;
+  const target = doc.songs[previous.index];
+  const isCifra = 'cifra' in previous;
+  if (isCifra ? cifraDone(target) : tempoDone(target)) {
+    const text = `${isCifra ? 'As cifras' : 'O tempo'} de ${nameOf(previous.index)} ${isCifra ? 'estão concluídas' : 'está concluído'}: reabra para desfazer.`;
+    if (isCifra) sayCifra(text);
+    else ui.result.textContent = text;
     return;
   }
+  history.undo();
   doc = { ...doc, current: previous.index };
-  updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature }, 'Desfeito.');
+  if (isCifra) {
+    cview.note = 'Desfeito nas cifras.';
+    updateSong({ cifra: previous.cifra });
+  } else {
+    updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature }, 'Desfeito.');
+  }
 }
 
 function selectSong(index) {
@@ -333,6 +432,7 @@ function selectSong(index) {
   doc = { ...doc, current: index };
   view.sel = null;
   view.selNote = '';
+  resetCifraView();
   panels.open('trechos', !song().timing);
   save();
 }
@@ -359,6 +459,7 @@ function addSong(range = newSongRange(doc.songs, videoDuration())) {
   doc = { ...doc, songs: added.songs, current: added.index };
   view.sel = null;
   view.selNote = '';
+  resetCifraView();
   panels.open('trechos', true);
   save(`${nameOf(added.index)} marcada de ${formatClock(range.from)} a ${formatClock(range.to)}.`);
 }
@@ -371,6 +472,7 @@ function removeSong() {
   doc = { ...doc, songs, current: Math.min(doc.current, songs.length - 1) };
   view.sel = null;
   view.selNote = '';
+  resetCifraView();
   save(`${name} removida.`);
 }
 
@@ -382,6 +484,7 @@ function render() {
   renderTop();
   renderSong();
   renderTempo();
+  renderCifras();
   renderPlayer();
 }
 
@@ -658,6 +761,7 @@ function frame() {
     if (timing) {
       const grid = gridOf(timing);
       metronome.tick({ time, rate: bridgeTime?.rate ?? player.rate, playing, beats: grid.beats, kindOf: (i) => beatKind(i, grid) });
+      if (song().cifra) followCifra(time, playing, grid);
     }
   }
   requestAnimationFrame(frame);
@@ -773,7 +877,7 @@ ui.importButton.addEventListener('click', async () => {
       current: 0,
       songs: songs.map((item) => {
         const timing = timingOf(item);
-        return { ...blankSong({ from: item.start, to: item.end }), title: item.title, timeSignature: timing.timeSignature, timing };
+        return { ...blankSong({ from: item.start, to: item.end }), title: item.title, timeSignature: timing.timeSignature, timing, cifra: cifraOf(item) };
       }),
     };
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
@@ -808,10 +912,12 @@ ui.repair.addEventListener('click', () => {
 ui.undo.addEventListener('click', undo);
 document.addEventListener('keydown', (event) => {
   const typing = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement;
-  if (typing || !doc) return;
+  if (typing || !doc || menu.open) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     undo();
+  } else if (tempoDone()) {
+    cifraKey(event);
   } else if (event.key === 'Escape' && view.sel) {
     event.preventDefault();
     clearSelection();
@@ -850,6 +956,11 @@ function applyBpm() {
 
 function deleteSelection() {
   const { from, to, timing } = selected();
+  if (from === 0 && song().cifra?.chords.length) {
+    view.selNote = 'Esta música tem cifras: apagar do começo desalinharia os acordes. Apague pelo fim, ou importe a cifra de novo depois.';
+    renderSelection();
+    return;
+  }
   const result = withoutSelection(timing, from, to);
   if (!result.error) view.sel = null;
   editSelection(result, `${measuresText(from, to)}: os tempos saíram da grade.`);
@@ -913,11 +1024,379 @@ for (const [control, scope] of [
 
 ui.conclude.addEventListener('click', () => {
   history.clear();
+  clearSelection();
+  panels.open('cifras', true);
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
 });
-ui.reopen.addEventListener('click', () =>
-  updateSong({ completed: song().completed.filter((stage) => stage !== 'tempo') }, `Tempo de ${nameOf(doc.current)} reaberto.`),
-);
+ui.reopen.addEventListener('click', () => {
+  const { cifra } = song();
+  if (cifra?.chords.length && !window.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição. Reabrir o tempo?')) return;
+  history.clear();
+  clearCifraSelection();
+  updateSong({ completed: song().completed.filter((stage) => stage !== 'tempo' && stage !== 'chart') }, `Tempo de ${nameOf(doc.current)} reaberto.`);
+});
+
+// ---------------------------------------------------------------------------
+// Painel 3: cifras
+
+function resetCifraView() {
+  Object.assign(cview, { sel: null, part: null, editing: false, note: '' });
+}
+
+/** Tempos de cada compasso e quantos compassos tem a música em edição. */
+function cifraGrid() {
+  const beatsOf = measureBeats(song().timing);
+  return { beatsOf, count: beatsOf.length };
+}
+
+function sayCifra(text) {
+  cview.note = text;
+  ui.cNote.textContent = text;
+}
+
+/** Uma mudança nas cifras que dá para desfazer; { error } só avisa e null não muda nada. */
+function changeCifra(next, note = '') {
+  if (!next) return;
+  if (next.error) {
+    sayCifra(`${next.error} Nada mudou.`);
+    return;
+  }
+  history.push({ index: doc.current, cifra: song().cifra });
+  cview.note = note;
+  const { parts, chords, endings } = next;
+  updateSong({ cifra: { parts, chords, endings } });
+}
+
+const cifraText = ({ from, to }) => (from === to ? `compasso ${from + 1}` : `compassos ${from + 1} a ${to + 1}`);
+const clipText = (clip) => (clip.length === 1 ? '1 compasso' : `${clip.length} compassos`);
+
+function renderCifras() {
+  const { timing, cifra } = song();
+  const ready = !!timing && tempoDone();
+  ui.cGate.hidden = ready;
+  ui.cImport.hidden = !ready || !!cifra;
+  ui.cArea.hidden = !ready || !cifra;
+  if (!ready) {
+    ui.cGate.textContent = timing
+      ? `Conclua o tempo de ${nameOf(doc.current)} (painel 2) para escrever as cifras: os acordes ficam presos aos compassos.`
+      : `Calcule ${nameOf(doc.current)} primeiro: as cifras vão sobre os compassos.`;
+    panels.set('cifras', { done: false, summary: timing ? 'conclua o tempo primeiro' : 'calcule a música primeiro' });
+    return;
+  }
+  if (!cifra) {
+    ui.cImportTitle.textContent = `Importar a cifra de ${nameOf(doc.current)}`;
+    ui.cDoImport.disabled = !cview.source;
+    panels.set('cifras', { done: false, summary: `${nameOf(doc.current)}: sem cifra (opcional)` });
+    return;
+  }
+  const done = cifraDone();
+  const { beatsOf, count } = cifraGrid();
+  cview.beatsOf = beatsOf;
+  const parts = partsOf(cifra, count);
+  if (done) Object.assign(cview, { sel: null, part: null, editing: false });
+  if (cview.sel && cview.sel.to >= count) cview.sel = null;
+  if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
+  const measures = measuresOf(timing).filter((m) => m.index >= 0);
+  chordStrip.render({ measures, beatsOf, cifra, parts, selection: cview.sel, part: cview.part });
+  ui.cFrozen.hidden = !done;
+  ui.cReimport.hidden = done;
+  ui.cConclude.hidden = done;
+  ui.cConclude.disabled = cifra.chords.length === 0;
+  const filled = new Set(cifra.chords.map((c) => c.measure)).size;
+  ui.cInfo.textContent = `${filled} de ${count} compassos com acorde · ${parts.length} ${parts.length === 1 ? 'parte' : 'partes'}`;
+  renderCifraBars();
+  panels.set('cifras', {
+    done,
+    summary: `${nameOf(doc.current)}: ${parts.map((p) => p.label).join(' ') || 'sem partes'} · ${filled} de ${count} com acorde${done ? ' · concluídas' : ''}`,
+  });
+}
+
+/** As barras da parte e dos compassos selecionados e o aviso, sem redesenhar a faixa. */
+function renderCifraBars() {
+  const { cifra } = song();
+  const { beatsOf, count } = cifraGrid();
+  chordStrip.select(cview.sel);
+  chordStrip.selectPart(cview.part);
+  renderPartBar(partsOf(cifra, count), count);
+  renderCifraSelection(cifra, beatsOf);
+  ui.cNote.textContent = cview.note;
+}
+
+function renderPartBar(parts, count) {
+  const index = parts.findIndex((p) => p.start === cview.part);
+  ui.cPartBar.hidden = index < 0;
+  if (index < 0) return;
+  const part = parts[index];
+  ui.cPartTitle.textContent = `Parte ${part.name} · compassos ${part.start + 1} a ${part.end}`;
+  ui.cPartPrev.disabled = part.start <= (parts[index - 1]?.start ?? -1) + 1;
+  ui.cPartNext.disabled = part.start + 1 >= count;
+}
+
+/** Os botões de marcar parte (A a E, Intro, Coda), criados uma vez. */
+function markButtons() {
+  return PART_LABELS.map((label) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', () => markSelection(label));
+    return button;
+  });
+}
+
+function renderCifraSelection(cifra, beatsOf) {
+  const sel = cview.sel;
+  ui.cSelBar.hidden = !sel;
+  if (!sel) return;
+  const single = sel.from === sel.to;
+  const inside = (m) => m >= sel.from && m <= sel.to;
+  const chords = cifra.chords.filter((c) => inside(c.measure));
+  ui.cSelTitle.textContent = single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
+  ui.cSelChords.textContent = single ? textOfChords(chords, beatsOf[sel.from]) || 'sem acorde' : `${chords.length} acordes`;
+  ui.cEditRow.hidden = !cview.editing;
+  ui.cTools.hidden = cview.editing;
+  ui.cMark.hidden = cview.editing;
+  ui.cWrite.hidden = !single;
+  for (const [button, number] of [[ui.cEnd1, 1], [ui.cEnd2, 2]]) {
+    const on = Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => cifra.endings.some((e) => e.measure === m && e.number === number));
+    button.setAttribute('aria-pressed', String(on));
+  }
+  ui.cPaste.disabled = !cview.clip;
+  ui.cPaste.textContent = cview.clip ? `Colar (${clipText(cview.clip)})` : 'Colar';
+  ui.cPaste.title = cview.clip ? `Cola a partir do compasso ${sel.from + 1} (Ctrl+V)` : 'Copie compassos primeiro (Ctrl+C)';
+  ui.cMarkTitle.textContent = single ? `Marcar parte a partir do ${sel.from + 1}:` : `Marcar parte nos ${sel.to - sel.from + 1} compassos:`;
+  if (ui.cMarkLabels.childElementCount === 0) ui.cMarkLabels.replaceChildren(...markButtons());
+}
+
+/** A cada quadro: agulha da faixa e os acordes de agora e do próximo. */
+function followCifra(time, playing, grid) {
+  const { cifra } = song();
+  chordStrip.follow(time, playing);
+  const position = positionInGrid(time, grid);
+  // O tempo contínuo dentro do compasso (os acordes podem cair no contratempo).
+  const beat = position && position.measure >= 0 ? (position.offset - position.measure) * cview.beatsOf[position.measure] : 0;
+  const { now, next } = position ? chordsAround(cifra, position.measure, beat) : { now: null, next: cifra.chords[0] ?? null };
+  ui.cNow.textContent = now?.name ?? '—';
+  ui.cNext.textContent = next?.name ?? '—';
+  ui.cWhere.textContent = !position ? '' : position.measure < 0 ? 'anacruse' : `compasso ${position.measure + 1}`;
+}
+
+function selectCifra(selection) {
+  if (cifraDone()) return;
+  Object.assign(cview, { sel: selection, part: null, editing: false, note: '' });
+  renderCifraBars();
+}
+
+function clearCifraSelection() {
+  Object.assign(cview, { sel: null, part: null, editing: false });
+  renderCifraBars();
+}
+
+function pickPart(start) {
+  if (cifraDone()) return;
+  Object.assign(cview, { sel: null, part: start, editing: false, note: '' });
+  renderCifraBars();
+}
+
+function startEditing(measure) {
+  if (cifraDone()) return;
+  const { beatsOf } = cifraGrid();
+  Object.assign(cview, { sel: { from: measure, to: measure }, part: null, editing: true, note: '' });
+  renderCifraBars();
+  ui.cEdit.value = textOfChords(song().cifra.chords.filter((c) => c.measure === measure), beatsOf[measure]);
+  ui.cEdit.focus();
+  ui.cEdit.select();
+}
+
+function applyEditing() {
+  const measure = cview.sel.from;
+  const result = withMeasureText(song().cifra, measure, ui.cEdit.value, cifraGrid().beatsOf[measure]);
+  if (result.error) {
+    sayCifra(result.error);
+    return;
+  }
+  cview.editing = false;
+  changeCifra(result, `Compasso ${measure + 1}: ${ui.cEdit.value.trim() || 'sem acorde'}.`);
+}
+
+function copySelection(cut = false) {
+  const sel = cview.sel;
+  cview.clip = copyMeasures(song().cifra, sel.from, sel.to, cifraGrid().beatsOf);
+  const plural = sel.from === sel.to ? '' : 's';
+  if (cut) changeCifra(clearMeasures(song().cifra, sel.from, sel.to), `${cifraText(sel)} recortado${plural}.`);
+  else sayCifra(`${cifraText(sel)} copiado${plural}: selecione onde colar e use Colar (Ctrl+V).`);
+}
+
+function pasteSelection() {
+  if (!cview.clip) return;
+  const { from, to } = cview.sel;
+  const pasted = pasteMeasures(song().cifra, cview.clip, from, to, cifraGrid().beatsOf);
+  cview.sel = { from, to: pasted.end };
+  changeCifra(pasted, `Colado nos compassos ${from + 1} a ${pasted.end + 1}.`);
+}
+
+function clearCifraMeasures() {
+  changeCifra(clearMeasures(song().cifra, cview.sel.from, cview.sel.to), `${cifraText(cview.sel)}: acordes apagados.`);
+}
+
+function toggleEnding(number) {
+  const { from, to } = cview.sel;
+  changeCifra(withEnding(song().cifra, from, to, number), `Casa ${number}. em ${cifraText(cview.sel)}.`);
+}
+
+function markSelection(label) {
+  const { from, to } = cview.sel;
+  const result = markPart(song().cifra, from, to, label, cifraGrid().count);
+  if (!result.error) Object.assign(cview, { sel: null, part: from });
+  changeCifra(result, `Parte ${label.trim()} a partir do compasso ${from + 1}.`);
+}
+
+function moveSelectedPart(delta) {
+  const start = cview.part;
+  const result = movePart(song().cifra, start, delta, ui.cWithNext.checked, cifraGrid().count);
+  if (result && !result.error) cview.part = start + delta;
+  changeCifra(result, `A parte agora começa no compasso ${start + delta + 1}.`);
+}
+
+/** As teclas das cifras (com o tempo concluído): Esc, Delete, Enter, Ctrl+C, Ctrl+X, Ctrl+V. */
+function cifraKey(event) {
+  if (!song().cifra || cifraDone()) return;
+  const mod = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  const act = (run) => {
+    event.preventDefault();
+    run();
+  };
+  if (event.key === 'Escape' && (cview.sel || cview.part !== null)) act(clearCifraSelection);
+  if (!cview.sel) return;
+  // Enter num compasso da faixa já é tratado por ela.
+  const onBar = event.target instanceof Element && event.target.closest('.cbar');
+  if (event.key === 'Delete' || event.key === 'Backspace') act(clearCifraMeasures);
+  else if (event.key === 'Enter' && cview.sel.from === cview.sel.to && !onBar) act(() => startEditing(cview.sel.from));
+  else if (mod && key === 'c') act(() => copySelection());
+  else if (mod && key === 'x') act(() => copySelection(true));
+  else if (mod && key === 'v') act(pasteSelection);
+}
+
+/** Clique direito na faixa das cifras: as ações dos compassos selecionados. */
+function cifraMenu(x, y) {
+  const sel = cview.sel;
+  if (!sel || cifraDone()) return;
+  const single = sel.from === sel.to;
+  const { endings } = song().cifra;
+  const has = (number) => endings.some((e) => e.measure === sel.from && e.number === number);
+  menu.show(x, y, single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
+    ...(single ? [{ label: 'Escrever acordes', key: 'Enter', run: () => startEditing(sel.from) }, 'sep'] : []),
+    { label: 'Copiar', key: 'Ctrl+C', run: () => copySelection() },
+    { label: 'Recortar', key: 'Ctrl+X', run: () => copySelection(true) },
+    { label: cview.clip ? `Colar (${clipText(cview.clip)})` : 'Colar', key: 'Ctrl+V', run: pasteSelection, disabled: !cview.clip },
+    { label: 'Apagar acordes', key: 'Delete', run: clearCifraMeasures },
+    'sep',
+    { label: 'Marcar como Intro', run: () => markSelection('Intro') },
+    { label: 'Marcar como Coda', run: () => markSelection('Coda') },
+    { label: 'Marcar outra parte…', run: () => ui.cMarkText.focus() },
+    'sep',
+    { label: has(1) ? 'Tirar a casa 1.' : 'Casa 1.', run: () => toggleEnding(1) },
+    { label: has(2) ? 'Tirar a casa 2.' : 'Casa 2.', run: () => toggleEnding(2) },
+    'sep',
+    { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
+    { label: 'Tirar a seleção', key: 'Esc', run: clearCifraSelection },
+  ]);
+}
+
+/** Clique direito na grade do tempo: as ações dos compassos selecionados. */
+function tempoMenu(x, y) {
+  const sel = view.sel;
+  if (!sel || tempoDone()) return;
+  renderSelection();
+  menu.show(x, y, sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
+    { label: 'Recalcular', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
+    { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
+    'sep',
+    { label: sel.from === sel.to ? 'Apagar compasso' : 'Apagar compassos', key: 'Delete', run: deleteSelection, disabled: ui.selDelete.disabled, title: ui.selDelete.title },
+    'sep',
+    { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
+    { label: 'Tirar a seleção', key: 'Esc', run: clearSelection },
+  ]);
+}
+
+// Importar
+ui.cFile.addEventListener('change', async () => {
+  const [file] = ui.cFile.files;
+  cview.source = null;
+  if (file) {
+    try {
+      cview.source = parseSong(JSON.parse(await file.text()));
+      const form = cview.source.parts.map((p) => p.label).join(' ');
+      ui.cFileInfo.textContent = `${cview.source.title}: ${cview.source.parts.length} partes na cifra (${form}).`;
+      ui.cForm.placeholder = form;
+    } catch (error) {
+      ui.cFileInfo.textContent = `Não consegui ler a cifra: ${error.message}`;
+    }
+  }
+  renderCifras();
+});
+ui.cDoImport.addEventListener('click', () => {
+  const source = cview.source;
+  const { cifra, warnings } = importSong(source, ui.cForm.value || ui.cForm.placeholder, cifraGrid().beatsOf);
+  resetCifraView();
+  changeCifra(cifra, [`Cifra de ${source.title} importada.`, ...warnings].join(' '));
+});
+ui.cBlank.addEventListener('click', () => {
+  resetCifraView();
+  changeCifra(emptyCifra(), 'Cifra em branco: clique duplo num compasso para escrever os acordes.');
+});
+ui.cReimport.addEventListener('click', () => {
+  if (song().cifra.chords.length && !window.confirm('As cifras atuais saem e você volta à importação. Continuar?')) return;
+  history.push({ index: doc.current, cifra: song().cifra });
+  resetCifraView();
+  updateSong({ cifra: null });
+});
+
+// Compassos e partes selecionados
+ui.cSelClear.addEventListener('click', clearCifraSelection);
+ui.cPartClear.addEventListener('click', clearCifraSelection);
+ui.cWrite.addEventListener('click', () => startEditing(cview.sel.from));
+ui.cEditApply.addEventListener('click', applyEditing);
+ui.cEdit.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    applyEditing();
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    cview.editing = false;
+    renderCifraBars();
+  }
+});
+ui.cEnd1.addEventListener('click', () => toggleEnding(1));
+ui.cEnd2.addEventListener('click', () => toggleEnding(2));
+ui.cCopy.addEventListener('click', () => copySelection());
+ui.cPaste.addEventListener('click', pasteSelection);
+ui.cClear.addEventListener('click', clearCifraMeasures);
+ui.cMarkOther.addEventListener('click', () => markSelection(ui.cMarkText.value));
+ui.cMarkText.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    markSelection(ui.cMarkText.value);
+  }
+});
+ui.cPartPrev.addEventListener('click', () => moveSelectedPart(-1));
+ui.cPartNext.addEventListener('click', () => moveSelectedPart(1));
+ui.cPartRemove.addEventListener('click', () => {
+  const start = cview.part;
+  cview.part = null;
+  changeCifra(removePart(song().cifra, start), 'Parte removida: o trecho passou à parte anterior.');
+});
+
+// Concluir e reabrir
+ui.cConclude.addEventListener('click', () => {
+  resetCifraView();
+  cview.note = `Cifras de ${nameOf(doc.current)} concluídas. Ficam neste computador até você enviar.`;
+  updateSong({ completed: [...new Set([...song().completed, 'chart'])] });
+});
+ui.cReopen.addEventListener('click', () => {
+  cview.note = '';
+  updateSong({ completed: song().completed.filter((stage) => stage !== 'chart') });
+});
 
 // ---------------------------------------------------------------------------
 // Rascunho

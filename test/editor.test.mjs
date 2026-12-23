@@ -63,6 +63,18 @@ test('player: comandos e avisos pela API do iframe', async () => {
   assert.deepEqual(sent.map((s) => s.func), ['mute', 'seekTo', 'playVideo', 'pauseVideo', 'unMute']);
   assert.deepEqual(sent[1].args, [69, true]);
   assert.equal(await player.cue(100, { timeout: 0 }), false, 'não chegou ao ponto');
+
+  // Levar a agulha: num vídeo que ainda não tocou, seekTo daria play.
+  frame.sent.length = 0;
+  player.pause();
+  info({ playerState: 2 });
+  frame.sent.length = 0;
+  player.seek(30);
+  assert.deepEqual(frame.sent.map((s) => JSON.parse(s.message).func), ['seekTo'], 'pausado: só posiciona');
+  info({ playerState: 5 });
+  frame.sent.length = 0;
+  player.seek(30);
+  assert.deepEqual(frame.sent.map((s) => JSON.parse(s.message).func), ['seekTo', 'pauseVideo'], 'sem ter tocado: pausa de novo');
 });
 
 test('ponte: escuta, progresso, resultado e erros', async () => {
