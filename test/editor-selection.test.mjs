@@ -7,6 +7,7 @@ import {
   selectionBpm,
   toEnd,
   withFree,
+  withMeasuresAtEnd,
   withMeterFrom,
   withoutSelection,
   withTempo,
@@ -123,4 +124,22 @@ test('setas do andamento: um a um, cinco com Shift, dentro dos limites', async (
   assert.equal(stepValue('21', -5, limits), 20);
   assert.equal(stepValue('', 1, limits), null);
   assert.equal(stepValue('abc', 1, limits), null);
+});
+
+test('seleção: compasso no fim, no andamento e na fórmula do último', () => {
+  const t = timing();
+  const { timing: one, end } = withMeasuresAtEnd(t);
+  assert.equal(measureStarts(one).length, 11);
+  assert.deepEqual(one.beats.slice(-3), [19.5, 20, 20.5]);
+  assert.equal(end, 21, 'o novo último compasso termina um tempo depois do último');
+  assert.equal(measureStarts(withMeasuresAtEnd(t, 3).timing).length, 13);
+  // Último compasso incompleto (3 tempos em 2/4): completa e acrescenta.
+  const odd = withMeasuresAtEnd(timing({ beats: beatsFrom(10, 21) }));
+  assert.equal(odd.timing.beats.length, 24);
+  // Em 3/4 a partir do compasso 8, os novos vêm em 3/4; o livre do fim não entra no andamento.
+  const mixed = withMeasuresAtEnd(timing({ meterChanges: [{ measure: 8, timeSignature: '3/4' }], beats: beatsFrom(10, 22) }));
+  assert.equal(mixed.timing.beats.length - 22, 3);
+  const slow = timing({ beats: [...beatsFrom(10, 18), 20, 26], freeMeasures: [8] });
+  assert.equal(withMeasuresAtEnd(slow).timing.beats.at(-1) - 26, 1, 'dois tempos de 0,5 s depois do livre');
+  assert.match(withMeasuresAtEnd(timing({ beats: [10, 14], freeMeasures: [0] })).error, /livres/);
 });
