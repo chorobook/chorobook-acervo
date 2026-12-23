@@ -1218,9 +1218,43 @@ input:focus-visible,
 
 .p-track-row {
   align-self: stretch;
-  display: flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 10px;
   align-items: center;
+}
+
+/* As etiquetas das partes, embaixo da trilha, cada uma no meio do trecho da sua cor. */
+.p-tags {
+  grid-column: 2;
+  position: relative;
+  height: 24px;
+}
+
+.p-tag {
+  position: absolute;
+  top: 2px;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--part);
+  color: var(--ground);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.55;
+  transform: translateX(-50%);
+}
+
+.p-tag:hover,
+.p-tag:focus-visible,
+.p-tag--now {
+  opacity: 1;
+}
+
+.p-tag--now {
+  box-shadow: 0 0 0 2px var(--text);
 }
 
 .p-clock {
@@ -1473,37 +1507,6 @@ input:focus-visible,
   align-items: center;
   margin: 8px 0;
 }
-
-.cform {
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.cform__chip {
-  min-width: 32px;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  color: var(--ground);
-  font-size: 13px;
-  font-weight: 700;
-  opacity: 0.55;
-}
-
-.cform__chip:hover,
-.cform__chip:focus-visible,
-.cform__chip--now {
-  opacity: 1;
-}
-
-.cform__chip--now {
-  box-shadow: 0 0 0 2px var(--text);
-}
-
-.cform__chip { background: var(--part); }
 
 .cnow__box {
   display: flex;

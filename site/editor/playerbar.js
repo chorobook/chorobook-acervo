@@ -34,6 +34,7 @@ export class PlayerBar {
       from: byId('p-from'),
       to: byId('p-to'),
       track: byId('p-track'),
+      tags: byId('p-tags'),
       metro: byId('p-metro'),
       speed: byId('p-speed'),
       speedText: byId('p-speed-text'),
@@ -165,6 +166,8 @@ export class PlayerBar {
     this.parts = all ? [] : parts;
     this.partNow = null;
     this.bar.replaceChildren(...(this.parts.length > 0 ? this.parts.map((part) => this.partOf(part)) : segments), this.done);
+    ui.tags.hidden = this.parts.length === 0;
+    ui.tags.replaceChildren(...this.parts.map((part) => this.tagOf(part)));
     ui.track.setAttribute('aria-label', all ? 'Posição no vídeo' : `Posição em ${song.name}`);
     ui.track.setAttribute('aria-valuemin', String(Math.round(this.span.from)));
     ui.track.setAttribute('aria-valuemax', String(Math.round(this.span.to)));
@@ -191,7 +194,7 @@ export class PlayerBar {
     return button;
   }
 
-  /** Uma parte na trilha, na cor dela; a da agulha fica acesa (em follow). */
+  /** Uma parte na trilha, na cor dela (o nome fica na etiqueta embaixo); a da agulha fica acesa (em follow). */
   partOf({ label, name, from, to }) {
     const width = this.span.to - this.span.from;
     const at = (t) => (width > 0 ? ((t - this.span.from) / width) * 100 : 0);
@@ -199,9 +202,21 @@ export class PlayerBar {
     segment.className = `p-track__seg p-track__seg--part ${partClass(label)}`;
     segment.style.left = `${at(from)}%`;
     segment.style.width = `${at(to) - at(from)}%`;
-    segment.textContent = label;
     segment.title = `${name}: ${formatClock(from)}–${formatClock(to)}`;
     return segment;
+  }
+
+  /** A etiqueta de uma parte, embaixo da trilha, no meio do trecho dela: um clique vai ao começo. */
+  tagOf({ label, name, from, to }) {
+    const width = this.span.to - this.span.from;
+    const tag = document.createElement('button');
+    tag.type = 'button';
+    tag.className = `p-tag ${partClass(label)}`;
+    tag.style.left = `${width > 0 ? ((from + to) / 2 - this.span.from) / width * 100 : 0}%`;
+    tag.textContent = label;
+    tag.title = `Ir para ${name} (${formatClock(from)})`;
+    tag.addEventListener('click', () => this.actions.onSeek(from));
+    return tag;
   }
 
   segmentOf({ name, range }, current, title) {
@@ -223,7 +238,11 @@ export class PlayerBar {
     const now = this.parts?.findIndex((p) => p.from <= time && time < p.to) ?? -1;
     if (now !== this.partNow) {
       this.bar.children[this.partNow]?.classList.remove('p-track__seg--now');
-      if (now >= 0) this.bar.children[now].classList.add('p-track__seg--now');
+      ui.tags.children[this.partNow]?.classList.remove('p-tag--now');
+      if (now >= 0) {
+        this.bar.children[now].classList.add('p-track__seg--now');
+        ui.tags.children[now].classList.add('p-tag--now');
+      }
       this.partNow = now;
     }
     const width = this.span.to - this.span.from;
