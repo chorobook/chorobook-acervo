@@ -42,6 +42,7 @@ import { ReviewTrack } from './editor/reviewtrack.js';
 import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
 import { Ask } from './editor/ask.js';
+import { FormChips } from './editor/formchips.js';
 import { keepLocks, lockedIn, locksWithin, toggleLocks } from './editor/locks.js';
 import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
@@ -312,6 +313,7 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
   onMenu: (x, y) => cifraMenu(x, y),
   onSeek: (time) => player.seek(time),
 });
+const formChips = new FormChips(byId('c-jump'), { onJump: (time) => player.seek(time) });
 const menu = new ContextMenu();
 const reviewSheet = new ReviewSheet(byId('r-sheet'), { onSeek: (time) => player.seek(time) });
 const reviewTrack = new ReviewTrack(byId('r-track'), { onSeek: (time) => player.seek(time) });
@@ -1427,6 +1429,7 @@ function renderCifras() {
   if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
   chordStrip.render({ measures, beatsOf, cifra, parts, selection: cview.sel, part: cview.part });
+  formChips.render(parts, (m) => measures[m]?.start ?? measures[0].start);
   ui.cFrozen.hidden = !done;
   ui.cReimport.hidden = done;
   ui.cConclude.hidden = done;
@@ -1526,6 +1529,7 @@ function followCifra(time, playing, grid) {
   ui.cNow.textContent = now?.name ?? '—';
   ui.cNext.textContent = next?.name ?? '—';
   ui.cWhere.textContent = !position ? '' : position.measure < 0 ? 'anacruse' : `compasso ${position.measure + 1}`;
+  formChips.follow(position && position.measure >= 0 ? position.measure : null);
 }
 
 function selectCifra(selection) {

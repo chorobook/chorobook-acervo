@@ -1459,6 +1459,42 @@ input:focus-visible,
   margin: 8px 0;
 }
 
+.cform {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cform__chip {
+  min-width: 32px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ground);
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.55;
+}
+
+.cform__chip:hover,
+.cform__chip:focus-visible,
+.cform__chip--now {
+  opacity: 1;
+}
+
+.cform__chip--now {
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.cform__chip--A { background: var(--accent); }
+.cform__chip--B { background: var(--info); }
+.cform__chip--C { background: var(--ok); }
+.cform__chip--D { background: #c9a0dc; }
+.cform__chip--E { background: var(--off); }
+.cform__chip--other { background: var(--soft); }
+
 .cnow__box {
   display: flex;
   gap: 8px;
