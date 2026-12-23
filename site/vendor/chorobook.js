@@ -915,6 +915,41 @@ function signature(meter, className, parent) {
   else for (const number of meter.split("/")) el("span", "", number, box);
 }
 
+// src/reading/chord.ts
+var musical = (accidental) => accidental === "b" || accidental === "♭" ? "♭" : accidental === "" ? "" : "♯";
+function chordParts(name) {
+  const match = name.trim().match(/^([A-G])([#b♯♭]?)([^/\s]*)(?:\/([A-G])([#b♯♭]?))?$/);
+  if (!match) return null;
+  const [, root, accidental, quality, bassRoot, bassAccidental] = match;
+  return {
+    root,
+    accidental: musical(accidental),
+    // Na extensão, b e # antes de um número são bemol e sustenido: 7(b9) → 7(♭9), #11 → ♯11.
+    quality: quality.replace(/b(?=\d)/g, "♭").replace(/#(?=\d)/g, "♯"),
+    bass: bassRoot ? `${bassRoot}${musical(bassAccidental ?? "")}` : ""
+  };
+}
+function chordNode(name, className = "") {
+  const parts = chordParts(name);
+  const node = el("span", `cby-chord ${className}`.trim());
+  node.setAttribute("aria-label", name);
+  if (!parts) {
+    node.classList.add("cby-chord--text");
+    node.textContent = name;
+    return node;
+  }
+  el("span", "cby-chord__root", parts.root, node).setAttribute("aria-hidden", "true");
+  if (parts.accidental || parts.quality) {
+    const floors = parts.accidental && parts.quality ? "two" : parts.accidental ? "upper" : "lower";
+    const column = el("span", `cby-chord__col cby-chord__col--${floors}`, void 0, node);
+    column.setAttribute("aria-hidden", "true");
+    if (parts.accidental) el("span", "cby-chord__acc", parts.accidental, column);
+    if (parts.quality) el("span", "cby-chord__quality", parts.quality, column);
+  }
+  if (parts.bass) el("span", "cby-chord__bass", `/${parts.bass}`, node).setAttribute("aria-hidden", "true");
+  return node;
+}
+
 // src/reading/sheet.ts
 var REVEAL_MARGIN_PX = 40;
 var ReadingSheet = class {
@@ -1012,7 +1047,7 @@ function barNode(bar) {
     chords.textContent = "%";
   } else {
     const slots = bar.chords ? slotsOf(bar.beats, bar.marks) : [];
-    for (const { name } of slots) el("span", "cby-cell__chord", name, chords);
+    for (const { name } of slots) chords.append(name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", ""));
     if (slots.filter((slot) => slot.name).length > 1) chords.classList.add("cby-cell__chords--many");
   }
   const foot = el("span", "cby-cell__foot", void 0, body);
@@ -1193,7 +1228,8 @@ var ReadingStrip = class {
 function slotNode({ beat, name }, drawing) {
   const node = el("span", name ? "cby-m__slot" : "cby-m__slot cby-m__slot--empty");
   node.dataset.beat = String(beat);
-  el("span", "cby-m__chord", name || "·", node);
+  if (name) node.append(chordNode(name, "cby-m__chord"));
+  else el("span", "cby-m__chord", "·", node);
   if (drawing) node.append(drawing.cloneNode(true));
   if (name) node.title = name;
   return node;
