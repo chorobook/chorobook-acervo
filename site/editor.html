@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="robots" content="noindex" />
+    <title>Editor do ChoroBook (prévia)</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="editor.css" />
+    <script type="module" src="editor.js"></script>
+  </head>
+  <body class="editor">
+    <header class="top">
+      <h1>Editor do ChoroBook <span class="tag">prévia</span></h1>
+      <p>Transcreva um choro com o vídeo do YouTube. A extensão do ChoroBook ouve o vídeo e encontra os tempos.</p>
+      <nav><a href="./">Voltar ao acervo</a></nav>
+    </header>
+
+    <main>
+      <form id="open" class="row" novalidate>
+        <label class="grow">
+          <span>Vídeo do YouTube</span>
+          <input id="video" type="text" inputmode="url" placeholder="Endereço do vídeo ou o id, como z6nA_gmZcSM" autocomplete="off" />
+        </label>
+        <button class="button" type="submit">Abrir</button>
+      </form>
+      <p id="open-error" class="error" role="alert" hidden></p>
+
+      <section id="work" hidden>
+        <div class="frame"><iframe id="player" title="Vídeo do YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+
+        <div class="row bar">
+          <button id="play" class="round" type="button" aria-label="Tocar">▶</button>
+          <span id="clock" class="clock">0:00</span>
+          <span id="ext" class="ext" role="status">Procurando a extensão…</span>
+        </div>
+
+        <h2>Tempos</h2>
+        <div class="row">
+          <label><span>Início</span><input id="from" type="text" inputmode="decimal" placeholder="0:00" autocomplete="off" /></label>
+          <label><span>Fim</span><input id="to" type="text" inputmode="decimal" placeholder="fim do vídeo" autocomplete="off" /></label>
+          <button id="compute" class="button" type="button">Calcular</button>
+          <button id="cancel" type="button" hidden>Cancelar</button>
+        </div>
+        <p id="hint" class="hint">Ouvir o trecho leva metade da duração dele: o vídeo toca em velocidade dobrada e sem som.</p>
+        <div id="progress" class="progress" hidden><div id="progress-bar"></div></div>
+        <p id="result" class="result" role="status"></p>
+        <div id="ruler" class="ruler" hidden aria-label="Tempos encontrados"><div id="needle" class="needle"></div></div>
+      </section>
+    </main>
+
+    <footer>
+      <p>As gravações pertencem a seus autores e ficam no YouTube. YouTube é marca do Google LLC. O ChoroBook não tem vínculo com o YouTube nem com o Google.</p>
+    </footer>
+  </body>
+</html>
