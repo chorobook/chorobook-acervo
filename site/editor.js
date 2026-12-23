@@ -441,7 +441,8 @@ const draftKey = ({ videoId, envio }) => (envio ? `${videoId}@envio-${envio}` : 
 const ISSUES_URL = 'https://github.com/ricardo-kowalski/chorobook-acervo/issues';
 
 /** `envio`: o nº da issue de um envio a avaliar (moderação), ou null. */
-function open(videoId, envio = null) {
+/** `correct`: veio do "Corrigir esta transcrição" da extensão; traz a versão do acervo ao abrir. */
+function open(videoId, envio = null, { correct = false } = {}) {
   ui.openError.hidden = true;
   if (job) bridge.cancel(job.id);
   player.reset();
@@ -474,9 +475,10 @@ function open(videoId, envio = null) {
   url.searchParams.set('v', videoId);
   if (envio) url.searchParams.set('envio', String(envio));
   else url.searchParams.delete('envio');
+  url.searchParams.delete('corrigir');
   window.history.replaceState(null, '', url);
   if (envio && !draft) fetchEnvio();
-  checkAcervo(videoId);
+  checkAcervo(videoId, { correct: correct && !envio });
   render();
   openCurrentStep();
 }
@@ -535,14 +537,20 @@ function downloadEnvio() {
 
 ui.envioLeave.addEventListener('click', () => open(doc.videoId));
 
-async function checkAcervo(videoId) {
+async function checkAcervo(videoId, { correct = false } = {}) {
   acervoEntry = null;
   try {
     acervoEntry = await findInAcervo(videoId);
   } catch {
     // Sem índice (página aberta fora do site do acervo): sem o botão.
   }
-  if (doc?.videoId === videoId) renderSong();
+  if (doc?.videoId !== videoId) return;
+  renderSong();
+  if (!correct) return;
+  if (!acervoEntry) ui.result.textContent = 'Este vídeo ainda não está no acervo: dá para transcrever do zero.';
+  // Uma correção já em andamento neste rascunho continua de onde parou.
+  else if (doc.acervoVersion > 0) ui.result.textContent = 'Continuando a correção guardada neste computador. Para recomeçar da versão publicada, use o botão Acervo.';
+  else importFromAcervo();
 }
 
 // A cada carga do iframe: pedir os avisos ao player e procurar a ponte, até responderem.
@@ -1167,7 +1175,8 @@ function draftWork(songs) {
 }
 
 /** Troca as músicas do rascunho pelas do acervo, com os tempos de cada uma. */
-ui.importButton.addEventListener('click', async () => {
+/** Troca o rascunho pela versão publicada (perguntando antes, se houver trabalho que se perderia). */
+async function importFromAcervo() {
   const lost = draftWork(doc.songs);
   if (lost && !(await ask.confirm(`O rascunho será trocado pela versão do acervo: ${lost} saem, e o Desfazer não volta.`, 'Trazer do acervo'))) return;
   try {
@@ -1190,7 +1199,8 @@ ui.importButton.addEventListener('click', async () => {
   } catch (error) {
     ui.result.textContent = `Não foi possível trazer do acervo: ${error.message}`;
   }
-});
+}
+ui.importButton.addEventListener('click', importFromAcervo);
 
 // ---------------------------------------------------------------------------
 // Painel 2: música toda, concluir e reabrir
@@ -2221,5 +2231,5 @@ const initial = parseVideoId(params.get('v') ?? '');
 if (initial) {
   ui.video.value = initial;
   const envio = Number.parseInt(params.get('envio') ?? '', 10);
-  open(initial, Number.isInteger(envio) && envio > 0 ? envio : null);
+  open(initial, Number.isInteger(envio) && envio > 0 ? envio : null, { correct: params.has('corrigir') });
 }
