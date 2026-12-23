@@ -1,6 +1,6 @@
 // Player fixo embaixo, em três zonas, como no protótipo: à esquerda o que tocar (uma das músicas ou
 // o vídeo todo) e onde está a agulha; no centro voltar ao início, play, loop e a trilha; à direita
-// metrônomo, banda e velocidade.
+// metrônomo, som do vídeo e velocidade.
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
@@ -16,7 +16,7 @@ const speedText = (rate) => `${rate}x`.replace('.', ',');
 export class PlayerBar {
   /**
    * Callbacks: onPlay(), onStart(), onLoop(), onSeek(time), onPickSong(index), onPickAll(),
-   * onMetronome(), onSpeed(rate).
+   * onMetronome(), onMute(), onSpeed(rate).
    */
   constructor(actions) {
     this.actions = actions;
@@ -36,6 +36,7 @@ export class PlayerBar {
       track: byId('p-track'),
       tags: byId('p-tags'),
       metro: byId('p-metro'),
+      mute: byId('p-mute'),
       speed: byId('p-speed'),
       speedText: byId('p-speed-text'),
       speeds: byId('p-speeds'),
@@ -79,6 +80,7 @@ export class PlayerBar {
     ui.start.addEventListener('click', () => actions.onStart());
     ui.loop.addEventListener('click', () => actions.onLoop());
     ui.metro.addEventListener('click', () => actions.onMetronome());
+    ui.mute.addEventListener('click', () => actions.onMute());
     ui.song.addEventListener('click', () => this.toggleDrawer('songs'));
     ui.speed.addEventListener('click', () => this.toggleDrawer('speed'));
     ui.pickAll.addEventListener('click', () => {
@@ -140,7 +142,7 @@ export class PlayerBar {
    * a trilha vai da música `current` (modo 'song') ou do vídeo todo (modo 'all'). `parts`: as partes
    * da música, [{ label, name, from, to }] em segundos; com elas, a trilha mostra as partes.
    */
-  render({ mode, songs, current, duration, loop, metronome, rate, parts = [] }) {
+  render({ mode, songs, current, duration, loop, metronome, muted, rate, parts = [] }) {
     const { ui } = this;
     const all = mode === 'all';
     const song = songs[current];
@@ -157,6 +159,11 @@ export class PlayerBar {
     ui.loop.setAttribute('aria-pressed', String(loop));
     ui.loop.title = loop ? 'Repetir: no fim, volta ao início (ligado)' : 'Repetir: desligado, para no fim';
     ui.metro.setAttribute('aria-pressed', String(metronome));
+    if (ui.mute.getAttribute('aria-pressed') !== String(muted) || !ui.mute.firstChild) {
+      ui.mute.setAttribute('aria-pressed', String(muted));
+      ui.mute.title = muted ? 'Vídeo sem som: clique ou aperte M para ligar' : 'Tirar o som do vídeo (M), para ouvir só o metrônomo ou tocar junto';
+      ui.mute.replaceChildren(icon(muted ? 'muted' : 'sound'));
+    }
     ui.speedText.textContent = speedText(rate);
     ui.speed.classList.toggle('p-speed--changed', rate !== 1);
     for (const { rate: value, button } of this.speedButtons) button.setAttribute('aria-pressed', String(value === rate));

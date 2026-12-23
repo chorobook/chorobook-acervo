@@ -36,6 +36,7 @@ export class Player {
     this.author = '';
     this.title = '';
     this.rate = 1;
+    this.muted = false;
   }
 
   send(message) {
@@ -69,6 +70,12 @@ export class Player {
     this.command('setPlaybackRate', [rate]);
   }
 
+  /** Tira ou devolve o som do vídeo. */
+  setMuted(muted) {
+    this.command(muted ? 'mute' : 'unMute');
+    this.muted = muted;
+  }
+
   get playing() {
     return this.state === PLAYING;
   }
@@ -89,6 +96,7 @@ export class Player {
       if (typeof info.currentTime === 'number') this.time = info.currentTime;
       if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
       if (typeof info.playbackRate === 'number') this.rate = info.playbackRate;
+      if (typeof info.muted === 'boolean') this.muted = info.muted;
       if (typeof info.videoData?.title === 'string' && info.videoData.title) this.title = info.videoData.title;
       // O canal do vídeo: a sugestão de quem toca.
       if (typeof info.videoData?.author === 'string' && info.videoData.author) this.author = info.videoData.author;
@@ -111,13 +119,16 @@ export class Player {
    */
   async cue(seconds, { timeout = 15000, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
     const there = () => this.state === PLAYING && this.time >= seconds - CUE_SLACK_SECONDS;
+    const wasMuted = this.muted;
     this.command('mute');
     this.command('seekTo', [seconds, true]);
     this.play();
     const started = Date.now();
     while (!there() && Date.now() - started < timeout) await wait(100);
     this.pause();
-    this.command('unMute');
+    // O som volta só se estava ligado antes (quem tirou o som no player continua sem).
+    if (!wasMuted) this.command('unMute');
+    this.muted = wasMuted;
     return there();
   }
 }
