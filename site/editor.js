@@ -1140,6 +1140,12 @@ document.addEventListener('keydown', (event) => {
     if (!event.repeat) togglePlay();
     return;
   }
+  // ← e →: 5 s para trás e para a frente, como no YouTube (a trilha do player, em foco, já trata).
+  const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+  if (arrow && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.target.closest?.('[role="slider"]') && !document.querySelector('dialog[open]')) {
+    playerBar.key(event);
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     undo();
