@@ -302,7 +302,7 @@ const selMeter = new MeterPicker(ui.selMeters, {
   },
 });
 const chordStrip = new ChordStrip(byId('chord-strip'), {
-  onSelect: (from, to) => selectCifra({ from, to }),
+  onSelect: (from, to) => (from === null ? clearCifraSelection() : selectCifra({ from, to })),
   onPickPart: (start) => pickPart(start),
   onEdit: (measure) => startEditing(measure),
   onMenu: (x, y) => cifraMenu(x, y),

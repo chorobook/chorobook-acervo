@@ -3,8 +3,11 @@
 // dos tempos, não da duração no vídeo, para caber o nome do acorde. Enquanto toca, a agulha fica a
 // 30% da largura e a faixa rola por baixo.
 //
-// Clique seleciona um compasso (Shift+clique ou arrastar estende), duplo clique escreve os
-// acordes, clique direito abre as ações. Clique numa parte seleciona a parte.
+// Clique seleciona um compasso (Shift+clique ou arrastar estende; de novo no único selecionado, tira
+// a seleção), duplo clique escreve os acordes, clique direito abre as ações. Clique numa parte
+// seleciona a parte.
+
+import { Reclick } from './reclick.js';
 
 /** Largura mínima de uma casa e de um compasso, e quanto cada letra do acorde alarga a casa (px). */
 const SLOT_PX = 40;
@@ -13,6 +16,8 @@ const CHAR_PX = 10;
 const SLOT_PADDING_PX = 14;
 /** Cada casa alarga para caber o nome do acorde. */
 const slotWidth = (name) => Math.max(SLOT_PX, name.length * CHAR_PX + SLOT_PADDING_PX);
+/** O espaço antes do compasso 1 (px): é onde a pré-contagem vai aparecer. */
+const LEAD_PX = 120;
 /** Onde a agulha fica enquanto toca (fração da largura visível). */
 const NEEDLE_AT = 0.3;
 const PART_CLASSES = new Set(['A', 'B', 'C', 'D', 'E']);
@@ -44,6 +49,10 @@ export class ChordStrip {
     this.boxes = [];
     this.selection = null;
     this.anchor = null;
+    this.reclick = new Reclick(() => {
+      this.anchor = null;
+      onSelect(null, null);
+    });
     this.scroll = node('div', 'cstrip__scroll', root);
     this.inner = node('div', 'cstrip__inner', this.scroll);
     this.partRow = node('div', 'cstrip__parts', this.inner);
@@ -61,6 +70,7 @@ export class ChordStrip {
     this.measureRow.addEventListener('pointerdown', (event) => {
       const index = indexOf(event);
       if (index === null || event.button !== 0) return;
+      if (this.reclick.press(index, this.selection, event)) return;
       this.dragging = true;
       this.measureRow.setPointerCapture?.(event.pointerId);
       if (event.shiftKey && this.anchor !== null) this.extendTo(index);
@@ -73,12 +83,14 @@ export class ChordStrip {
       this.dragging = false;
     });
     this.measureRow.addEventListener('click', (event) => {
+      this.reclick.click();
       const index = indexOf(event);
       if (event.detail === 0 && index !== null) this.pick(index);
     });
     // Com o ponteiro capturado ao arrastar, o duplo clique chega à linha, não ao compasso.
     this.measureRow.addEventListener('dblclick', (event) => {
       const index = this.indexAtX(event.clientX);
+      this.reclick.cancel();
       if (index !== null) onEdit(index);
     });
     this.measureRow.addEventListener('keydown', (event) => {
@@ -129,7 +141,7 @@ export class ChordStrip {
    * `part`: início da parte selecionada ou null.
    */
   render({ measures, beatsOf, cifra, parts, selection, part }) {
-    let x = 0;
+    let x = LEAD_PX;
     this.boxes = measures.map((measure) => {
       const chords = cifra.chords.filter((c) => c.measure === measure.index);
       const slots = slotsOf(beatsOf[measure.index], chords);

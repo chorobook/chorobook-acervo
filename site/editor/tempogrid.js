@@ -7,6 +7,7 @@
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { Stepper } from './stepper.js';
+import { Reclick } from './reclick.js';
 
 /** Pixels por segundo com zoom 1×. */
 const BASE_PX_PER_SECOND = 60;
@@ -30,8 +31,6 @@ function node(tag, className, parent, text = '') {
   return element;
 }
 
-/** Quanto esperar por um segundo clique antes de tirar a seleção. */
-const DOUBLE_CLICK_MS = 300;
 /** A folga, em px, em volta do andamento escrito para o clique duplo abrir o campo. */
 const TEMPO_TEXT_PAD = 6;
 
@@ -50,6 +49,10 @@ export class TempoGrid {
     this.onTempo = onTempo;
     this.onAddEnd = onAddEnd;
     this.onLocked = onLocked;
+    this.reclick = new Reclick(() => {
+      this.anchor = null;
+      this.onSelect(null, null);
+    });
     this.limits = limits;
     /** O compasso com o andamento aberto para escrever, ou null. */
     this.editing = null;
@@ -144,17 +147,7 @@ export class TempoGrid {
       this.onMenu(event.clientX, event.clientY);
     });
     // Pelo teclado (Enter num compasso): seleciona só ele.
-    // A seleção sai só se o clique não virar duplo: o duplo abre o andamento no compasso, e tirar
-    // a barra da seleção no meio dele mexeria a página sob o segundo clique.
-    this.cells.addEventListener('click', () => {
-      if (!this.unselecting) return;
-      this.unselecting = false;
-      clearTimeout(this.unselectTimer);
-      this.unselectTimer = setTimeout(() => {
-        this.anchor = null;
-        this.onSelect(null, null);
-      }, DOUBLE_CLICK_MS);
-    });
+    this.cells.addEventListener('click', () => this.reclick.click());
     this.cells.addEventListener('click', (event) => {
       const index = Number(event.target.closest('.cell')?.dataset.index);
       if (event.detail === 0 && Number.isInteger(index)) this.pick(index);
@@ -165,7 +158,7 @@ export class TempoGrid {
       if (event.target.closest('.cell-edit, .cell-add')) return;
       const index = this.measureAt(event.clientX);
       if (index === null || !this.onTempoText(index, event)) return;
-      clearTimeout(this.unselectTimer);
+      this.reclick.cancel();
       this.startEdit(index);
     });
   }
@@ -232,9 +225,7 @@ export class TempoGrid {
   pressCell(event) {
     const index = Number(event.target.closest('.cell')?.dataset.index);
     if (!Number.isInteger(index) || event.button !== 0) return;
-    // Clicar de novo no único compasso selecionado tira a seleção, no clique (ver o 'click').
-    this.unselecting = !event.shiftKey && this.selection?.from === index && this.selection?.to === index;
-    if (this.unselecting) return;
+    if (this.reclick.press(index, this.selection, event)) return;
     this.selecting = true;
     this.cells.setPointerCapture?.(event.pointerId);
     if (event.shiftKey && this.anchor !== null) this.extendTo(index);
