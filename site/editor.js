@@ -1198,9 +1198,16 @@ function editSelection(result, note, index = doc.current) {
     renderSelection();
     return;
   }
-  const { model } = doc.songs[index];
-  view.selNote = note;
-  change({ timing: result, model: model && { ...model, estimated: [] } }, '', index);
+  const { model, range } = doc.songs[index];
+  // Esticar para a esquerda (presa a um travado) pode fazer a música começar antes do trecho.
+  const from = Math.floor(result.beats[0] * 10) / 10;
+  const earlier = range && from < range.from;
+  if (earlier && !fitsBetween(doc.songs, index, { ...range, from }, videoDuration())) {
+    editSelection({ error: 'Não cabe: a música passaria a começar dentro da música anterior ou antes do vídeo.' }, note, index);
+    return;
+  }
+  view.selNote = earlier ? `${note} A música agora começa em ${formatClock(from, 1)}.` : note;
+  change({ timing: result, model: model && { ...model, estimated: [] }, range: earlier ? { ...range, from } : null }, '', index);
 }
 
 const selected = () => ({ ...view.sel, timing: song().timing });
