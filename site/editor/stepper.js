@@ -1,6 +1,8 @@
 // Campo de andamento com duas setas pequenas, uma sobre a outra: cada clique soma ou tira 1 (com
 // Shift, 5); as setas do teclado fazem o mesmo. Cliques seguidos viram uma mudança só (aplicada um
-// pouco depois do último); Enter ou sair do campo aplica na hora e fecha (onClose).
+// pouco depois do último); Enter ou sair do campo aplica na hora e fecha (onClose). Sem `auto`
+// (vários compassos de uma vez), só Enter (ou o Aplicar de fora, com commit) aplica: as setas só
+// mudam o número, que fica até aplicar ou até mostrar outro valor (set).
 
 import { icon } from './icons.js';
 
@@ -21,6 +23,8 @@ export class Stepper {
     this.options = { onCommit, onClose, min, max, step, bigStep, delay };
     this.committed = input.value;
     this.timer = null;
+    /** Aplicar sozinho (setas e sair do campo) ou só no Enter. */
+    this.auto = true;
     this.root = document.createElement('span');
     this.root.className = 'stepper';
     input.replaceWith(this.root);
@@ -31,7 +35,7 @@ export class Stepper {
     input.addEventListener('keydown', (event) => this.onKey(event));
     this.root.addEventListener('focusout', (event) => {
       if (this.root.contains(event.relatedTarget)) return;
-      this.commit();
+      if (this.auto) this.commit();
       this.options.onClose();
     });
   }
@@ -71,6 +75,7 @@ export class Stepper {
     const value = stepValue(this.input.value || this.committed, sign * (big ? bigStep : step), { min, max });
     if (value === null) return;
     this.input.value = String(value);
+    if (!this.auto) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.commit(), delay);
   }
@@ -96,9 +101,14 @@ export class Stepper {
     return this.timer !== null || this.input.value.trim() !== this.committed.trim();
   }
 
-  /** Mostra um valor sem aplicar (o da seleção nova); não troca um valor ainda não aplicado. Diz se trocou. */
+  /**
+   * Mostra um valor sem aplicar (o da seleção nova). Com `auto`, não troca um valor ainda não
+   * aplicado (ele vai ser aplicado); sem, descarta. Diz se trocou.
+   */
   set(text) {
-    if (this.dirty) return false;
+    if (this.auto && this.dirty) return false;
+    clearTimeout(this.timer);
+    this.timer = null;
     this.committed = text;
     this.input.value = text;
     return true;
