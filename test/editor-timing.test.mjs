@@ -6,11 +6,16 @@ import { History } from '../site/editor/history.js';
 import {
   averageBpm,
   doubtful,
+  firstMeasureTime,
+  heardBeats,
+  measureAt,
+  measureStatus,
   measuresOf,
   newModel,
   place,
   placeAndRepair,
   repairDoubtful,
+  startAt,
   withFactor,
   withPickup,
   withShift,
@@ -107,6 +112,48 @@ test('÷2, ×2, compasso, anacruse e sincronia', () => {
   assert.equal(place(later.model, '2/4').timing.beats[0], 10.01);
 });
 
+test('situação dos compassos, batidas ouvidas, agulha e começa aqui', () => {
+  const { timing, model } = placeAndRepair(newModel(bridgeResult()), '2/4');
+  const count = measuresOf(timing).filter((m) => m.index >= 0).length;
+  assert.deepEqual(measureStatus(timing, model), Array(count).fill('ok'));
+  const moved = (ms) => ({ ...timing, beats: timing.beats.map((b) => round(b + ms / 1000)) });
+  assert.equal(measureStatus(moved(80), model)[3], 'near');
+  assert.equal(measureStatus(moved(200), model)[3], 'off');
+  assert.equal(measureStatus(timing, model, [3])[3], 'off', 'em dúvida conta como fora');
+  assert.deepEqual(measureStatus(timing, null), Array(count).fill('unknown'));
+  // Deslocar tudo pelo editor leva junto as batidas ouvidas: continua alinhado.
+  const shifted = withShift(model, timing, 100);
+  assert.deepEqual(measureStatus(shifted.timing, shifted.model), Array(count).fill('ok'));
+
+  const heard = heardBeats(shifted.model);
+  assert.equal(heard.length, BEATS.length);
+  assert.deepEqual(heard[0], { time: 10.1, down: false });
+  assert.deepEqual(heard[1], { time: 10.6, down: true });
+  assert.deepEqual(heardBeats(null), []);
+
+  assert.equal(measureAt(timing, 10.2), -1, 'anacruse');
+  assert.equal(measureAt(timing, 10.7), 0);
+  assert.equal(measureAt(timing, 11.6), 1);
+  assert.equal(measureAt(timing, 5), null);
+
+  assert.equal(firstMeasureTime(timing), 10.5);
+  const started = startAt(model, timing, 10.53);
+  assert.equal(firstMeasureTime(started.timing), 10.53);
+  assert.equal(started.model.shift, 0.03);
+});
+
+test('sem o resultado do modelo (vindo do acervo), os ajustes da grade seguem', () => {
+  const { timing } = placeAndRepair(newModel(bridgeResult()), '2/4');
+  assert.deepEqual(doubtful(timing, null), []);
+  const shifted = withShift(null, timing, -10);
+  assert.equal(shifted.model, null);
+  assert.equal(shifted.timing.beats[0], 9.99);
+  const pickup = withPickup(null, timing, -1);
+  assert.equal(pickup.model, null);
+  assert.equal(pickup.timing.pickupBeats, 0);
+  assert.equal(startAt(null, timing, 11).timing.beats[1], 11);
+});
+
 test('desfazer guarda os estados até o limite', () => {
   const history = new History(2);
   assert.equal(history.canUndo, false);
@@ -123,23 +170,33 @@ test('rascunho: salva, lê, recusa formato velho e apaga', () => {
   const data = new Map();
   const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
   const { timing, model } = placeAndRepair(newModel(bridgeResult()), '2/4');
-  assert.equal(saveDraft(storage, 'z6nA_gmZcSM', { title: 'Ingênuo', timing, model }), true);
+  const range = { from: 10, to: 40 };
+  assert.ok(saveDraft(storage, 'z6nA_gmZcSM', { title: 'Ingênuo', range, timing, model, completed: ['tempo'] }));
   const draft = loadDraft(storage, 'z6nA_gmZcSM');
   assert.equal(draft.title, 'Ingênuo');
+  assert.deepEqual(draft.range, range);
   assert.deepEqual(draft.timing, timing);
+  assert.deepEqual(draft.completed, ['tempo']);
+  assert.equal(draft.timeSignature, '2/4');
   // O modelo lido do rascunho continua servindo para os encaixes.
   assert.deepEqual(place(draft.model, '2/4').timing, place(model, '2/4').timing);
   assert.equal(loadDraft(storage, 'outro_video'), null);
+
+  // Só o trecho, antes de calcular.
+  saveDraft(storage, 'so_trecho', { title: '', range, timeSignature: '3/4' });
+  assert.deepEqual(loadDraft(storage, 'so_trecho'), { savedAt: loadDraft(storage, 'so_trecho').savedAt, title: '', range, timeSignature: '3/4', timing: null, model: null, completed: [] });
 
   data.set('chorobook-editor:velho', JSON.stringify({ version: 0, timing, model }));
   assert.equal(loadDraft(storage, 'velho'), null);
   data.set('chorobook-editor:quebrado', '{');
   assert.equal(loadDraft(storage, 'quebrado'), null);
+  data.set('chorobook-editor:torto', JSON.stringify({ version: 1, timing: { beats: 'x' } }));
+  assert.equal(loadDraft(storage, 'torto'), null);
 
   removeDraft(storage, 'z6nA_gmZcSM');
   assert.equal(loadDraft(storage, 'z6nA_gmZcSM'), null);
   const full = { ...storage, setItem: () => { throw new Error('cheio'); } };
-  assert.equal(saveDraft(full, 'x', { title: '', timing, model }), false);
+  assert.equal(saveDraft(full, 'x', { title: '', timing, model }), null);
 });
 
 test('documento no formato do acervo', () => {

@@ -10,6 +10,9 @@
 //   - shift: ajuste de sincronia em segundos;
 //   - estimated: compassos que ficaram estimados pelos vizinhos depois do conserto.
 // `timing`: a parte do documento que sai daqui. { timeSignature, beats, pickupBeats }
+//
+// Um documento importado do acervo não tem `model` (null): dá para mudar o tempo 1 e a sincronia,
+// mas não refazer o encaixe nem consertar trechos.
 
 import {
   beatsPerMeasure,
@@ -22,6 +25,7 @@ import {
   measureCount,
   regionsOf,
   repairRange,
+  positionInGrid,
   shiftAnalysis,
   tempoMarks,
   timeOfMeasure,
@@ -73,6 +77,7 @@ export function place(model, timeSignature) {
  * segurança (menos os já estimados) ou um intervalo foge do andamento.
  */
 export function doubtful(timing, model) {
+  if (!model) return [];
   const { beats, beatsPerMeasure: perMeasure, pickupBeats } = gridOf(timing);
   const analysis = analysisOf(model);
   const found = new Set(doubtfulMeasures(beats, analysis.downbeats, perMeasure, pickupBeats));
@@ -138,7 +143,7 @@ export function withTimeSignature(model, timeSignature) {
 export function withShift(model, timing, deltaMs) {
   const delta = deltaMs / 1000;
   return {
-    model: { ...model, shift: roundTime(model.shift + delta) },
+    model: model && { ...model, shift: roundTime(model.shift + delta) },
     timing: { ...timing, beats: timing.beats.map((b) => roundTime(b + delta)) },
   };
 }
@@ -148,7 +153,7 @@ export function withPickup(model, timing, delta) {
   const max = beatsPerMeasure(timing.timeSignature) - 1;
   const pickupBeats = Math.max(0, Math.min(max, timing.pickupBeats + delta));
   if (pickupBeats === timing.pickupBeats) return null;
-  return { model: { ...model, estimated: [] }, timing: { ...timing, pickupBeats } };
+  return { model: model && { ...model, estimated: [] }, timing: { ...timing, pickupBeats } };
 }
 
 /** Andamento médio, do primeiro ao último tempo. */
@@ -162,8 +167,8 @@ function endOfBeats(beats) {
 }
 
 /**
- * Os compassos para desenhar: onde começam e terminam, os tempos de cada um, o ♩ só quando muda
- * e se está em dúvida. A anacruse, se houver, vem como compasso -1.
+ * Os compassos para desenhar: onde começam e terminam, os tempos de cada um, o andamento (`rawBpm`),
+ * o ♩ a mostrar só quando muda (`bpm`) e se está em dúvida. A anacruse, se houver, vem como compasso -1.
  */
 export function measuresOf(timing, doubts = []) {
   const grid = gridOf(timing);
@@ -175,7 +180,7 @@ export function measuresOf(timing, doubts = []) {
   const measures = [];
   if (grid.pickupBeats > 0) {
     const beats = grid.beats.slice(0, grid.pickupBeats);
-    measures.push({ index: -1, start: beats[0], end: timeOfMeasure(0, grid), beats, bpm: null, doubtful: false });
+    measures.push({ index: -1, start: beats[0], end: timeOfMeasure(0, grid), beats, bpm: null, rawBpm: null, doubtful: false });
   }
   for (let m = 0; m < count; m++) {
     const first = grid.pickupBeats + m * grid.beatsPerMeasure;
@@ -187,8 +192,66 @@ export function measuresOf(timing, doubts = []) {
       end,
       beats: grid.beats.slice(first, first + grid.beatsPerMeasure),
       bpm: marks[m],
+      rawBpm: bpms[m],
       doubtful: doubtSet.has(m),
     });
   }
   return measures;
+}
+
+/** Até onde um tempo 1 da grade pode ficar do ouvido pelo modelo e ainda contar como alinhado. */
+const ALIGNED_SECONDS = 0.04;
+/** E como perto (borda âmbar); além disso, fora (vermelha). */
+const NEAR_SECONDS = 0.12;
+
+/** Distância de `time` ao valor mais próximo de uma lista crescente. */
+function distanceToNearest(sorted, time) {
+  let best = Number.POSITIVE_INFINITY;
+  for (const value of sorted) {
+    const distance = Math.abs(value - time);
+    if (distance < best) best = distance;
+    else if (value > time) break;
+  }
+  return best;
+}
+
+/**
+ * Situação de cada compasso, como a borda no protótipo: 'ok' (alinhado com um tempo 1 ouvido),
+ * 'near', 'off' ou, sem resultado do modelo (documento importado), 'unknown'. Em dúvida é 'off'.
+ */
+export function measureStatus(timing, model, doubts = []) {
+  const grid = gridOf(timing);
+  const count = measureCount(grid);
+  if (!model) return Array(count).fill('unknown');
+  const downbeats = analysisOf(model).downbeats;
+  const doubtSet = new Set(doubts);
+  return Array.from({ length: count }, (_, m) => {
+    if (doubtSet.has(m)) return 'off';
+    const distance = distanceToNearest(downbeats, timeOfMeasure(m, grid));
+    return distance <= ALIGNED_SECONDS ? 'ok' : distance <= NEAR_SECONDS ? 'near' : 'off';
+  });
+}
+
+/** As batidas que o modelo ouviu (com a sincronia), marcando os tempos 1. */
+export function heardBeats(model) {
+  if (!model) return [];
+  const downs = new Set(model.result.downbeats);
+  return model.result.beats.map((time) => ({ time: roundTime(time + model.shift), down: downs.has(time) }));
+}
+
+/** Em que compasso (a partir de 0) cai o instante; -1 na anacruse, null fora dos tempos. */
+export function measureAt(timing, time) {
+  return positionInGrid(time, gridOf(timing))?.measure ?? null;
+}
+
+/** O compasso 1 passa a começar em `time`, sem mudar o andamento: todos os tempos andam juntos. */
+export function startAt(model, timing, time) {
+  const first = timeOfMeasure(0, gridOf(timing));
+  if (first === null) return null;
+  return withShift(model, timing, Math.round((time - first) * 1000));
+}
+
+/** Onde começa o compasso 1. */
+export function firstMeasureTime(timing) {
+  return timeOfMeasure(0, gridOf(timing));
 }

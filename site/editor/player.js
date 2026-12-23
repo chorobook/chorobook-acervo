@@ -29,6 +29,7 @@ export class Player {
     this.time = 0;
     this.duration = null;
     this.title = '';
+    this.rate = 1;
     this.started = false;
   }
 
@@ -57,6 +58,10 @@ export class Player {
     this.command('seekTo', [seconds, true]);
   }
 
+  setRate(rate) {
+    this.command('setPlaybackRate', [rate]);
+  }
+
   get playing() {
     return this.state === PLAYING;
   }
@@ -76,6 +81,7 @@ export class Player {
       this.ready = true;
       if (typeof info.currentTime === 'number') this.time = info.currentTime;
       if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
+      if (typeof info.playbackRate === 'number') this.rate = info.playbackRate;
       if (typeof info.videoData?.title === 'string' && info.videoData.title) this.title = info.videoData.title;
       if (typeof info.playerState === 'number') {
         this.state = info.playerState;
