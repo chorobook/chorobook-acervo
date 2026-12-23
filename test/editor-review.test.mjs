@@ -51,7 +51,7 @@ test('revisão: pontos das cifras', () => {
 });
 
 test('revisão: a música em leitura', () => {
-  const cifra = { parts: [{ label: 'A', startMeasure: 1 }, { label: 'B', startMeasure: 4 }], chords: [chord(1, 0, 'Dm'), chord(1, 1, 'A7')], endings: [{ measure: 2, number: 1 }, { measure: 3, number: 1 }] };
+  const cifra = { parts: [{ label: 'A', startMeasure: 1 }, { label: 'B', startMeasure: 4 }], chords: [chord(1, 0, 'Dm'), chord(1, 1, 'A7'), chord(2, 0, 'Dm'), chord(2, 1, 'A7'), chord(4, 0, 'Dm'), chord(4, 1, 'A7')], endings: [{ measure: 2, number: 1 }, { measure: 3, number: 1 }] };
   const t = timing({ meterChanges: [{ measure: 6, timeSignature: '3/4' }], freeMeasures: [4], count: 6 });
   t.beats = [...t.beats, round(t.beats.at(-1) + 0.5), round(t.beats.at(-1) + 1)];
   const lines = readingLines({ timing: t, cifra });
@@ -68,6 +68,8 @@ test('revisão: a música em leitura', () => {
   assert.deepEqual(bars.map((b) => [b.ending, b.endingStart]).slice(1, 4), [[0, false], [1, true], [1, false]]);
   assert.equal(bars[0].bpm, 120);
   assert.equal(bars[2].bpm, null, 'o mesmo andamento não se repete');
+  assert.deepEqual(bars.map((b) => b.barline), ['double', null, null, 'double', null, null, 'final'], 'dupla onde a parte muda, final no fim');
+  assert.deepEqual(bars.map((b) => b.repeat), [false, false, true, false, false, false, false], '% só repetindo na mesma linha');
   // Sem cifra: uma linha por fórmula.
   assert.deepEqual(readingLines({ timing: t, cifra: null }).map((l) => l.label), ['2/4', '3/4']);
 });

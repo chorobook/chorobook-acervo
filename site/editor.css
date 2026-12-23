@@ -1838,6 +1838,33 @@ input:focus-visible,
   color: var(--ground);
 }
 
+/* Barra dupla onde a parte muda e final (fina e grossa) no fim, como nas partituras. */
+.rbar--double,
+.rbar--final {
+  border-right-color: var(--soft);
+}
+
+.rbar--final {
+  border-right-width: 4px;
+}
+
+.rbar--double::after,
+.rbar--final::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 1px;
+  background: var(--soft);
+}
+
+.rbar__chords--repeat {
+  justify-content: center;
+  font: 700 20px/1 Georgia, 'Times New Roman', serif;
+  opacity: 0.85;
+}
+
 .rbar__bracket {
   position: absolute;
   top: 1px;
@@ -2049,6 +2076,26 @@ input:focus-visible,
 .cbar__sig--free {
   font-size: 12px;
   font-style: italic;
+}
+
+.ltrack .cbar--double,
+.ltrack .cbar--final {
+  border-right: 1px solid var(--text);
+}
+
+.ltrack .cbar--final {
+  border-right-width: 4px;
+}
+
+.ltrack .cbar--double::after,
+.ltrack .cbar--final::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 1px;
+  background: var(--text);
 }
 
 .ltrack .cbar:hover {
