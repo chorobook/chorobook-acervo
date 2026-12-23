@@ -1,0 +1,269 @@
+/* Gerado pela extensão (npm run acervo:schema). Não edite à mão. */
+/* A música em leitura, comum à faixa da extensão e ao editor do acervo (que a recebe em
+   site/vendor/reading.css pelo npm run acervo:schema). Prefixo cby- para não colidir com o YouTube.
+   A classe cby-reading traz as cores; quem usa ajusta a altura da grade com --cby-sheet-height. */
+.cby-reading {
+  --cby-ground: #1f1b16;
+  --cby-inset: #16130f;
+  --cby-raised: #3a332a;
+  --cby-edge: #4a4136;
+  --cby-text: #f5efe6;
+  --cby-soft: #d9cfc0;
+  --cby-muted: #a59c8f;
+  --cby-accent: #e0a458;
+}
+
+/* A cor de cada parte */
+.cby-reading [data-part='A'] { --cby-part: #e0a458; }
+.cby-reading [data-part='B'] { --cby-part: #6fb3d2; }
+.cby-reading [data-part='C'] { --cby-part: #9ccf7a; }
+.cby-reading [data-part='D'] { --cby-part: #c9a0e8; }
+.cby-reading [data-part='E'] { --cby-part: #e57a6e; }
+.cby-reading [data-part='Intro'] { --cby-part: #bfae8a; }
+.cby-reading [data-part='Coda'] { --cby-part: #d98fb0; }
+.cby-reading [data-part='other'] { --cby-part: #d9cfc0; }
+
+/* Grade: uma linha por parte, 8 compassos por linha */
+.cby-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: var(--cby-sheet-height, 320px);
+  overflow: auto;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--cby-inset);
+}
+
+.cby-sheet__form {
+  margin: 0;
+  font-size: 13px;
+  color: var(--cby-soft);
+}
+
+.cby-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.cby-row__label {
+  flex: 0 0 56px;
+  padding-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cby-part, #6f665a);
+}
+
+.cby-row[data-part='other'] .cby-row__label {
+  color: var(--cby-muted);
+}
+
+.cby-row__bars {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  row-gap: 6px;
+  border-left: 3px solid var(--cby-part, #6f665a);
+}
+
+.cby-row--ref .cby-row__label {
+  padding-top: 0;
+  align-self: center;
+}
+
+.cby-row__ref {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px dashed var(--cby-part, var(--cby-edge));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cby-soft);
+  font: italic 13px Roboto, Arial, sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cby-row--current .cby-row__ref {
+  border-style: solid;
+  background: var(--cby-accent);
+  color: var(--cby-ground);
+}
+
+.cby-cell {
+  position: relative;
+  min-width: 0;
+  height: 62px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--cby-edge);
+  background: transparent;
+  color: var(--cby-text);
+  display: flex;
+  align-items: stretch;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cby-cell--current {
+  background: var(--cby-accent);
+  color: var(--cby-ground);
+}
+
+.cby-cell--double,
+.cby-cell--final {
+  border-right-color: var(--cby-soft);
+}
+
+.cby-cell--final {
+  border-right-width: 4px;
+}
+
+.cby-cell--double::after,
+.cby-cell--final::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 3px;
+  width: 1px;
+  background: var(--cby-soft);
+}
+
+/* Ritornelo: barra grossa e fina com dois pontos */
+.cby-cell--repeat-start {
+  border-left: 4px solid var(--cby-soft);
+}
+
+.cby-cell--repeat-end {
+  border-right: 4px solid var(--cby-soft);
+}
+
+.cby-cell--repeat-start::before,
+.cby-cell--repeat-end::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 8px);
+  width: 4px;
+  height: 16px;
+  background: radial-gradient(circle, var(--cby-soft) 2px, transparent 2.5px) 0 0 / 4px 8px repeat-y;
+}
+
+.cby-cell--repeat-start::before {
+  left: 3px;
+}
+
+.cby-cell--repeat-start .cby-cell__meter {
+  padding-left: 12px;
+}
+
+.cby-cell--repeat-end::after {
+  right: 3px;
+}
+
+.cby-cell__bracket {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  right: 1px;
+  height: 8px;
+  border-top: 2px solid currentColor;
+}
+
+.cby-cell__bracket--start {
+  border-left: 2px solid currentColor;
+}
+
+.cby-cell__meter {
+  flex: none;
+  padding: 0 4px 0 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font: 700 22px/0.92 Georgia, 'Times New Roman', serif;
+  color: var(--cby-accent);
+}
+
+.cby-cell--current .cby-cell__meter {
+  color: var(--cby-ground);
+}
+
+.cby-cell__meter--free {
+  font-size: 12px;
+}
+
+.cby-cell__body {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 8px 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.cby-cell__ending {
+  height: 11px;
+  font-size: 10px;
+  line-height: 11px;
+}
+
+.cby-cell__chords {
+  align-self: stretch;
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  font: 700 15px/1.2 Georgia, 'Times New Roman', serif;
+}
+
+.cby-cell__chord {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.cby-cell__chord:not(:empty) {
+  min-width: max-content;
+}
+
+/* Mais de um acorde: fonte menor e, se ainda não couber, quebra em duas linhas. */
+.cby-cell__chords--many {
+  flex-wrap: wrap;
+  row-gap: 0;
+  font-size: 13px;
+  line-height: 1.05;
+}
+
+.cby-cell__chords--empty {
+  opacity: 0.4;
+  font-weight: 400;
+}
+
+.cby-cell__chords--repeat {
+  justify-content: center;
+  font-size: 20px;
+  opacity: 0.85;
+}
+
+.cby-cell__foot {
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+}
+
+.cby-cell__bpm {
+  opacity: 0.7;
+}
+
+.cby-cell__num {
+  font-size: 9px;
+  opacity: 0.55;
+}
