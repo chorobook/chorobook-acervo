@@ -31,6 +31,7 @@ import { icon, placeIcons } from './editor/icons.js';
 import { ContextMenu } from './editor/menu.js';
 import { META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
+import { ReviewTrack } from './editor/reviewtrack.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
@@ -180,6 +181,10 @@ const ui = {
   rGate: byId('r-gate'),
   rArea: byId('r-area'),
   rStats: byId('r-stats'),
+  rViews: byId('r-views'),
+  rViewHint: byId('r-view-hint'),
+  rSheet: byId('r-sheet'),
+  rTrack: byId('r-track'),
   rIssues: byId('r-issues'),
   rIssuesTitle: byId('r-issues-title'),
   rIssueList: byId('r-issue-list'),
@@ -245,6 +250,7 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
 });
 const menu = new ContextMenu();
 const reviewSheet = new ReviewSheet(byId('r-sheet'), { onSeek: (time) => player.seek(time) });
+const reviewTrack = new ReviewTrack(byId('r-track'), { onSeek: (time) => player.seek(time) });
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
   onStart: () => player.seek(span().from),
@@ -292,7 +298,11 @@ const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: nu
  */
 const cview = { sel: null, part: null, editing: false, clip: null, source: null, note: '', beatsOf: [] };
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
-const rview = { tried: false };
+const rview = { tried: false, view: 'grid' };
+const VIEW_HINTS = {
+  grid: 'Clique num compasso para pôr a agulha nele. Tocando, o compasso da agulha acende.',
+  linear: 'Como na extensão, embaixo do vídeo no YouTube: a trilha anda sob a agulha. Clique num compasso para ir até ele.',
+};
 /** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
 let job = null;
 let handshake = 0;
@@ -796,6 +806,7 @@ function frame() {
       metronome.tick({ time, rate: bridgeTime?.rate ?? player.rate, playing, beats: grid.beats, kindOf: (i) => beatKind(i, grid) });
       if (song().cifra) followCifra(time, playing, grid);
       reviewSheet.follow(time);
+      reviewTrack.follow(positionInGrid(time, grid));
     }
   }
   requestAnimationFrame(frame);
@@ -1471,8 +1482,8 @@ function renderReview() {
   }
   const doubts = doubtful(timing, model);
   const { stats, issues } = reviewOf(current, doc.transcriber, measureStatus(timing, model, doubts));
+  renderReviewView(readingLines(current));
   ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
-  reviewSheet.render(readingLines(current));
   renderIssues(issues);
   const names = Object.fromEntries(META_FIELDS);
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
@@ -1485,6 +1496,16 @@ function renderReview() {
         : 'Tudo certo para concluir.';
   const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
   panels.set('revisao', { done, summary: `${nameOf(doc.current)} · ${done ? 'concluída · ' : ''}${stats.slice(0, 2).join(' · ')} · ${open}` });
+}
+
+/** A folha em grade ou a trilha linear, só a que está à vista. */
+function renderReviewView(lines) {
+  const linear = rview.view === 'linear';
+  for (const button of ui.rViews.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.view === rview.view));
+  ui.rViewHint.textContent = VIEW_HINTS[rview.view];
+  ui.rSheet.hidden = linear;
+  ui.rTrack.hidden = !linear;
+  (linear ? reviewTrack : reviewSheet).render(lines);
 }
 
 function renderIssues(issues) {
@@ -1526,6 +1547,12 @@ function goToIssue({ where, from, to }) {
   document.querySelector(`[data-panel="${panel}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+ui.rViews.addEventListener('click', (event) => {
+  const view = event.target.closest('button')?.dataset.view;
+  if (!view || view === rview.view) return;
+  rview.view = view;
+  renderReview();
+});
 ui.rArtist.addEventListener('change', () => updateSong({ artist: ui.rArtist.value.trim() }));
 ui.rKey.addEventListener('change', () => {
   const key = normalizeKey(ui.rKey.value);

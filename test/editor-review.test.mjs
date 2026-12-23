@@ -63,6 +63,8 @@ test('revisão: a música em leitura', () => {
   const bars = lines.flatMap((l) => l.bars);
   assert.deepEqual(bars.map((b) => b.meter), ['2/4', null, null, null, 'livre', '2/4', '3/4']);
   assert.equal(bars[1].chords, 'Dm A7');
+  assert.deepEqual([bars[1].beats, bars[1].marks], [2, [{ beat: 0, name: 'Dm' }, { beat: 1, name: 'A7' }]], 'cada acorde com o seu tempo');
+  assert.deepEqual(bars.at(-1).beats, 3);
   assert.deepEqual(bars.map((b) => [b.ending, b.endingStart]).slice(1, 4), [[0, false], [1, true], [1, false]]);
   assert.equal(bars[0].bpm, 120);
   assert.equal(bars[2].bpm, null, 'o mesmo andamento não se repete');

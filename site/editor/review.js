@@ -140,12 +140,14 @@ export function reviewOf({ timing, cifra }, transcriber, statuses) {
 /**
  * A música em leitura: uma linha por parte (sem cifra, por trecho de mesma fórmula). Cada compasso:
  * { index, start, chords, bpm (o ♩ só onde muda), meter (onde começa, muda, é livre ou volta de um
- * livre), ending e endingStart (a casa e se ela começa ali) }.
+ * livre), ending e endingStart (a casa e se ela começa ali), beats e marks (os acordes com o tempo
+ * em que caem, para a trilha linear) }.
  */
 export function readingLines({ timing, cifra }) {
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
   const count = measures.length;
-  const texts = cifra ? chordTexts(cifra, measureBeats(timing)) : [];
+  const beatsOf = measureBeats(timing);
+  const texts = cifra ? chordTexts(cifra, beatsOf) : [];
   const parts = cifra ? partsOf(cifra, count) : [];
   const runs = meterRuns(timing, count);
   const endingAt = (m) => cifra?.endings.find((e) => e.measure === m)?.number ?? 0;
@@ -172,6 +174,8 @@ export function readingLines({ timing, cifra }) {
       meter: !showMeter ? null : measure.free ? 'livre' : meterAt(timing, m),
       ending,
       endingStart: ending > 0 && endingAt(m - 1) !== ending,
+      beats: beatsOf[m],
+      marks: (cifra?.chords ?? []).filter((c) => c.measure === m).map(({ beat, name }) => ({ beat, name })),
     });
   });
   return lines.map(({ key, ...line }) => line);
