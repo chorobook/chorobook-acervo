@@ -155,7 +155,6 @@ const ui = {
   selMeters: byId('sel-meters'),
   selFree: byId('sel-free'),
   selDelete: byId('sel-delete'),
-  selAddEnd: byId('sel-add-end'),
   selScope: byId('sel-scope'),
   cGate: byId('c-gate'),
   cArea: byId('c-area'),
@@ -258,6 +257,7 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onSelect: (from, to) => select({ from, to }),
   onMenu: (x, y) => tempoMenu(x, y),
   onTempo: (text) => applyBpm(text, view.sel),
+  onAddEnd: () => addMeasureAtEnd(),
   limits: { min: MIN_BPM, max: MAX_BPM },
 });
 /**
@@ -532,12 +532,15 @@ function updateSong(changes, message = '', index = doc.current) {
   save(message);
 }
 
-/** Uma mudança nos tempos ({ timing, model }) que dá para desfazer; null não muda nada. */
+/**
+ * Uma mudança nos tempos ({ timing, model }) que dá para desfazer; null não muda nada. Com `range`,
+ * o trecho muda junto e o Desfazer o devolve.
+ */
 function change(next, message = '', index = doc.current) {
   if (!next) return;
-  const { timing, model } = doc.songs[index];
-  if (timing) history.push({ index, timing, model });
-  updateSong({ timing: next.timing, model: next.model, timeSignature: next.timing.timeSignature }, message, index);
+  const { timing, model, range } = doc.songs[index];
+  if (timing) history.push({ index, timing, model, ...(next.range && { range }) });
+  updateSong({ timing: next.timing, model: next.model, timeSignature: next.timing.timeSignature, ...(next.range && { range: next.range }) }, message, index);
 }
 
 /** Desfaz a última mudança, nos tempos ou nas cifras ({ index, cifra }), da música a que ela pertence. */
@@ -558,7 +561,8 @@ function undo() {
     cview.note = 'Desfeito nas cifras.';
     updateSong({ cifra: previous.cifra });
   } else {
-    updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature }, 'Desfeito.');
+    const range = previous.range && { range: previous.range };
+    updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature, ...range }, 'Desfeito.');
   }
 }
 
@@ -787,7 +791,6 @@ const SCOPE = {
   meter: (sel) => `Fórmula a partir do compasso ${sel.from + 1}, até a próxima mudança; os compassos dali se reagrupam.`,
   free: () => 'Livre: sem andamento e sem metrônomo; contam só o início e o fim (fermata, cadência, breque).',
   delete: () => 'Apagar: tira os tempos destes compassos da grade (só no começo ou no fim da música).',
-  addEnd: () => '+ compasso no fim: mais um compasso depois do último, no andamento e na fórmula dele, sem ouvir de novo; o fim da música estica se precisar.',
 };
 
 /** A barra dos compassos selecionados. */
@@ -831,8 +834,6 @@ function renderSelection(scope = null) {
   ui.selFree.setAttribute('aria-pressed', String(free));
   ui.selDelete.textContent = sel.from === sel.to ? 'Apagar compasso' : 'Apagar compassos';
   ui.selDelete.disabled = listening || !edge;
-  ui.selAddEnd.hidden = sel.to !== last;
-  ui.selAddEnd.disabled = listening;
   ui.selDelete.title = edge ? 'Tira os tempos destes compassos da grade (Delete)' : 'Só no começo ou no fim da música: no meio o som continua';
   ui.selScope.textContent = scope ? SCOPE[scope](sel, last) : view.selNote;
 }
@@ -1135,6 +1136,8 @@ function editSelection(result, note, index = doc.current) {
 }
 
 const selected = () => ({ ...view.sel, timing: song().timing });
+/** O índice do último compasso dos tempos dados (da música em edição, por padrão). */
+const lastMeasure = (timing = song().timing) => measuresOf(timing).filter((m) => m.index >= 0).length - 1;
 
 /** O andamento escrito (texto do campo) nos compassos `target` ({ from, to }). */
 function applyBpm(text, target) {
@@ -1148,24 +1151,30 @@ function applyBpm(text, target) {
 /** Um compasso depois do último, sem ouvir de novo; estica o fim da música se ele passar. */
 function addMeasureAtEnd() {
   const { timing, range } = song();
-  if (!timing || tempoDone()) return;
+  if (!timing || tempoDone() || job !== null) return;
+  // O aviso sai na barra da seleção: o último compasso fica selecionado.
+  const refuse = (text) => {
+    const last = lastMeasure();
+    select({ from: last, to: last });
+    editSelection({ error: text });
+  };
   const result = withMeasuresAtEnd(timing);
   if (result.error) {
-    editSelection(result);
+    refuse(result.error);
     return;
   }
   // O fim da música vai até onde o compasso novo termina, arredondado para cima em décimos.
   const to = Math.max(range.to, Math.ceil(result.end * 10) / 10);
   if (to > range.to && !fitsBetween(doc.songs, doc.current, { ...range, to }, videoDuration())) {
-    view.selNote = 'Não cabe mais um compasso: o vídeo acaba ou começa a próxima música logo depois. Nada mudou.';
-    renderSelection();
+    refuse('Não cabe mais um compasso: o vídeo acaba ou começa a próxima música logo depois.');
     return;
   }
-  const added = measuresOf(result.timing).filter((m) => m.index >= 0).length - 1;
+  const added = lastMeasure(result.timing);
+  const longer = to > range.to;
   view.sel = { from: added, to: added };
-  const longer = to > range.to ? ` A música agora termina em ${formatClock(to)}.` : '';
-  editSelection(result.timing, `Compasso ${added + 1} acrescentado no fim.${longer}`);
-  if (to > range.to) updateSong({ range: { ...range, to } });
+  view.selNote = `Compasso ${added + 1} acrescentado no fim.${longer ? ` A música agora termina em ${formatClock(to)}.` : ''}`;
+  const { model } = song();
+  change({ timing: result.timing, model: model && { ...model, estimated: [] }, range: longer ? { ...range, to } : null });
 }
 
 function deleteSelection() {
@@ -1217,7 +1226,6 @@ ui.selFree.addEventListener('click', () => {
   editSelection(result, on ? `${measuresText(from, to)} livre: sem andamento e sem metrônomo.` : `${measuresText(from, to)} deixou de ser livre.`);
 });
 ui.selDelete.addEventListener('click', deleteSelection);
-ui.selAddEnd.addEventListener('click', addMeasureAtEnd);
 // A linha de baixo da barra explica o botão em foco ou sob o mouse.
 for (const [control, scope] of [
   [ui.selApply, 'apply'],
@@ -1226,7 +1234,6 @@ for (const [control, scope] of [
   [ui.selMeters, 'meter'],
   [ui.selFree, 'free'],
   [ui.selDelete, 'delete'],
-  [ui.selAddEnd, 'addEnd'],
 ]) {
   for (const name of ['mouseenter', 'focusin']) control.addEventListener(name, () => renderSelection(scope));
   for (const name of ['mouseleave', 'focusout']) control.addEventListener(name, () => renderSelection());
@@ -1539,7 +1546,7 @@ function tempoMenu(x, y) {
     { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
     'sep',
     { label: sel.from === sel.to ? 'Apagar compasso' : 'Apagar compassos', key: 'Delete', run: deleteSelection, disabled: ui.selDelete.disabled, title: ui.selDelete.title },
-    ...(ui.selAddEnd.hidden ? [] : [{ label: '+ compasso no fim', run: addMeasureAtEnd, disabled: ui.selAddEnd.disabled, title: 'No andamento e na fórmula do último, sem ouvir de novo' }]),
+    ...(sel.to === lastMeasure() ? [{ label: '+ compasso no fim', run: addMeasureAtEnd, disabled: job !== null, title: 'No andamento e na fórmula do último, sem ouvir de novo' }] : []),
     'sep',
     { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
     { label: 'Tirar a seleção', key: 'Esc', run: clearSelection },

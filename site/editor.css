@@ -940,6 +940,27 @@ input:focus-visible,
   padding: 4px 3px;
 }
 
+.cell-add {
+  position: absolute;
+  top: 0;
+  height: 88px;
+  padding: 0;
+  border: 2px dashed var(--edge);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cell-add:hover,
+.cell-add:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .pickup {
   position: absolute;
   top: 20px;
