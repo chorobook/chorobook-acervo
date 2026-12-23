@@ -871,6 +871,13 @@ input:focus-visible,
   color: var(--ok);
 }
 
+/* Concluída, mas com dado faltando para enviar (os dados continuam editáveis). */
+.frozen--warn {
+  border-color: var(--accent);
+  background: rgb(224 164 88 / 0.08);
+  color: var(--accent);
+}
+
 .frozen__text {
   flex: 1 1 300px;
   font-size: 14px;
