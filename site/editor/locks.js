@@ -3,7 +3,9 @@
 // para ter testes.
 //
 // Uma mudança antes de um travado desloca os compassos seguintes; o travado volta ao lugar e o
-// compasso vizinho (o último não editado antes dele) estica ou encolhe para encaixar.
+// compasso vizinho (o último não editado antes dele) estica ou encolhe para encaixar. Sem vizinho e
+// sem travado antes (a intro toda editada, por exemplo), o trecho fica preso ao travado e estica ou
+// encolhe para a esquerda: a música passa a começar antes ou depois no vídeo.
 
 import { downbeatIndex, measureCount } from '../vendor/chorobook.js';
 import { gridOf } from './timing.js';
@@ -78,6 +80,7 @@ function fitSegment({ old, after, beats, grid, edited, locks }, anchor, lock, st
   const gap = old[start] - (after[start] - shift);
   if (Math.abs(gap) < EPSILON) return null;
   const neighbor = neighborOf(lock, Math.max(anchor, 0), grid, edited, locks);
+  if (neighbor === null && anchor < 0) return toTheLeft(beats, start, gap, lock);
   if (neighbor === null) {
     return error(`O compasso ${lock + 1} está travado e não há compasso sem mudança antes dele para encaixar. Deixe um entre a seleção e ele, ou destrave.`);
   }
@@ -88,6 +91,13 @@ function fitSegment({ old, after, beats, grid, edited, locks }, anchor, lock, st
   if (scale < MIN_SQUEEZE) return error(`O compasso ${neighbor + 1} ficaria curto demais para encaixar antes do ${lock + 1}, que está travado.`);
   for (let i = from + 1; i <= to; i++) beats[i] = roundTime(beats[from] + (beats[i] - beats[from]) * scale);
   for (let i = to + 1; i < start; i++) beats[i] = roundTime(beats[i] + gap);
+  return null;
+}
+
+/** Desloca tudo antes de `start` (anacruse incluída) para o trecho terminar no travado `lock`. */
+function toTheLeft(beats, start, gap, lock) {
+  if (beats[0] + gap < 0) return error(`Não cabe antes do compasso ${lock + 1}, que está travado: a música começaria antes do início do vídeo.`);
+  for (let i = 0; i < start; i++) beats[i] = roundTime(beats[i] + gap);
   return null;
 }
 
