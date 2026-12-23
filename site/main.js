@@ -1,99 +1,123 @@
-// Página do acervo: lê o índice, filtra e desenha a lista. Os filtros ficam no endereço, para
-// compartilhar uma busca.
+// Página do acervo: lê o índice, desenha os destaques e a lista (com busca, filtros, letra e
+// páginas) e põe a demonstração para andar. Os filtros ficam no endereço, para compartilhar uma busca.
+import { startDemo } from './demo.js';
+import { buildFeatured } from './featured.js';
 import { buildNews } from './news.js';
-import { select, valuesOf } from './search.js';
+import { lettersOf, namesText, pageOf, select, songName, valuesOf } from './search.js';
+
+/** Músicas por página da lista. */
+const PER_PAGE = 25;
+/** Com menos músicas que isto, a barra de A a Z não ajuda: fica escondida. */
+const LETTERS_FROM = 20;
 
 const byId = (id) => document.getElementById(id);
 const fields = { query: byId('query'), key: byId('key'), time: byId('time'), order: byId('order') };
 const status = byId('status');
 const list = byId('list');
 let charts = [];
+let letter = '';
+let page = 1;
 
 /** Os dados vêm de outras pessoas: entram sempre como texto, nunca como HTML. */
 function el(tag, className, text = '') {
   const node = document.createElement(tag);
-  node.className = className;
+  if (className) node.className = className;
   node.textContent = text;
   return node;
 }
 
-function videoLink(chart, className, text) {
-  const link = el('a', className, text);
+function videoHref(chart) {
   // O link abre no começo da música (num vídeo com várias, no de cada uma).
   const at = chart.start >= 1 ? `&t=${Math.floor(chart.start)}s` : '';
-  link.href = `https://www.youtube.com/watch?v=${encodeURIComponent(chart.videoId)}${at}`;
+  return `https://www.youtube.com/watch?v=${encodeURIComponent(chart.videoId)}${at}`;
+}
+
+function videoLink(chart, className, text) {
+  const link = el('a', className, text);
+  link.href = videoHref(chart);
   return link;
 }
 
-function item(chart) {
-  const link = videoLink(chart, 'item');
-  const text = el('span', 'item__text');
+const SVG = 'http://www.w3.org/2000/svg';
+function playIcon(size) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', 'M7 4l13 8-13 8z');
+  svg.append(path);
+  return svg;
+}
+
+// --- Lista -------------------------------------------------------------------
+
+function row(chart) {
+  const tr = document.createElement('tr');
+  const name = document.createElement('th');
+  name.scope = 'row';
+  name.append(videoLink(chart, 'songs__name', songName(chart.title)));
+  // No celular, a coluna do compositor some: ele vem embaixo do nome.
+  if (chart.composers?.length) name.append(el('span', 'songs__composer', namesText(chart.composers)));
   const date = new Date(chart.updatedAt).toLocaleDateString('pt-BR');
-  const credit = el('div', 'item__detail', `Transcrição de ${chart.transcriber}, ${date}`);
-  text.append(el('div', 'item__title', chart.title));
-  if (chart.artist) text.append(el('div', 'item__detail', chart.artist));
-  text.append(credit);
-  const key = el('span', 'item__key', chart.key);
-  if (chart.key) key.title = `Tom: ${chart.key}`;
-  const time = el('span', 'item__time');
-  time.setAttribute('role', 'img');
-  time.setAttribute('aria-label', `Compasso ${chart.timeSignature}`);
-  time.append(...chart.timeSignature.split('/').map((n) => el('span', '', n)));
-  link.append(key, text, time);
-  const row = document.createElement('li');
-  row.append(link);
-  return row;
+  const details = [chart.artist, `transcrição de ${chart.transcriber}, ${date}`].filter(Boolean).join(' · ');
+  name.append(el('span', 'songs__detail', details));
+  const play = videoLink(chart, 'button button--dark button--small', 'Tocar');
+  play.prepend(playIcon(12));
+  play.setAttribute('aria-label', `Tocar ${songName(chart.title)} no YouTube`);
+  const cell = (text, className = '') => el('td', className, text);
+  const playCell = cell('', 'songs__play');
+  playCell.append(play);
+  tr.append(name, cell(namesText(chart.composers)), cell(chart.key, 'songs__key'), cell(chart.timeSignature), playCell);
+  return tr;
+}
+
+function renderLetters() {
+  const nav = byId('letters');
+  nav.hidden = charts.length < LETTERS_FROM;
+  if (nav.hidden) return;
+  const button = (label, value) => {
+    const b = el('button', 'letters__item', label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(letter === value));
+    b.addEventListener('click', () => {
+      letter = letter === value ? '' : value;
+      page = 1;
+      render();
+    });
+    return b;
+  };
+  nav.replaceChildren(button('Todas', ''), ...lettersOf(charts).map((l) => button(l, l)));
 }
 
 function render() {
   const filters = Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.value]));
-  const found = select(charts, filters);
-  list.replaceChildren(...found.map(item));
-  const count = (n) => `${n} ${n === 1 ? 'transcrição' : 'transcrições'}`;
+  const found = select(charts, { ...filters, letter });
+  const shown = pageOf(found, page, PER_PAGE);
+  page = shown.page;
+  list.replaceChildren(...shown.items.map(row));
+  byId('table-box').hidden = found.length === 0;
+
+  const count = (n) => `${n} ${n === 1 ? 'música' : 'músicas'}`;
   if (charts.length === 0) status.textContent = 'O acervo ainda está vazio.';
   else if (found.length === 0) status.textContent = 'Nada encontrado. Tente outra palavra ou tire os filtros.';
   else status.textContent = found.length === charts.length ? count(found.length) : `${found.length} de ${count(charts.length)}`;
+
+  byId('pager').hidden = shown.pages < 2;
+  byId('page-text').textContent = `Página ${shown.page} de ${shown.pages}`;
+  byId('prev').disabled = shown.page <= 1;
+  byId('next').disabled = shown.page >= shown.pages;
+  renderLetters();
 
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(filters)) {
     if (value && !(name === 'order' && value === 'title')) params.set(name, value);
   }
+  if (letter) params.set('letter', letter);
+  if (page > 1) params.set('page', String(page));
   const search = params.size > 0 ? `?${params}` : location.pathname;
   history.replaceState(null, '', search + location.hash);
-}
-
-/** Quantas novidades ficam à vista e quantas músicas cada uma cita. */
-const NEWS_SHOWN = 3;
-const NEWS_SONGS = 5;
-
-function newsItem({ date, kind, text, charts: songs = [] }) {
-  const row = document.createElement('li');
-  const time = el('time', '', date.split('-').reverse().join('/'));
-  time.dateTime = date;
-  const body = el('span', '', text);
-  if (kind !== 'note') {
-    const many = songs.length > 1;
-    body.append(kind === 'added' ? (many ? 'Músicas novas: ' : 'Música nova: ') : many ? 'Corrigidas: ' : 'Corrigida: ');
-    songs.slice(0, NEWS_SONGS).forEach((chart, i) => body.append(i > 0 ? ', ' : '', videoLink(chart, '', chart.title)));
-    if (songs.length > NEWS_SONGS) body.append(` e mais ${songs.length - NEWS_SONGS}`);
-  }
-  row.append(time, body);
-  return row;
-}
-
-async function showNews() {
-  // Sem os avisos, as músicas novas ainda valem.
-  const notes = await fetch('novidades.json').then((r) => (r.ok ? r.json() : []), () => []);
-  const rows = buildNews(charts, notes).map(newsItem);
-  const more = byId('more-news');
-  rows.slice(NEWS_SHOWN).forEach((row) => (row.hidden = true));
-  more.hidden = rows.length <= NEWS_SHOWN;
-  more.addEventListener('click', () => {
-    rows.forEach((row) => (row.hidden = false));
-    more.hidden = true;
-  });
-  byId('news').replaceChildren(...rows);
-  byId('novidades').hidden = rows.length === 0;
 }
 
 /** Um filtro com uma opção só não filtra nada: fica escondido. */
@@ -101,6 +125,75 @@ function fillFilter(name, values, all) {
   fields[name].replaceChildren(new Option(all, ''), ...values.map((value) => new Option(value, value)));
   byId(`${name}-field`).hidden = values.length < 2;
 }
+
+function turn(delta) {
+  page += delta;
+  render();
+  byId('todas').scrollIntoView({ block: 'start' });
+}
+
+// --- Destaques -----------------------------------------------------------------
+
+function card({ kind, label, title, text, charts: songs }, big) {
+  const link = videoLink(songs[0], `card card--${big ? 'big' : kind === 'song' ? 'song' : 'set'}`);
+  link.append(el('span', 'card__tag', label), el('span', 'card__title', title));
+  if (text) link.append(el('span', 'card__text', text));
+  if (kind === 'song') {
+    const chart = songs[0];
+    link.append(el('span', 'card__meta', [chart.key, chart.timeSignature].filter(Boolean).join(' · ')));
+    if (chart.artist) link.append(el('span', 'card__detail', chart.artist));
+  }
+  const action = el('span', 'card__action', kind === 'song' ? 'Tocar junto no YouTube' : `${songs.length} ${songs.length === 1 ? 'música transcrita' : 'músicas transcritas'} · tocar junto`);
+  action.prepend(playIcon(14));
+  link.append(action);
+  return link;
+}
+
+async function showFeatured() {
+  const items = await fetch('destaques.json').then((r) => (r.ok ? r.json() : []), () => []);
+  const featured = buildFeatured(charts, items);
+  byId('featured').replaceChildren(...featured.map((item, i) => card(item, i === 0)));
+  byId('destaques').hidden = featured.length === 0;
+  byId('nav-featured').hidden = featured.length === 0;
+}
+
+// --- Novidades -----------------------------------------------------------------
+
+/** Quantas novidades ficam à vista e quantas músicas cada uma cita. */
+const NEWS_SHOWN = 3;
+const NEWS_SONGS = 5;
+
+function newsItem({ date, kind, text, charts: songs = [] }) {
+  const item = document.createElement('li');
+  const time = el('time', '', date.split('-').reverse().join('/'));
+  time.dateTime = date;
+  const body = el('span', '', text);
+  if (kind !== 'note') {
+    const many = songs.length > 1;
+    body.append(kind === 'added' ? (many ? 'Músicas novas: ' : 'Música nova: ') : many ? 'Corrigidas: ' : 'Corrigida: ');
+    songs.slice(0, NEWS_SONGS).forEach((chart, i) => body.append(i > 0 ? ', ' : '', videoLink(chart, '', songName(chart.title))));
+    if (songs.length > NEWS_SONGS) body.append(` e mais ${songs.length - NEWS_SONGS}`);
+  }
+  item.append(time, body);
+  return item;
+}
+
+async function showNews() {
+  // Sem os avisos, as músicas novas ainda valem.
+  const notes = await fetch('novidades.json').then((r) => (r.ok ? r.json() : []), () => []);
+  const items = buildNews(charts, notes).map(newsItem);
+  const more = byId('more-news');
+  items.slice(NEWS_SHOWN).forEach((item) => (item.hidden = true));
+  more.hidden = items.length <= NEWS_SHOWN;
+  more.addEventListener('click', () => {
+    items.forEach((item) => (item.hidden = false));
+    more.hidden = true;
+  });
+  byId('news').replaceChildren(...items);
+  byId('novidades').hidden = items.length === 0;
+}
+
+// --- Início --------------------------------------------------------------------
 
 async function init() {
   const response = await fetch('index.json');
@@ -116,9 +209,17 @@ async function init() {
   for (const [name, field] of Object.entries(fields)) {
     const value = params.get(name);
     if (value !== null && (name === 'query' || [...field.options].some((o) => o.value === value))) field.value = value;
-    field.addEventListener('input', render);
+    field.addEventListener('input', () => {
+      page = 1;
+      render();
+    });
   }
+  letter = lettersOf(charts).includes(params.get('letter')) ? params.get('letter') : '';
+  page = Number(params.get('page')) || 1;
+  byId('prev').addEventListener('click', () => turn(-1));
+  byId('next').addEventListener('click', () => turn(1));
   render();
+  showFeatured().catch(console.error);
   showNews().catch(console.error);
 }
 
@@ -126,3 +227,6 @@ init().catch((error) => {
   console.error(error);
   status.textContent = 'Não consegui carregar o acervo. Recarregue a página para tentar de novo.';
 });
+
+// A demonstração não depende do índice: se falhar, a seção só não aparece.
+startDemo({ root: byId('demo'), strip: byId('demo-strip'), title: byId('demo-title'), toggle: byId('demo-toggle') }).catch(console.error);

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { select, valuesOf } from '../site/search.js';
+import { readFileSync } from 'node:fs';
+import { buildFeatured } from '../site/featured.js';
+import { initialOf, lettersOf, namesText, pageOf, select, songName, valuesOf } from '../site/search.js';
 
 const chart = (title, change = {}) => ({
   title, artist: '', transcriber: 'Ana', key: 'F', timeSignature: '2/4', updatedAt: '2026-01-01T00:00:00.000Z', ...change,
@@ -25,4 +27,50 @@ test('filtra por tom e compasso, e ordena', () => {
   assert.deepEqual(titles({}), ['Ábaco', 'Ingênuo', 'Três estrelinhas']);
   assert.equal(titles({ order: 'recent' })[0], 'Três estrelinhas');
   assert.deepEqual(valuesOf(charts, 'key'), ['Dm', 'F']);
+});
+
+test('busca também pelos compositores e filtra pela letra do nome', () => {
+  const list = [chart('Ingênuo | Pixinguinha', { composers: ['Pixinguinha', 'Benedito Lacerda'] }), chart('Ábaco'), chart('1 x 0')];
+  assert.deepEqual(select(list, { query: 'lacerda' }).map((c) => c.title), ['Ingênuo | Pixinguinha']);
+  assert.deepEqual(select(list, { letter: 'A' }).map((c) => c.title), ['Ábaco']);
+  assert.equal(initialOf('Ingênuo | Pixinguinha'), 'I');
+  assert.equal(initialOf('"Época" de ouro'), 'E');
+  assert.equal(initialOf('1 x 0'), '#');
+  assert.deepEqual(lettersOf(list), ['A', 'I', '#']);
+});
+
+test('nome sem o compositor do título, nomes numa frase e páginas', () => {
+  assert.equal(songName('Três estrelinhas | Anacleto Medeiros'), 'Três estrelinhas');
+  assert.equal(namesText(['A', 'B', 'C']), 'A, B e C');
+  assert.equal(namesText(), '');
+  const items = Array.from({ length: 30 }, (_, i) => i);
+  assert.deepEqual(pageOf(items, 2, 25), { items: [25, 26, 27, 28, 29], page: 2, pages: 2 });
+  assert.equal(pageOf(items, 9, 25).page, 2, 'página além da última');
+  assert.equal(pageOf([], 'x', 25).page, 1);
+});
+
+test('destaques: só os que têm transcrição, com o título da música quando falta', () => {
+  const list = [
+    chart('Ingênuo | Pixinguinha', { videoId: 'a', composers: ['Pixinguinha'] }),
+    chart('Três estrelinhas | Anacleto', { videoId: 'b' }),
+  ];
+  const featured = buildFeatured(list, [
+    { kind: 'series', title: 'Brasil Toca Choro', videos: ['b', 'fora'] },
+    { kind: 'song', videos: ['a'] },
+    { kind: 'album', title: 'Sem nada', videos: ['fora'] },
+    { kind: 'outro', videos: ['a'] },
+  ]);
+  assert.deepEqual(featured.map((f) => [f.label, f.title, f.text, f.charts.length]), [
+    ['Série de shows', 'Brasil Toca Choro', '', 1],
+    ['Música', 'Ingênuo', 'Pixinguinha', 1],
+  ]);
+});
+
+test('destaques.json está no formato certo', () => {
+  const featured = JSON.parse(readFileSync('site/destaques.json', 'utf8'));
+  assert.ok(Array.isArray(featured));
+  for (const item of featured) {
+    assert.ok(['song', 'album', 'show', 'series'].includes(item.kind), item.kind);
+    assert.ok(Array.isArray(item.videos) && item.videos.length > 0);
+  }
 });
