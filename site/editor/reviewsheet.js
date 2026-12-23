@@ -5,12 +5,11 @@
 // número do compasso, pequeno, à direita. Como nas partituras: barra dupla onde a parte muda, barra
 // final no fim e "%" no compasso que repete os acordes do anterior.
 //
-// Completa ou compacta (compact.js): na compacta, ritornelos, casas e linhas "como acima". Clicar
+// Completa ou compacta (compactLines, do vendor): na compacta, ritornelos, casas e linhas "como acima". Clicar
 // num compasso leva a agulha (num compasso dobrado, à vez mais perto da agulha); tocando, o
 // compasso da agulha acende, mostra o número de verdade e a grade rola para ele não ficar escondido.
 
-import { compactLines, formOf } from './compact.js';
-import { slotsOf } from './measurebox.js';
+import { compactLines, formOf, fullLines, slotsOf } from '../vendor/chorobook.js';
 import { partClass } from './partcolor.js';
 
 /** Ao rolar para o compasso aceso, quanto fica acima dele (uma linha anterior visível, px). */
@@ -59,7 +58,7 @@ export class ReviewSheet {
     this.starts = new Map(lines.flatMap((line) => line.bars.map((bar) => [bar.index, bar.start])));
     this.places = new Map();
     this.current = null;
-    const shown = compact ? compactLines(lines) : lines.map((line) => ({ ...line, bars: line.bars.map((bar) => ({ ...bar, indices: [bar.index] })) }));
+    const shown = compact ? compactLines(lines) : fullLines(lines);
     const rows = [];
     for (const line of shown) rows.push(line.ref ? this.refRow(line) : this.barRow(line));
     const form = formOf(shown);

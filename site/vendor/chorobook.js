@@ -81,6 +81,200 @@ function doubtfulMeasures(beats, downbeats, beatsPerMeasure2, pickupBeats, toler
   return result;
 }
 
+// src/chart/review.ts
+var IRREGULAR_TOLERANCE = 0.3;
+function irregularBeats(beats, radius = 4) {
+  const intervals = intervalsOf(beats);
+  const result = [];
+  intervals.forEach((interval, i) => {
+    const neighbors = [];
+    for (let k = Math.max(0, i - radius); k <= Math.min(intervals.length - 1, i + radius); k++) {
+      if (k !== i) neighbors.push(intervals[k]);
+    }
+    if (neighbors.length < 3) return;
+    const median3 = percentile(neighbors, 0.5);
+    if (Math.abs(interval - median3) > median3 * IRREGULAR_TOLERANCE) result.push(i + 1);
+  });
+  return result.filter((index, k) => k === 0 || index !== result[k - 1] + 1);
+}
+function intervalsOf(beats) {
+  return beats.slice(1).map((t, i) => t - beats[i]);
+}
+function percentile(values, p) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+}
+
+// src/beats/repair.ts
+var TIGHTNESS = 100;
+var STEADY_TIGHTNESS = 1e3;
+var STEADY_STEP = [0.85, 1.18];
+var DOWNBEAT_WEIGHT = 4;
+var DOWNBEAT_LOOKAHEAD = 8;
+var TOLERANCE = 0.03;
+var FLOOR = -2;
+var CONFIDENT_LOGIT = 0;
+function median2(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
+function repairRange(beats, analysis, beatsPerMeasure2, pickupBeats, from, to, options = {}) {
+  const { bpm } = options;
+  const steady = bpm !== void 0;
+  const first = pickupBeats + from * beatsPerMeasure2;
+  const end = Math.min(beats.length - 1, pickupBeats + (to + 1) * beatsPerMeasure2);
+  const anchorA = steady ? first : Math.max(0, first - 1);
+  const openEnd = steady && end === beats.length - 1;
+  const anchorB = end;
+  if (anchorB - anchorA < 2) return null;
+  const a = beats[anchorA];
+  const b = beats[anchorB];
+  const intervals = [];
+  for (let i = Math.max(1, anchorA - 7); i <= anchorA; i++) intervals.push(beats[i] - beats[i - 1]);
+  for (let i = anchorB + 1; i <= Math.min(beats.length - 1, anchorB + 8); i++) intervals.push(beats[i] - beats[i - 1]);
+  const period = bpm !== void 0 ? 60 / bpm : median2(intervals.length > 0 ? intervals : [(b - a) / (anchorB - anchorA)]);
+  const frameOf = (t) => Math.round((t - analysis.start) * analysis.fps);
+  const fa = frameOf(a);
+  const fb = openEnd ? Math.min(analysis.beat.length - 1, frameOf(b)) : frameOf(b);
+  if (fa < 0 || fb >= analysis.beat.length || fb - fa < 2) return null;
+  const p = period * analysis.fps;
+  const tightness = steady ? STEADY_TIGHTNESS : TIGHTNESS;
+  const minStep = Math.max(1, Math.floor((steady ? STEADY_STEP[0] : 0.6) * p));
+  const maxStep = Math.ceil((steady ? STEADY_STEP[1] : 1.6) * p);
+  const expected = Math.round((b - a) / period) - 1;
+  const slack = Math.max(2, Math.ceil(expected * 0.1));
+  const kMin = Math.max(0, expected - slack);
+  const kMax = Math.max(kMin, expected + slack);
+  const span = fb - fa;
+  const kStates = kMax + 2;
+  const score = Array.from({ length: kStates }, () => new Float64Array(span + 1).fill(Number.NEGATIVE_INFINITY));
+  const back = Array.from({ length: kStates }, () => new Int32Array(span + 1).fill(-1));
+  score[0][0] = 0;
+  const transition = (from2, toFrame) => {
+    const deviation = Math.log((toFrame - from2) / p);
+    return -tightness * deviation * deviation;
+  };
+  for (let k = 1; k <= kMax + 1; k++) {
+    for (let t = 1; t <= span; t++) {
+      let best = Number.NEGATIVE_INFINITY;
+      let arg = -1;
+      for (let step = minStep; step <= maxStep && step <= t; step++) {
+        const prev = score[k - 1][t - step];
+        if (prev === Number.NEGATIVE_INFINITY) continue;
+        const value = prev + transition(t - step, t);
+        if (value > best) {
+          best = value;
+          arg = t - step;
+        }
+      }
+      if (arg < 0) continue;
+      score[k][t] = best + (t === span && !openEnd ? 0 : Math.max(analysis.beat[fa + t], FLOOR) - FLOOR);
+      back[k][t] = arg;
+    }
+  }
+  const downbeats = [...analysis.downbeats].sort((x, y) => x - y);
+  const isDown = (t) => downbeats.some((d) => Math.abs(d - t) <= TOLERANCE);
+  const tail = beats.slice(anchorB);
+  let bestTotal = Number.NEGATIVE_INFINITY;
+  let bestBeats = null;
+  let bestK = 0;
+  const lastFrames = openEnd ? Array.from({ length: maxStep + 1 }, (_, i) => span - i).filter((t) => t > 0) : [span];
+  for (let k = kMin; k <= kMax; k++) {
+    let total = Number.NEGATIVE_INFINITY;
+    let last = span;
+    for (const t of lastFrames) {
+      const value2 = score[k + 1]?.[t] ?? Number.NEGATIVE_INFINITY;
+      if (value2 > total) {
+        total = value2;
+        last = t;
+      }
+    }
+    if (total === Number.NEGATIVE_INFINITY) continue;
+    const middle = openEnd ? [last] : [];
+    for (let t = back[k + 1][last], level = k; level > 0; level--) {
+      middle.push(t);
+      t = back[level][t];
+    }
+    middle.reverse();
+    const repaired = [
+      ...beats.slice(0, anchorA + 1),
+      ...middle.map((f) => Math.round((analysis.start + (fa + f) / analysis.fps) * 1e3) / 1e3),
+      ...openEnd ? [] : tail
+    ];
+    const newB = anchorA + 1 + k;
+    let agreement = 0;
+    for (let i = newB; i < Math.min(repaired.length, newB + DOWNBEAT_LOOKAHEAD * beatsPerMeasure2); i++) {
+      if (!isDown(repaired[i])) continue;
+      agreement += (i - pickupBeats) % beatsPerMeasure2 === 0 ? 1 : -1;
+    }
+    const value = total + DOWNBEAT_WEIGHT * agreement;
+    if (value > bestTotal) {
+      bestTotal = value;
+      bestBeats = repaired;
+      bestK = k;
+    }
+  }
+  if (!bestBeats) return null;
+  return { beats: bestBeats, before: anchorB - anchorA - (openEnd ? 0 : 1), after: bestK + (openEnd ? 1 : 0) };
+}
+function regionsOf(measures, pad = 1) {
+  const regions = [];
+  for (const m of [...measures].sort((x, y) => x - y)) {
+    const from = Math.max(0, m - pad);
+    const last = regions[regions.length - 1];
+    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], m + pad);
+    else regions.push([from, m + pad]);
+  }
+  return regions;
+}
+function withoutMeasures(regions, excluded) {
+  const result = [];
+  for (const [from, to] of regions) {
+    let start = from;
+    for (let m = from; m <= to + 1; m++) {
+      if (m <= to && !excluded.has(m)) continue;
+      if (m > start) result.push([start, m - 1]);
+      start = m + 1;
+    }
+  }
+  return result;
+}
+function beatConfidence(analysis, time) {
+  const f = Math.round((time - analysis.start) * analysis.fps);
+  if (f < 0 || f >= analysis.beat.length) return null;
+  let best = Number.NEGATIVE_INFINITY;
+  for (let d = -2; d <= 2; d++) {
+    const value = analysis.beat[f + d];
+    if (value !== void 0 && value > best) best = value;
+  }
+  return best;
+}
+function uncertainMeasures(beats, analysis, beatsPerMeasure2, pickupBeats) {
+  const result = [];
+  for (let m = 0, i = pickupBeats; i + beatsPerMeasure2 <= beats.length; m++, i += beatsPerMeasure2) {
+    for (let k = 0; k < beatsPerMeasure2; k++) {
+      const confidence = beatConfidence(analysis, beats[i + k]);
+      if (confidence !== null && confidence < CONFIDENT_LOGIT) {
+        result.push(m);
+        break;
+      }
+    }
+  }
+  return result;
+}
+function shiftAnalysis(analysis, shift) {
+  if (shift === 0) return analysis;
+  return { ...analysis, start: analysis.start + shift, downbeats: analysis.downbeats.map((d) => d + shift) };
+}
+function cleanModelBeats(beats, analysis) {
+  let result = [...beats];
+  for (const [from, to] of regionsOf(irregularBeats(result), 2).reverse()) {
+    const repaired = repairRange(result, analysis, 1, 0, from, to);
+    if (repaired) result = repaired.beats;
+  }
+  return result;
+}
+
 // src/schema/song.ts
 var SONG_SCHEMA_VERSION = 1;
 var SchemaError = class extends Error {
@@ -329,96 +523,6 @@ function isHalfBeat(value) {
   return typeof value === "number" && isNonNegativeInteger(value * 2);
 }
 
-// src/chart/parts.ts
-function partSpans(parts, measureCount2) {
-  const sorted = [...parts].sort((a, b) => a.startMeasure - b.startMeasure);
-  const seen = /* @__PURE__ */ new Map();
-  return sorted.map((part, i) => {
-    const occurrence = (seen.get(part.label) ?? 0) + 1;
-    seen.set(part.label, occurrence);
-    const limit = sorted[i + 1]?.startMeasure ?? Math.max(measureCount2, part.startMeasure);
-    return {
-      label: part.label,
-      start: part.startMeasure,
-      end: part.length === void 0 ? limit : Math.min(limit, part.startMeasure + part.length),
-      occurrence
-    };
-  });
-}
-function spanName(span) {
-  return span.occurrence > 1 ? `${span.label} (${span.occurrence}ª)` : span.label;
-}
-
-// src/chart/chords.ts
-function distribute(names, beatsPerMeasure2) {
-  const k = names.length;
-  if (k <= beatsPerMeasure2) return names.map((name, j) => ({ beat: Math.round(j * beatsPerMeasure2 / k), name }));
-  const whole = Math.max(0, 2 * beatsPerMeasure2 - k);
-  const slots = Array.from({ length: beatsPerMeasure2 }, (_, b) => b < whole ? [b] : [b, b + 0.5]).flat();
-  return slots.map((beat, i) => ({
-    beat,
-    name: i === slots.length - 1 ? names.slice(i).join(" ") : names[i]
-  }));
-}
-function setEnding(endings, measure, number) {
-  const others = endings.filter((e) => e.measure !== measure);
-  return number === null ? others : [...others, { measure, number }].sort((a, b) => a.measure - b.measure);
-}
-function partsFromSong(song, form, startMeasure, measureCount2) {
-  const labels = form.length > 0 ? form : song.parts.map((p) => p.label);
-  const parts = [];
-  const warnings = [];
-  const seen = /* @__PURE__ */ new Map();
-  let measure = startMeasure;
-  for (const label of labels) {
-    const occurrence = (seen.get(label) ?? 0) + 1;
-    seen.set(label, occurrence);
-    const templates = song.parts.filter((p) => p.label === label);
-    if (templates.length === 0) {
-      warnings.push(`A cifra não tem parte ${label}: as partes a partir dela não foram posicionadas.`);
-      break;
-    }
-    if (measure >= measureCount2) {
-      warnings.push(
-        `A forma passa do último compasso marcado (${measureCount2}): as partes a partir de ${label} ficaram de fora.`
-      );
-      break;
-    }
-    parts.push({ label, startMeasure: measure });
-    measure += (templates[occurrence - 1] ?? templates[0]).measures.length;
-  }
-  return { parts, warnings };
-}
-function songParts(song) {
-  const seen = /* @__PURE__ */ new Map();
-  const known = /* @__PURE__ */ new Set();
-  const result = [];
-  song.parts.forEach((part, index) => {
-    const occurrence = (seen.get(part.label) ?? 0) + 1;
-    seen.set(part.label, occurrence);
-    const key = JSON.stringify([part.label, part.measures.map((m) => [m.chords, m.ending ?? null])]);
-    if (known.has(key)) return;
-    known.add(key);
-    result.push({
-      index,
-      name: occurrence > 1 ? `${part.label} (${occurrence}ª)` : part.label,
-      length: part.measures.length,
-      endings: [...new Set(part.measures.flatMap((m) => m.ending ?? []))]
-    });
-  });
-  return result;
-}
-function nextFreeMeasure(chart) {
-  const ends = chart.parts.map((p) => p.length === void 0 ? 0 : p.startMeasure + p.length);
-  return Math.max(0, ...ends, ...chart.chords.map((c) => c.measure + 1));
-}
-function parseForm(text) {
-  const trimmed = text.trim();
-  if (trimmed === "") return [];
-  if (/^[A-Z]+$/.test(trimmed)) return trimmed.split("");
-  return trimmed.split(/[\s,;>→-]+/).filter(Boolean);
-}
-
 // src/sync/timeline.ts
 function positionAt(time, marks) {
   if (marks.length === 0 || time < marks[0]) return null;
@@ -568,198 +672,74 @@ function round3(value) {
   return Math.round(value * 1e3) / 1e3;
 }
 
-// src/chart/review.ts
-var IRREGULAR_TOLERANCE = 0.3;
-function irregularBeats(beats, radius = 4) {
-  const intervals = intervalsOf(beats);
-  const result = [];
-  intervals.forEach((interval, i) => {
-    const neighbors = [];
-    for (let k = Math.max(0, i - radius); k <= Math.min(intervals.length - 1, i + radius); k++) {
-      if (k !== i) neighbors.push(intervals[k]);
+// src/chart/chords.ts
+function distribute(names, beatsPerMeasure2) {
+  const k = names.length;
+  if (k <= beatsPerMeasure2) return names.map((name, j) => ({ beat: Math.round(j * beatsPerMeasure2 / k), name }));
+  const whole = Math.max(0, 2 * beatsPerMeasure2 - k);
+  const slots = Array.from({ length: beatsPerMeasure2 }, (_, b) => b < whole ? [b] : [b, b + 0.5]).flat();
+  return slots.map((beat, i) => ({
+    beat,
+    name: i === slots.length - 1 ? names.slice(i).join(" ") : names[i]
+  }));
+}
+function setEnding(endings, measure, number) {
+  const others = endings.filter((e) => e.measure !== measure);
+  return number === null ? others : [...others, { measure, number }].sort((a, b) => a.measure - b.measure);
+}
+function partsFromSong(song, form, startMeasure, measureCount2) {
+  const labels = form.length > 0 ? form : song.parts.map((p) => p.label);
+  const parts = [];
+  const warnings = [];
+  const seen = /* @__PURE__ */ new Map();
+  let measure = startMeasure;
+  for (const label of labels) {
+    const occurrence = (seen.get(label) ?? 0) + 1;
+    seen.set(label, occurrence);
+    const templates = song.parts.filter((p) => p.label === label);
+    if (templates.length === 0) {
+      warnings.push(`A cifra não tem parte ${label}: as partes a partir dela não foram posicionadas.`);
+      break;
     }
-    if (neighbors.length < 3) return;
-    const median3 = percentile(neighbors, 0.5);
-    if (Math.abs(interval - median3) > median3 * IRREGULAR_TOLERANCE) result.push(i + 1);
+    if (measure >= measureCount2) {
+      warnings.push(
+        `A forma passa do último compasso marcado (${measureCount2}): as partes a partir de ${label} ficaram de fora.`
+      );
+      break;
+    }
+    parts.push({ label, startMeasure: measure });
+    measure += (templates[occurrence - 1] ?? templates[0]).measures.length;
+  }
+  return { parts, warnings };
+}
+function songParts(song) {
+  const seen = /* @__PURE__ */ new Map();
+  const known = /* @__PURE__ */ new Set();
+  const result = [];
+  song.parts.forEach((part, index) => {
+    const occurrence = (seen.get(part.label) ?? 0) + 1;
+    seen.set(part.label, occurrence);
+    const key = JSON.stringify([part.label, part.measures.map((m) => [m.chords, m.ending ?? null])]);
+    if (known.has(key)) return;
+    known.add(key);
+    result.push({
+      index,
+      name: occurrence > 1 ? `${part.label} (${occurrence}ª)` : part.label,
+      length: part.measures.length,
+      endings: [...new Set(part.measures.flatMap((m) => m.ending ?? []))]
+    });
   });
-  return result.filter((index, k) => k === 0 || index !== result[k - 1] + 1);
-}
-function intervalsOf(beats) {
-  return beats.slice(1).map((t, i) => t - beats[i]);
-}
-function percentile(values, p) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
-}
-
-// src/beats/repair.ts
-var TIGHTNESS = 100;
-var STEADY_TIGHTNESS = 1e3;
-var STEADY_STEP = [0.85, 1.18];
-var DOWNBEAT_WEIGHT = 4;
-var DOWNBEAT_LOOKAHEAD = 8;
-var TOLERANCE = 0.03;
-var FLOOR = -2;
-var CONFIDENT_LOGIT = 0;
-function median2(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
-}
-function repairRange(beats, analysis, beatsPerMeasure2, pickupBeats, from, to, options = {}) {
-  const { bpm } = options;
-  const steady = bpm !== void 0;
-  const first = pickupBeats + from * beatsPerMeasure2;
-  const end = Math.min(beats.length - 1, pickupBeats + (to + 1) * beatsPerMeasure2);
-  const anchorA = steady ? first : Math.max(0, first - 1);
-  const openEnd = steady && end === beats.length - 1;
-  const anchorB = end;
-  if (anchorB - anchorA < 2) return null;
-  const a = beats[anchorA];
-  const b = beats[anchorB];
-  const intervals = [];
-  for (let i = Math.max(1, anchorA - 7); i <= anchorA; i++) intervals.push(beats[i] - beats[i - 1]);
-  for (let i = anchorB + 1; i <= Math.min(beats.length - 1, anchorB + 8); i++) intervals.push(beats[i] - beats[i - 1]);
-  const period = bpm !== void 0 ? 60 / bpm : median2(intervals.length > 0 ? intervals : [(b - a) / (anchorB - anchorA)]);
-  const frameOf = (t) => Math.round((t - analysis.start) * analysis.fps);
-  const fa = frameOf(a);
-  const fb = openEnd ? Math.min(analysis.beat.length - 1, frameOf(b)) : frameOf(b);
-  if (fa < 0 || fb >= analysis.beat.length || fb - fa < 2) return null;
-  const p = period * analysis.fps;
-  const tightness = steady ? STEADY_TIGHTNESS : TIGHTNESS;
-  const minStep = Math.max(1, Math.floor((steady ? STEADY_STEP[0] : 0.6) * p));
-  const maxStep = Math.ceil((steady ? STEADY_STEP[1] : 1.6) * p);
-  const expected = Math.round((b - a) / period) - 1;
-  const slack = Math.max(2, Math.ceil(expected * 0.1));
-  const kMin = Math.max(0, expected - slack);
-  const kMax = Math.max(kMin, expected + slack);
-  const span = fb - fa;
-  const kStates = kMax + 2;
-  const score = Array.from({ length: kStates }, () => new Float64Array(span + 1).fill(Number.NEGATIVE_INFINITY));
-  const back = Array.from({ length: kStates }, () => new Int32Array(span + 1).fill(-1));
-  score[0][0] = 0;
-  const transition = (from2, toFrame) => {
-    const deviation = Math.log((toFrame - from2) / p);
-    return -tightness * deviation * deviation;
-  };
-  for (let k = 1; k <= kMax + 1; k++) {
-    for (let t = 1; t <= span; t++) {
-      let best = Number.NEGATIVE_INFINITY;
-      let arg = -1;
-      for (let step = minStep; step <= maxStep && step <= t; step++) {
-        const prev = score[k - 1][t - step];
-        if (prev === Number.NEGATIVE_INFINITY) continue;
-        const value = prev + transition(t - step, t);
-        if (value > best) {
-          best = value;
-          arg = t - step;
-        }
-      }
-      if (arg < 0) continue;
-      score[k][t] = best + (t === span && !openEnd ? 0 : Math.max(analysis.beat[fa + t], FLOOR) - FLOOR);
-      back[k][t] = arg;
-    }
-  }
-  const downbeats = [...analysis.downbeats].sort((x, y) => x - y);
-  const isDown = (t) => downbeats.some((d) => Math.abs(d - t) <= TOLERANCE);
-  const tail = beats.slice(anchorB);
-  let bestTotal = Number.NEGATIVE_INFINITY;
-  let bestBeats = null;
-  let bestK = 0;
-  const lastFrames = openEnd ? Array.from({ length: maxStep + 1 }, (_, i) => span - i).filter((t) => t > 0) : [span];
-  for (let k = kMin; k <= kMax; k++) {
-    let total = Number.NEGATIVE_INFINITY;
-    let last = span;
-    for (const t of lastFrames) {
-      const value2 = score[k + 1]?.[t] ?? Number.NEGATIVE_INFINITY;
-      if (value2 > total) {
-        total = value2;
-        last = t;
-      }
-    }
-    if (total === Number.NEGATIVE_INFINITY) continue;
-    const middle = openEnd ? [last] : [];
-    for (let t = back[k + 1][last], level = k; level > 0; level--) {
-      middle.push(t);
-      t = back[level][t];
-    }
-    middle.reverse();
-    const repaired = [
-      ...beats.slice(0, anchorA + 1),
-      ...middle.map((f) => Math.round((analysis.start + (fa + f) / analysis.fps) * 1e3) / 1e3),
-      ...openEnd ? [] : tail
-    ];
-    const newB = anchorA + 1 + k;
-    let agreement = 0;
-    for (let i = newB; i < Math.min(repaired.length, newB + DOWNBEAT_LOOKAHEAD * beatsPerMeasure2); i++) {
-      if (!isDown(repaired[i])) continue;
-      agreement += (i - pickupBeats) % beatsPerMeasure2 === 0 ? 1 : -1;
-    }
-    const value = total + DOWNBEAT_WEIGHT * agreement;
-    if (value > bestTotal) {
-      bestTotal = value;
-      bestBeats = repaired;
-      bestK = k;
-    }
-  }
-  if (!bestBeats) return null;
-  return { beats: bestBeats, before: anchorB - anchorA - (openEnd ? 0 : 1), after: bestK + (openEnd ? 1 : 0) };
-}
-function regionsOf(measures, pad = 1) {
-  const regions = [];
-  for (const m of [...measures].sort((x, y) => x - y)) {
-    const from = Math.max(0, m - pad);
-    const last = regions[regions.length - 1];
-    if (last && from <= last[1] + 1) last[1] = Math.max(last[1], m + pad);
-    else regions.push([from, m + pad]);
-  }
-  return regions;
-}
-function withoutMeasures(regions, excluded) {
-  const result = [];
-  for (const [from, to] of regions) {
-    let start = from;
-    for (let m = from; m <= to + 1; m++) {
-      if (m <= to && !excluded.has(m)) continue;
-      if (m > start) result.push([start, m - 1]);
-      start = m + 1;
-    }
-  }
   return result;
 }
-function beatConfidence(analysis, time) {
-  const f = Math.round((time - analysis.start) * analysis.fps);
-  if (f < 0 || f >= analysis.beat.length) return null;
-  let best = Number.NEGATIVE_INFINITY;
-  for (let d = -2; d <= 2; d++) {
-    const value = analysis.beat[f + d];
-    if (value !== void 0 && value > best) best = value;
-  }
-  return best;
+function nextFreeMeasure(chart) {
+  const ends = chart.parts.map((p) => p.length === void 0 ? 0 : p.startMeasure + p.length);
+  return Math.max(0, ...ends, ...chart.chords.map((c) => c.measure + 1));
 }
-function uncertainMeasures(beats, analysis, beatsPerMeasure2, pickupBeats) {
-  const result = [];
-  for (let m = 0, i = pickupBeats; i + beatsPerMeasure2 <= beats.length; m++, i += beatsPerMeasure2) {
-    for (let k = 0; k < beatsPerMeasure2; k++) {
-      const confidence = beatConfidence(analysis, beats[i + k]);
-      if (confidence !== null && confidence < CONFIDENT_LOGIT) {
-        result.push(m);
-        break;
-      }
-    }
-  }
-  return result;
-}
-function shiftAnalysis(analysis, shift) {
-  if (shift === 0) return analysis;
-  return { ...analysis, start: analysis.start + shift, downbeats: analysis.downbeats.map((d) => d + shift) };
-}
-function cleanModelBeats(beats, analysis) {
-  let result = [...beats];
-  for (const [from, to] of regionsOf(irregularBeats(result), 2).reverse()) {
-    const repaired = repairRange(result, analysis, 1, 0, from, to);
-    if (repaired) result = repaired.beats;
-  }
-  return result;
+function parseForm(text) {
+  const trimmed = text.trim();
+  if (trimmed === "") return [];
+  if (/^[A-Z]+$/.test(trimmed)) return trimmed.split("");
+  return trimmed.split(/[\s,;>→-]+/).filter(Boolean);
 }
 
 // src/chart/export.ts
@@ -792,15 +772,153 @@ function layoutMeasures(chords, options) {
   });
   let needed = options.min;
   for (const { chord, fraction } of spans) needed = Math.max(needed, (chord.width + padding) / fraction);
-  const measureWidth = Math.ceil(Math.min(options.max, needed));
+  const measureWidth2 = Math.ceil(Math.min(options.max, needed));
   const scales = /* @__PURE__ */ new Map();
   for (const { chord, fraction } of spans) {
-    const available = measureWidth * fraction - padding;
+    const available = measureWidth2 * fraction - padding;
     if (chord.width > available) {
       scales.set(chordKey(chord.measure, chord.beat), Math.max(options.minScale, available / chord.width));
     }
   }
-  return { measureWidth, scales };
+  return { measureWidth: measureWidth2, scales };
+}
+
+// src/chart/parts.ts
+function partSpans(parts, measureCount2) {
+  const sorted = [...parts].sort((a, b) => a.startMeasure - b.startMeasure);
+  const seen = /* @__PURE__ */ new Map();
+  return sorted.map((part, i) => {
+    const occurrence = (seen.get(part.label) ?? 0) + 1;
+    seen.set(part.label, occurrence);
+    const limit = sorted[i + 1]?.startMeasure ?? Math.max(measureCount2, part.startMeasure);
+    return {
+      label: part.label,
+      start: part.startMeasure,
+      end: part.length === void 0 ? limit : Math.min(limit, part.startMeasure + part.length),
+      occurrence
+    };
+  });
+}
+function spanName(span) {
+  return span.occurrence > 1 ? `${span.label} (${span.occurrence}ª)` : span.label;
+}
+
+// src/reading/lines.ts
+var sameMarks = (a, b) => a.length === b.length && a.every((x, k) => x.beat === b[k].beat && x.name === b[k].name);
+function readingLines(song, { byPart = true } = {}) {
+  const grid = gridOf(song);
+  const count = measureCount(grid);
+  const parts = byPart ? partSpans(song.parts, count) : [];
+  const marks = tempoMarks(Array.from({ length: count }, (_, m) => bpmOfMeasures(m, m, grid)));
+  const free = new Set(song.freeMeasures);
+  const changes = new Set(song.meterChanges.map((c) => c.measure));
+  const endingAt = (m) => song.endings.find((e) => e.measure === m)?.number ?? 0;
+  const marksOf = (m) => song.chords.filter((c) => c.measure === m).sort((a, b) => a.beat - b.beat).map(({ beat, name }) => ({ beat, name }));
+  const lineOf = (m) => {
+    if (!byPart) {
+      const meter = meterAt(song, m);
+      let from = m;
+      while (from > 0 && meterAt(song, from - 1) === meter) from--;
+      return { key: `r${from}`, label: meter, part: null };
+    }
+    const before = parts.filter((p) => p.start <= m).at(-1);
+    if (before && m < before.end) return { key: `p${before.start}`, label: spanName(before), part: before.label };
+    return { key: `-${before?.start ?? -1}`, label: "—", part: null };
+  };
+  const changesAfter = (m) => parts.some((p) => p.start === m + 1 || p.end === m + 1);
+  const lines = [];
+  for (let m = 0; m < count; m++) {
+    const line = lineOf(m);
+    const first = lines.at(-1)?.key !== line.key;
+    if (first) lines.push({ ...line, bars: [] });
+    const here = marksOf(m);
+    const beats = beatsInMeasure(m, grid);
+    const showMeter = m === 0 || changes.has(m) || free.has(m) || free.has(m - 1);
+    const ending = endingAt(m);
+    lines.at(-1).bars.push({
+      index: m,
+      start: timeOfMeasure2(m, grid) ?? 0,
+      chords: here.map((mark) => mark.name).join(" "),
+      bpm: marks[m] ?? null,
+      meter: !showMeter ? null : free.has(m) ? "livre" : meterAt(song, m),
+      ending,
+      endingStart: ending > 0 && endingAt(m - 1) !== ending,
+      beats,
+      marks: here,
+      barline: m === count - 1 ? "final" : changesAfter(m) ? "double" : null,
+      repeat: !first && here.length > 0 && beats === beatsInMeasure(m - 1, grid) && sameMarks(here, marksOf(m - 1))
+    });
+  }
+  return lines.map(({ key: _key, ...line }) => line);
+}
+
+// src/reading/compact.ts
+var MIN_SHARED = 0.5;
+var sameBar = (a, b) => a.beats === b.beats && a.marks.length === b.marks.length && a.marks.every((mark, k) => mark.beat === b.marks[k].beat && mark.name === b.marks[k].name);
+var startsWith = (b, a) => a.length <= b.length && a.every((bar, k) => sameBar(bar, b[k]));
+function fullLines(lines) {
+  return lines.map((line) => ({ ...line, bars: line.bars.map((bar) => ({ ...bar, indices: [bar.index] })) }));
+}
+function foldRepeat(bars) {
+  const length = bars.length;
+  if (length < 4 || length % 2 !== 0) return null;
+  const half = length / 2;
+  let shared = 0;
+  while (shared < half && sameBar(bars[shared], bars[half + shared])) shared++;
+  if (shared < Math.ceil(half * MIN_SHARED)) return null;
+  const plain = (bar) => ({ ...bar, ending: 0, endingStart: false, barline: null, repeatStart: false, repeatEnd: false });
+  const both = bars.slice(0, shared).map((bar, k) => ({ ...plain(bar), indices: [bar.index, bars[half + k].index] }));
+  const casa = (list, number) => list.map((bar, k) => ({ ...plain(bar), indices: [bar.index], ending: number, endingStart: k === 0 }));
+  const first = casa(bars.slice(shared, half), 1);
+  const second = casa(bars.slice(half + shared), 2);
+  const shown = [...both, ...first, ...second];
+  shown[0].repeatStart = true;
+  shown[shared + first.length - 1].repeatEnd = true;
+  shown.at(-1).barline = bars.at(-1).barline;
+  return shown;
+}
+function withRepeats(bars) {
+  return bars.map((bar, k) => ({ ...bar, repeat: k > 0 && !bar.endingStart && bar.marks.length > 0 && sameBar(bar, bars[k - 1]) }));
+}
+function compactLines(lines) {
+  const shown = [];
+  const written = [];
+  for (const line of lines) {
+    const same = line.part !== null ? written.find((other) => other.line.part === line.part && startsWith(other.line.bars, line.bars)) : void 0;
+    if (same) {
+      const bars2 = line.bars.map((bar) => bar.index);
+      const of = same.line.bars.slice(0, bars2.length).map((bar) => bar.index);
+      shown.push({ label: line.label, part: line.part, bars: [], ref: { line: same.at, label: same.line.label, bars: bars2, of, partial: bars2.length < same.line.bars.length } });
+      continue;
+    }
+    const folded = foldRepeat(line.bars);
+    const bars = folded ?? line.bars.map((bar) => ({ ...bar, indices: [bar.index] }));
+    written.push({ line, at: shown.length });
+    shown.push({ ...line, bars: withRepeats(bars), repeated: folded !== null });
+  }
+  return shown;
+}
+function formOf(shown) {
+  return shown.filter((line) => line.part !== null).map((line) => line.repeated ? `‖: ${line.part} :‖` : line.part).join(" ");
+}
+
+// src/reading/slots.ts
+var SLOT_PX = 40;
+var MIN_MEASURE_PX = 88;
+var MAX_MEASURE_PX = 220;
+var CHAR_PX = 10;
+var SLOT_PADDING_PX = 14;
+function slotsOf(beats, chords) {
+  const step = chords.some((c) => !Number.isInteger(c.beat)) ? 0.5 : 1;
+  return Array.from({ length: Math.round(beats / step) }, (_, k) => {
+    const beat = k * step;
+    return { beat, name: chords.find((c) => c.beat === beat)?.name ?? "" };
+  });
+}
+function measureWidth(slotLists, slotPx = 0) {
+  const slotWidth = ({ name }) => name ? Math.max(SLOT_PX, slotPx, name.length * CHAR_PX + SLOT_PADDING_PX) : SLOT_PX;
+  const needed = slotLists.map((slots) => slots.length * Math.max(SLOT_PX, ...slots.map(slotWidth)));
+  return Math.min(Math.max(MAX_MEASURE_PX, slotPx * 2), Math.max(MIN_MEASURE_PX, ...needed));
 }
 export {
   CHART_SCHEMA_VERSION,
@@ -812,6 +930,7 @@ export {
   chartOf,
   chordKey,
   cleanModelBeats,
+  compactLines,
   decodeFloats,
   distribute,
   doubtfulMeasures,
@@ -822,11 +941,15 @@ export {
   exportedContent,
   fitMeter,
   fitRange,
+  foldRepeat,
+  formOf,
+  fullLines,
   gridOf,
   hasFixedMeter,
   irregularBeats,
   layoutMeasures,
   measureCount,
+  measureWidth,
   meterAt,
   nextExport,
   nextFreeMeasure,
@@ -837,10 +960,12 @@ export {
   partSpans,
   partsFromSong,
   positionInGrid,
+  readingLines,
   regionsOf,
   repairRange,
   setEnding,
   shiftAnalysis,
+  slotsOf,
   songAt,
   songParts,
   spanName,
