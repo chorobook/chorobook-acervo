@@ -133,7 +133,8 @@ export class ReviewSheet {
     this.light(this.places.get(this.current), false);
     const place = this.places.get(current);
     this.light(place, true, current);
-    const shown = place?.row ?? place?.cell;
+    // Numa vez "como acima", a grade segue o compasso aceso na parte escrita (a linha fica acesa).
+    const shown = place?.cell ?? place?.row;
     if (shown) this.reveal(shown);
     this.current = current;
   }
