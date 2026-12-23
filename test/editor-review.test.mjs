@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { missingMeta, readingLines, reviewOf, spansOf } from '../site/editor/review.js';
+import { keyFromCifra, missingMeta, readingLines, reviewOf, spansOf } from '../site/editor/review.js';
 
 const round = (t) => Math.round(t * 1000) / 1000;
 /** 2/4 a ♩ 120: compasso m começa em 10 + m s; `slow` deixa um compasso com o dobro da duração. */
@@ -72,4 +72,14 @@ test('revisão: a música em leitura', () => {
   assert.deepEqual(bars.map((b) => b.repeat), [false, false, true, false, false, false, false], '% só repetindo na mesma linha');
   // Sem cifra: uma linha por fórmula.
   assert.deepEqual(readingLines({ timing: t, cifra: null }).map((l) => l.label), ['2/4', '3/4']);
+});
+
+test('revisão: o tom pela cifra, pelo último acorde', () => {
+  const cifra = (...names) => ({ parts: [], endings: [], chords: names.map((name, k) => ({ measure: Math.floor(k / 2), beat: k % 2, name })) });
+  assert.equal(keyFromCifra(cifra('C7', 'F', 'Bb', 'F')), 'F');
+  assert.equal(keyFromCifra(cifra('A7', 'Dm7')), 'Dm');
+  assert.equal(keyFromCifra(cifra('G7', 'Cmaj7')), 'C', 'maj7 é maior');
+  assert.equal(keyFromCifra(cifra('C7', 'F#m/A')), 'F#m');
+  assert.equal(keyFromCifra(cifra()), null);
+  assert.equal(keyFromCifra(null), null);
 });

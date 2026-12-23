@@ -28,9 +28,10 @@ export async function loadEnvio(issue, videoId, fetchJson = defaultFetch) {
 export function songsFromDocument(document, { keepCompleted = false } = {}) {
   return document.songs.map((song) => {
     const timing = timingOf(song);
-    const { title, artist, key } = song;
+    const { title, composers, artist, key } = song;
     return {
       title,
+      composers,
       artist,
       key,
       range: { from: song.start, to: song.end },

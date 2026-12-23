@@ -31,7 +31,8 @@ As músicas novas e corrigidas aparecem sozinhas na página. Para dar outro avis
 ## O que é publicado
 
 - A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.
-- `index.json`: a lista, com uma entrada por música: `videoId`, `song` (a posição dela no vídeo), `start` (onde ela começa, em segundos), `title`, `artist`, `key`, `transcriber`, `timeSignature`, `revision` e `updatedAt`.
+- `index.json`: a lista, com uma entrada por música: `videoId`, `song` (a posição dela no vídeo), `start` (onde ela começa, em segundos), `title`, `composers`, `artist`, `key`, `transcriber`, `timeSignature`, `revision` e `updatedAt`.
+- `compositores.json`: a lista de compositores, um nome por pessoa (com as outras grafias como apelidos), e as obras conhecidas com os seus compositores. O editor busca os nomes nela e sugere os compositores pelo título; o validador confere que não há nome repetido. Para acrescentar um compositor ou uma obra, abra um PR mudando este arquivo.
 - `charts/<videoId>.chart.json`: cada transcrição, no formato 2 da extensão (um vídeo, com uma ou mais músicas).
 
 `revision` conta quantas vezes o arquivo mudou na `main`. Não reescreva o histórico da `main`: a contagem voltaria atrás e as extensões não veriam a mudança.

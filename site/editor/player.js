@@ -33,6 +33,7 @@ export class Player {
     this.state = -1;
     this.time = 0;
     this.duration = null;
+    this.author = '';
     this.title = '';
     this.rate = 1;
   }
@@ -89,6 +90,8 @@ export class Player {
       if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
       if (typeof info.playbackRate === 'number') this.rate = info.playbackRate;
       if (typeof info.videoData?.title === 'string' && info.videoData.title) this.title = info.videoData.title;
+      // O canal do vídeo: a sugestão de quem toca.
+      if (typeof info.videoData?.author === 'string' && info.videoData.author) this.author = info.videoData.author;
       if (typeof info.playerState === 'number') {
         this.state = info.playerState;
       }

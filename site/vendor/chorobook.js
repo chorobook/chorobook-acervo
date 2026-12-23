@@ -140,6 +140,7 @@ var TIME_SIGNATURES = ["2/4", "3/4", "4/4"];
 function emptySong(title = "", timeSignature = "2/4") {
   return {
     title,
+    composers: [],
     artist: "",
     key: "",
     start: 0,
@@ -235,6 +236,11 @@ function parseSong2(data, where) {
   }
   const artist = data.artist ?? "";
   if (typeof artist !== "string") return fail('"artist" deve ser texto.');
+  const composersData = data.composers ?? [];
+  if (!Array.isArray(composersData) || !composersData.every((name) => typeof name === "string" && name.trim() !== "")) {
+    return fail('"composers" deve ser uma lista de nomes.');
+  }
+  const composers = [...new Set(composersData.map((name) => name.trim()))];
   const key = typeof (data.key ?? "") === "string" ? normalizeKey(data.key ?? "") : null;
   if (key === null) return fail('"key" deve ser um tom como "Dm" ou "Bb".');
   const beats = data.beats;
@@ -297,6 +303,7 @@ function parseSong2(data, where) {
   }
   return {
     title,
+    composers,
     artist,
     key,
     start,

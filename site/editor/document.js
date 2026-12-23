@@ -6,13 +6,14 @@ import { emptyDocument, emptySong, parseChart } from '../vendor/chorobook.js';
 const STAGES = ['tempo', 'chart', 'review'];
 
 /**
- * Monta e valida o documento com as músicas do editor ({ title, artist, key, range, timing, cifra,
+ * Monta e valida o documento com as músicas do editor ({ title, composers, artist, key, range, timing, cifra,
  * completed }, em ordem; `cifra` opcional), quem transcreveu e a versão; lança erro com o motivo se
  * algo não estiver no formato.
  */
 export function chartDocument(videoId, songs, transcriber = '', version = 0) {
-  const toSong = ({ title, artist = '', key = '', range, timing, cifra, completed = [] }) => ({
+  const toSong = ({ title, composers = [], artist = '', key = '', range, timing, cifra, completed = [] }) => ({
     ...emptySong(title, timing.timeSignature),
+    composers,
     artist,
     key,
     start: range.from,

@@ -2068,6 +2068,84 @@ input:focus-visible,
   border-radius: 10px;
 }
 
+/* Quem compôs: as etiquetas dos nomes e a busca na lista do acervo, numa caixa só. */
+.rcomposers__box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  max-width: 680px;
+  padding: 4px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--inset);
+}
+
+.rcomposers__chips {
+  display: contents;
+}
+
+.rcomposer {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: 999px;
+  background: var(--raised);
+  font-size: 13px;
+}
+
+.rcomposer__remove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--soft);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.rcomposer__remove:hover {
+  background: var(--edge);
+  color: var(--text);
+}
+
+.cimport__field .rcomposers__input {
+  flex: 1;
+  width: auto;
+  min-width: 200px;
+  border: 0;
+  background: transparent;
+}
+
+.rcomposers__ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+}
+
+/* Sugestões para os dados vazios: cada uma com "Usar", e "Usar todas". */
+.rsuggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px dashed var(--edge);
+  border-radius: 8px;
+}
+
+.rsuggest__item {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .rmeta .field[aria-invalid='true'] {
   border-color: var(--off);
 }
