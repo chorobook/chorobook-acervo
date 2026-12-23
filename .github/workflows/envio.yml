@@ -1,11 +1,16 @@
 name: Envio
 
-# Prepara para a moderação as issues do formulário "Enviar transcrição": valida o arquivo anexado,
+# Prepara para a moderação um envio do formulário "Enviar transcrição": valida o arquivo anexado,
 # abre um PR com ele e comenta o link para avaliar no editor. Ver scripts/envio.mjs.
+# Roda só quando quem modera manda (Actions → Envio → Run workflow, ou
+# gh workflow run envio.yml -f issue=<nº>): assim dá para escolher quais envios avaliar.
 
 on:
-  issues:
-    types: [opened, edited, reopened]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Número da issue do envio
+        required: true
 
 permissions:
   contents: write
@@ -13,15 +18,11 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: envio-${{ github.event.issue.number }}
+  group: envio-${{ inputs.issue }}
   cancel-in-progress: true
 
 jobs:
   prepare:
-    if: >-
-      startsWith(github.event.issue.title, 'Transcrição:') ||
-      startsWith(github.event.issue.title, 'Correção:') ||
-      contains(github.event.issue.labels.*.name, 'envio')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,10 +31,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # O texto da issue vai por variável de ambiente, nunca dentro do comando.
+      # O número vai por variável de ambiente, nunca dentro do comando; o script lê a issue pela API.
       - run: node scripts/envio.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ inputs.issue }}

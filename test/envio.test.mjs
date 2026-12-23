@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { attachmentUrls, checkUpload, commentFor, handle, MAX_OPEN, reviewUrl } from '../scripts/envio.mjs';
+import { attachmentUrls, checkUpload, commentFor, handle, MAX_OPEN, readIssue, reviewUrl } from '../scripts/envio.mjs';
 
 const CHART = readFileSync('charts/z6nA_gmZcSM.chart.json', 'utf8');
 const FILE = 'https://github.com/user-attachments/files/123/ingenuo.z6nA_gmZcSM.chart.json';
@@ -88,4 +88,12 @@ test('envio sem arquivo, inválido ou além do limite: comenta e fecha', async (
   const open = Array.from({ length: MAX_OPEN - 1 }, (_, i) => ({ number: i + 1, state: 'open' }));
   const many = await run(BODY, fetchFile(CHART), { 'GET /issues?': open });
   assert.equal(many.kind, 'too-many');
+});
+
+test('envio: a issue é lida pelo número que quem modera deu', async () => {
+  const { api } = fakeApi({ 'GET /issues/7': { number: 7, user: { login: 'ana' }, body: BODY }, 'GET /issues/8': { number: 8, user: { login: 'x' }, pull_request: {} } });
+  assert.deepEqual(await readIssue(api, ' 7 '), { issue: 7, author: 'ana', body: BODY });
+  await assert.rejects(readIssue(api, '7; rm -rf'), /não é um número/);
+  await assert.rejects(readIssue(api, '8'), /não há issue/);
+  await assert.rejects(readIssue(api, '9'), /não há issue/);
 });

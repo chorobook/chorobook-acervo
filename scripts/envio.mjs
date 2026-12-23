@@ -1,10 +1,11 @@
-// Prepara um envio para a moderação. Roda no GitHub Actions quando uma issue do formulário
-// "Enviar transcrição" é aberta, editada ou reaberta (.github/workflows/envio.yml):
+// Prepara um envio para a moderação. Roda no GitHub Actions quando quem modera manda, com o número
+// da issue do formulário "Enviar transcrição" (.github/workflows/envio.yml):
 //
 // 1. acha o arquivo anexado (só anexos do próprio GitHub) e o valida como o acervo valida;
 // 2. se está certo, põe em charts/ num branch envio/<nº da issue> e abre um PR para a main;
 // 3. comenta na issue (um comentário só, atualizado a cada edição) com o resultado e o link para
 //    avaliar no editor. Envio inválido, ou de quem já tem envios demais abertos, é fechado.
+//    Para uma versão nova, quem enviou edita a issue e quem modera roda de novo.
 //
 // Nada daqui executa o conteúdo enviado: o arquivo só é lido como JSON e validado. Publicar é
 // fazer o merge do PR, o que só quem mantém o acervo pode.
@@ -51,7 +52,7 @@ export function commentFor(result) {
       '',
       `Para quem modera: [avaliar no editor](${reviewUrl(document.videoId, issue)}) · PR #${pull}. Para publicar, faça o merge do PR; para recusar, feche o PR e esta issue.`,
       '',
-      'Para mandar outra versão, edite esta issue e troque o arquivo: o PR é atualizado.',
+      'Para mandar outra versão, edite esta issue e troque o arquivo; o PR é atualizado na próxima avaliação.',
     );
   } else if (result.kind === 'missing') {
     lines.push('Não achei o arquivo `.chart.json` anexado. Edite a issue e arraste o arquivo para o campo **Arquivo exportado**.');
@@ -167,9 +168,17 @@ async function finish(api, issue, result) {
   return result.kind;
 }
 
+/** A issue pelo número, se for um envio: { issue, author, body }. Lança erro com o motivo se não for. */
+export async function readIssue(api, number) {
+  if (!/^\d+$/.test(String(number ?? '').trim())) throw new Error(`"${number}" não é um número de issue.`);
+  const issue = await api('GET', `/issues/${Number(number)}`);
+  if (!issue || issue.pull_request) throw new Error(`não há issue #${number}.`);
+  return { issue: issue.number, author: issue.user.login, body: issue.body ?? '' };
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { GITHUB_TOKEN, GITHUB_REPOSITORY, ISSUE_NUMBER, ISSUE_AUTHOR, ISSUE_BODY } = process.env;
+  const { GITHUB_TOKEN, GITHUB_REPOSITORY, ISSUE_NUMBER } = process.env;
   const api = github(GITHUB_TOKEN, GITHUB_REPOSITORY);
-  const kind = await handle({ issue: Number(ISSUE_NUMBER), author: ISSUE_AUTHOR, body: ISSUE_BODY }, { api, repo: GITHUB_REPOSITORY });
+  const kind = await handle(await readIssue(api, ISSUE_NUMBER), { api, repo: GITHUB_REPOSITORY });
   console.log(`Envio #${ISSUE_NUMBER}: ${kind}`);
 }
