@@ -772,7 +772,12 @@ function renderTempo() {
 
 /** O que cada botão da barra faz, para a linha de baixo dela (no foco ou com o mouse em cima). */
 const SCOPE = {
-  apply: (sel, last) => `Aplicar: ${measuresText(sel.from, sel.to)} com o ♩ escrito; os de antes não mudam${sel.to === last ? '' : ', os seguintes só deslocam'}.`,
+  apply: (sel, last) => {
+    const after = sel.to === last ? '' : ', os seguintes só deslocam';
+    return sel.from === sel.to
+      ? `♩ do ${measuresText(sel.from, sel.to)}: escreva ou use as setas (Shift: de 5 em 5); vale direto${after}.`
+      : `Aplicar: ${measuresText(sel.from, sel.to)} com o ♩ escrito; os de antes não mudam${after}.`;
+  },
   recalc: (sel, last) =>
     sel.to === last
       ? `Recalcular: a extensão ouve de novo do compasso ${sel.from + 1} ao fim; os de antes não mudam.`
@@ -802,7 +807,16 @@ function renderSelection(scope = null) {
   ui.selNow.textContent = bpm ? `agora ♩ ${Math.round(bpm)}` : 'livre';
   ui.selToEnd.checked = sel.to === last && sel.from < last;
   ui.selToEnd.disabled = sel.from === last || listening;
-  if (document.activeElement !== ui.selBpm && selStepper.set(bpm ? String(Math.round(bpm)) : '')) view.bpmFor = { from: sel.from, to: sel.to };
+  // Um compasso: o valor vale direto. Vários: só com Aplicar (ou Enter), que mexe em todos.
+  const single = sel.from === sel.to;
+  ui.selApply.hidden = single;
+  // O número escrito para estes mesmos compassos fica até ser aplicado; outra seleção mostra o dela.
+  const sameTarget = view.bpmFor?.from === sel.from && view.bpmFor?.to === sel.to;
+  if (document.activeElement !== ui.selBpm && !(sameTarget && selStepper.dirty) && selStepper.set(bpm ? String(Math.round(bpm)) : '')) {
+    view.bpmFor = { from: sel.from, to: sel.to };
+  }
+  // O modo vale para os compassos que o campo mostra (os de antes, se ainda há um número a aplicar).
+  selStepper.auto = view.bpmFor?.from === view.bpmFor?.to;
   selStepper.disabled = listening;
   for (const control of [ui.selApply, ui.selFree, ...ui.selMeters.querySelectorAll('button')]) control.disabled = listening;
   ui.selApply.disabled = listening || bpm === null;
@@ -1149,7 +1163,7 @@ async function recalcSelection() {
 
 ui.selClear.addEventListener('click', clearSelection);
 ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.sel)));
-ui.selApply.addEventListener('click', () => applyBpm(ui.selBpm.value, view.sel));
+ui.selApply.addEventListener('click', () => selStepper.commit());
 ui.selRecalc.addEventListener('click', recalcSelection);
 ui.selMeters.addEventListener('click', (event) => {
   const meter = event.target.closest('[data-meter]')?.dataset.meter;
