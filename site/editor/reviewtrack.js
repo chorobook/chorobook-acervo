@@ -1,6 +1,7 @@
 // A música em leitura numa trilha (painel 4, visão linear): a mesma faixa das cifras, completa e só
 // para ler. Em cima as partes; embaixo os compassos, todos da mesma largura, com o número, a casa, o
-// ♩ onde muda, a fórmula onde começa ou muda e os acordes nas casas. A agulha fica parada a 30% e a
+// ♩ onde muda, a fórmula grande colada na barra (como na grade) onde começa ou muda e os acordes nas
+// casas. A agulha fica parada a 30% e a
 // trilha anda com o vídeo; o tempo da agulha acende. Clicar num compasso leva a agulha.
 
 import { drawSlots, measureWidth, slotsOf } from './measurebox.js';
@@ -14,6 +15,13 @@ function node(tag, className, parent, text = '') {
   element.textContent = text;
   parent?.append(element);
   return element;
+}
+
+/** A fórmula empilhada (2 sobre 4), ou "livre". */
+function signature(meter, parent) {
+  const box = node('span', meter === 'livre' ? 'cbar__sig cbar__sig--free' : 'cbar__sig', parent);
+  if (meter === 'livre') box.textContent = 'livre';
+  else for (const number of meter.split('/')) node('span', '', box, number);
 }
 
 export class ReviewTrack {
@@ -69,8 +77,9 @@ export class ReviewTrack {
       if (bar.endingStart) node('strong', 'cbar__ending', head, `${bar.ending}.`);
     }
     if (bar.bpm) node('span', 'cbar__bpm', head, `♩ ${bar.bpm}`);
-    if (bar.meter) node('span', 'cbar__meter', head, bar.meter);
-    drawSlots(bar.slots, cell);
+    const body = node('span', 'cbar__body', cell);
+    if (bar.meter) signature(bar.meter, body);
+    drawSlots(bar.slots, body);
     const names = bar.marks.map((mark) => mark.name).join(' ');
     cell.title = `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ''}: ${names || 'sem acorde'}. Clique para pôr a agulha aqui.`;
     return cell;

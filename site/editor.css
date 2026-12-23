@@ -2025,6 +2025,32 @@ input:focus-visible,
   cursor: pointer;
 }
 
+.cbar__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.cbar__body .cbar__slots {
+  min-width: 0;
+}
+
+.cbar__sig {
+  flex: none;
+  padding: 0 4px 0 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font: 700 24px/0.9 Georgia, 'Times New Roman', serif;
+  color: var(--accent);
+}
+
+.cbar__sig--free {
+  font-size: 12px;
+  font-style: italic;
+}
+
 .ltrack .cbar:hover {
   filter: brightness(1.15);
 }
