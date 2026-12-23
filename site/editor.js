@@ -40,6 +40,7 @@ import { ReviewTrack } from './editor/reviewtrack.js';
 import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
 import { Ask } from './editor/ask.js';
+import { keepLocks, lockedIn, locksWithin, toggleLocks } from './editor/locks.js';
 import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
@@ -155,6 +156,8 @@ const ui = {
   selApply: byId('sel-apply'),
   selRecalc: byId('sel-recalc'),
   selMeters: byId('sel-meters'),
+  selLock: byId('sel-lock'),
+  selLockText: byId('sel-lock-text'),
   selFree: byId('sel-free'),
   selScope: byId('sel-scope'),
   cGate: byId('c-gate'),
@@ -259,6 +262,10 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onMenu: (x, y) => tempoMenu(x, y),
   onTempo: (text) => applyBpm(text, view.sel),
   onAddEnd: () => addMeasureAtEnd(),
+  onLocked: (index) => {
+    view.selNote = `O compasso ${index + 1} está travado: tire o cadeado (L) para mudar o andamento.`;
+    renderSelection();
+  },
   limits: { min: MIN_BPM, max: MAX_BPM },
 });
 /**
@@ -286,6 +293,11 @@ const selMeter = new MeterPicker(ui.selMeters, {
   label: 'Fórmula a partir do 1º compasso selecionado',
   onPick(meter) {
     const { from, timing } = selected();
+    // A fórmula reagrupa os compassos daqui em diante: os números dos travados mudariam.
+    if (song().locks.some((m) => m >= from)) {
+      editSelection({ error: 'Há compassos travados daqui em diante, e a fórmula nova os reagruparia. Tire os cadeados antes.' });
+      return;
+    }
     editSelection(withMeterFrom(timing, from, meter), `A partir do compasso ${from + 1}, ${meter}.`);
   },
 });
@@ -368,7 +380,7 @@ let playerSeen = '';
 let acervoEntry = null;
 let discardArmed = null;
 
-const blankSong = (range = null) => ({ title: '', artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [] });
+const blankSong = (range = null) => ({ title: '', artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
 const tempoDone = (item = song()) => item.completed.includes('tempo');
@@ -408,7 +420,7 @@ function open(videoId, envio = null) {
   doc = {
     videoId,
     envio,
-    songs: (draft?.songs ?? [blankSong()]).map((item) => ({ ...item, timeSignature: item.timeSignature ?? DEFAULT_SIGNATURE })),
+    songs: (draft?.songs ?? [blankSong()]).map((item) => ({ ...item, timeSignature: item.timeSignature ?? DEFAULT_SIGNATURE, locks: item.locks ?? [] })),
     current: draft?.current ?? 0,
     transcriber: draft?.transcriber ?? '',
     acervoVersion: draft?.acervoVersion ?? 0,
@@ -558,9 +570,11 @@ function updateSong(changes, message = '', index = doc.current) {
  */
 function change(next, message = '', index = doc.current) {
   if (!next) return;
-  const { timing, model, range } = doc.songs[index];
-  if (timing) history.push({ index, timing, model, ...(next.range && { range }) });
-  updateSong({ timing: next.timing, model: next.model, timeSignature: next.timing.timeSignature, ...(next.range && { range: next.range }) }, message, index);
+  const { timing, model, range, locks } = doc.songs[index];
+  if (timing) history.push({ index, timing, model, locks, ...(next.range && { range }) });
+  // Os cadeados vão junto (e saem os de compassos que deixaram de existir).
+  const kept = locksWithin(next.locks ?? locks, next.timing);
+  updateSong({ timing: next.timing, model: next.model, timeSignature: next.timing.timeSignature, locks: kept, ...(next.range && { range: next.range }) }, message, index);
 }
 
 /** Desfaz a última mudança, nos tempos ou nas cifras ({ index, cifra }), da música a que ela pertence. */
@@ -582,7 +596,7 @@ function undo() {
     updateSong({ cifra: previous.cifra });
   } else {
     const range = previous.range && { range: previous.range };
-    updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature, ...range }, 'Desfeito.');
+    updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature, locks: previous.locks ?? [], ...range }, 'Desfeito.');
   }
 }
 
@@ -734,7 +748,8 @@ function renderSong() {
   songMeter.set(current.timeSignature);
   const locked = tempoDone();
   for (const input of [ui.title, ui.from, ui.to]) input.disabled = locked;
-  songMeter.disabled = locked;
+  // Com compassos travados, nada que mexa na música toda (a fórmula reagrupa todos).
+  songMeter.disabled = locked || current.locks.length > 0;
   ui.songStatus.textContent = !timing
     ? 'não calculada'
     : `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos${locked ? ' · travada' : ''}`;
@@ -755,7 +770,7 @@ function renderSong() {
 
 /** Painel 2: tempo e compassos da música em edição. */
 function renderTempo() {
-  const { timing, model } = song();
+  const { timing, model, locks } = song();
   const locked = tempoDone();
   ui.noGrid.hidden = !!timing;
   ui.gridArea.hidden = !timing;
@@ -781,13 +796,16 @@ function renderTempo() {
   ui.undoHint.hidden = locked;
   ui.concludeRow.hidden = locked;
   const noModel = !model;
-  ui.half.disabled = noModel;
-  ui.double.disabled = noModel;
-  ui.repair.disabled = doubts.length === 0;
+  const pinned = locks.length > 0;
+  ui.half.disabled = noModel || pinned;
+  ui.double.disabled = noModel || pinned;
+  for (const button of [ui.pickupMinus, ui.pickupPlus, ui.earlier, ui.later, ui.startHere]) button.disabled = pinned;
+  ui.toolbar.title = pinned ? 'Há compassos travados: tire os cadeados para mudar a música toda.' : '';
+  ui.repair.disabled = doubts.length === 0 || pinned;
   ui.repair.textContent = doubts.length > 0 ? `Refazer os em dúvida (${doubts.length})` : 'Refazer os em dúvida';
   ui.undo.disabled = !history.canUndo;
   if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
-  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), showBeats: view.showBeats, locked, selection: view.sel });
+  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), showBeats: view.showBeats, locked, locks, selection: view.sel });
   renderSelection();
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {
@@ -808,6 +826,7 @@ const SCOPE = {
     sel.to === last
       ? `Recalcular: a extensão ouve de novo do compasso ${sel.from + 1} ao fim; os de antes não mudam.`
       : `Recalcular: a extensão ouve de novo ${measuresText(sel.from, sel.to)}; os de antes não mudam, os seguintes acompanham o fim da seleção.`,
+  lock: () => 'Cadeado (L): estes compassos ficam onde estão no vídeo. Uma mudança antes deles se encaixa no compasso vizinho.',
   meter: (sel) => `Fórmula a partir do compasso ${sel.from + 1}, até a próxima mudança; os compassos dali se reagrupam.`,
   free: () => 'Livre: sem andamento e sem metrônomo; contam só o início e o fim (fermata, cadência, breque).',
 };
@@ -841,15 +860,23 @@ function renderSelection(scope = null) {
   }
   // O modo vale para os compassos que o campo mostra (os de antes, se ainda há um número a aplicar).
   selStepper.auto = view.bpmFor?.from === view.bpmFor?.to;
-  selStepper.disabled = listening;
-  for (const control of [ui.selApply, ui.selFree, selMeter]) control.disabled = listening;
-  ui.selApply.disabled = listening || bpm === null;
+  // Com cadeado na seleção, só o cadeado mexe nela.
+  const { locks } = song();
+  const pinned = lockedIn(locks, sel.from, sel.to) !== null;
+  const allPinned = locks.includes(sel.from) && lockedIn(toggleLocks(locks, sel.from, sel.to), sel.from, sel.to) === null;
+  selStepper.disabled = listening || pinned;
+  for (const control of [ui.selApply, ui.selFree, selMeter]) control.disabled = listening || pinned;
+  ui.selApply.disabled = listening || pinned || bpm === null;
   ui.selRecalc.textContent = recalculating ? 'Cancelar' : 'Recalcular';
-  ui.selRecalc.disabled = !recalculating && (listening || !bridge.connected);
+  ui.selRecalc.disabled = !recalculating && (listening || pinned || !bridge.connected);
+  ui.selLock.setAttribute('aria-pressed', String(allPinned));
+  ui.selLockText.textContent = allPinned ? 'Travado' : 'Travar';
+  ui.selLock.disabled = listening;
   ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão do ChoroBook' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
   selMeter.set(meterAt(timing, sel.from));
   ui.selFree.setAttribute('aria-pressed', String(free));
-  ui.selScope.textContent = scope ? SCOPE[scope](sel, last) : view.selNote;
+  const pinnedNote = pinned ? `Com cadeado: ${allPinned ? 'estes compassos não mudam' : 'parte destes compassos não muda'}. Tire o cadeado (L) para editar.` : '';
+  ui.selScope.textContent = scope ? SCOPE[scope](sel, last) : view.selNote || pinnedNote;
 }
 
 /** Seleciona compassos na grade (nada com o tempo concluído). */
@@ -1024,7 +1051,8 @@ async function listenTo(span, index, say, selection = undefined) {
 ui.compute.addEventListener('click', async () => {
   const index = doc.current;
   const { range, timing, timeSignature } = song();
-  if (timing && !(await ask.confirm('Os tempos atuais serão substituídos pelos calculados.', 'Calcular de novo'))) return;
+  const unlocks = song().locks.length > 0 ? ' Os cadeados dos compassos saem.' : '';
+  if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular de novo'))) return;
   ui.compute.disabled = true;
   const result = await listenTo(range, index, (text) => {
     ui.result.textContent = text;
@@ -1033,7 +1061,7 @@ ui.compute.addEventListener('click', async () => {
   const placed = placeAndRepair(newModel(result), timeSignature);
   const seconds = (result.millis / 1000).toFixed(1).replace('.', ',');
   const fixed = placed.changed > 0 ? `, ${placed.changed} trechos corrigidos` : '';
-  change(placed, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.`, index);
+  change({ ...placed, locks: [] }, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.`, index);
   panels.open('trechos', false);
 });
 
@@ -1123,6 +1151,9 @@ document.addEventListener('keydown', (event) => {
   } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && canDelete()) {
     event.preventDefault();
     deleteSelection();
+  } else if (event.key.toLowerCase() === 'l' && view.sel && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault();
+    toggleLock();
   }
 });
 
@@ -1155,7 +1186,7 @@ function applyBpm(text, target) {
   if (!target || !timing || tempoDone()) return;
   const bpm = Number(String(text).replace(',', '.'));
   const { from, to } = target;
-  editSelection(withTempo(timing, from, to, bpm), `${measuresText(from, to)} agora a ♩ ${Math.round(bpm)}.`);
+  editSelection(keepLocks(timing, withTempo(timing, from, to, bpm), song().locks, target), `${measuresText(from, to)} agora a ♩ ${Math.round(bpm)}.`);
 }
 
 /** Um compasso depois do último, sem ouvir de novo; estica o fim da música se ele passar. */
@@ -1190,7 +1221,23 @@ function addMeasureAtEnd() {
 /** Se a seleção encosta numa ponta da música só (no começo ou no fim, não nas duas). */
 const atEdge = ({ from, to }) => (from === 0) !== (to === lastMeasure());
 /** Apagar só nas pontas, e não enquanto a extensão ouve. */
-const canDelete = () => job === null && atEdge(view.sel);
+const canDelete = () => {
+  const { locks } = song();
+  // Apagar do começo renumera os compassos: com cadeados, não.
+  const renumbers = view.sel.from === 0 && locks.length > 0;
+  return job === null && atEdge(view.sel) && !renumbers && lockedIn(locks, view.sel.from, view.sel.to) === null;
+};
+
+/** Põe ou tira o cadeado dos compassos selecionados (L). */
+function toggleLock() {
+  const { timing, model, locks } = song();
+  if (!view.sel || !timing || tempoDone() || job !== null) return;
+  const { from, to } = view.sel;
+  const next = toggleLocks(locks, from, to);
+  const on = next.length > locks.length;
+  view.selNote = on ? `Cadeado em ${measuresText(from, to)}: ficam onde estão; mudanças antes se encaixam no compasso vizinho.` : `Cadeado tirado de ${measuresText(from, to)}.`;
+  change({ timing, model, locks: next });
+}
 
 function deleteSelection() {
   const { from, to, timing } = selected();
@@ -1221,7 +1268,8 @@ async function recalcSelection() {
   // Os tempos de agora (a música pode ter mudado durante a escuta).
   const now = doc.songs[index].timing;
   const done = to === measuresOf(timing).filter((m) => m.index >= 0).length - 1 ? `do compasso ${from + 1} ao fim` : measuresText(from, to);
-  editSelection(relistened(now, from, to, newModel(result).beats), `Ouvido de novo: ${done}.`, index);
+  const heard = relistened(now, from, to, newModel(result).beats);
+  editSelection(keepLocks(now, heard, doc.songs[index].locks, { from, to }), `Ouvido de novo: ${done}.`, index);
 }
 
 ui.selClear.addEventListener('click', clearSelection);
@@ -1229,6 +1277,7 @@ ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.se
 ui.selApply.addEventListener('click', () => selStepper.commit());
 ui.selRecalc.addEventListener('click', recalcSelection);
 
+ui.selLock.addEventListener('click', toggleLock);
 ui.selFree.addEventListener('click', () => {
   const { from, to, timing } = selected();
   const result = withFree(timing, from, to);
@@ -1242,6 +1291,7 @@ for (const [control, scope] of [
   [ui.selRecalc, 'recalc'],
   [ui.selMeters, 'meter'],
   [ui.selFree, 'free'],
+  [ui.selLock, 'lock'],
 ]) {
   for (const name of ['mouseenter', 'focusin']) control.addEventListener(name, () => renderSelection(scope));
   for (const name of ['mouseleave', 'focusout']) control.addEventListener(name, () => renderSelection());
@@ -1554,6 +1604,7 @@ function tempoMenu(x, y) {
   menu.show(x, y, sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
     { label: 'Recalcular', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
     { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
+    { label: ui.selLock.getAttribute('aria-pressed') === 'true' ? 'Tirar o cadeado' : 'Travar', key: 'L', run: toggleLock, disabled: ui.selLock.disabled },
     'sep',
     {
       label: sel.from === sel.to ? 'Apagar compasso' : 'Apagar compassos',

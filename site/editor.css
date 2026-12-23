@@ -1013,6 +1013,26 @@ input:focus-visible,
   z-index: 1;
 }
 
+.cell--locked {
+  background: color-mix(in srgb, var(--ok) 14%, var(--raised));
+}
+
+.cell__lock {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  color: var(--ok);
+}
+
+.selbar__lock {
+  gap: 6px;
+}
+
+.selbar__lock[aria-pressed='true'] {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 22%, var(--raised));
+}
+
 .cell--sel {
   background: color-mix(in srgb, var(--info) 22%, var(--raised));
   box-shadow: inset 0 0 0 2px var(--info);

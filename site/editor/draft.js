@@ -3,7 +3,7 @@
 const PREFIX = 'chorobook-editor:';
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
-const SONG_FIELDS = ['title', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed'];
+const SONG_FIELDS = ['title', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
 
 /**
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
@@ -47,6 +47,7 @@ function readSong(song) {
     model: song.model ?? null,
     cifra: validCifra(song.cifra) ? song.cifra : null,
     completed: Array.isArray(song.completed) ? song.completed : [],
+    locks: Array.isArray(song.locks) ? song.locks.filter(Number.isInteger) : [],
   };
 }
 

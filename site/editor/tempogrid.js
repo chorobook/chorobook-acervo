@@ -41,14 +41,15 @@ export class TempoGrid {
    * `onSelect(from, to)` quando a seleção de compassos muda (null, null: sem seleção); `onMenu(x, y)` no clique direito
    * num compasso (que entra na seleção, se ainda não estava); `onTempo(text)` quando o andamento
    * escrito na célula (clique duplo) é aplicado aos compassos selecionados; `onAddEnd()` no
-   * compasso tracejado depois do último.
+   * compasso tracejado depois do último; `onLocked(index)` no clique duplo num compasso travado.
    */
-  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, limits }) {
+  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, onLocked, limits }) {
     this.onSeek = onSeek;
     this.onSelect = onSelect;
     this.onMenu = onMenu;
     this.onTempo = onTempo;
     this.onAddEnd = onAddEnd;
+    this.onLocked = onLocked;
     this.limits = limits;
     /** O compasso com o andamento aberto para escrever, ou null. */
     this.editing = null;
@@ -173,6 +174,10 @@ export class TempoGrid {
   startEdit(index) {
     const measure = this.measures.find((m) => m.index === index);
     if (this.data?.locked || !measure || measure.free) return;
+    if (this.data.locks.includes(index)) {
+      this.onLocked(index);
+      return;
+    }
     this.editing = index;
     this.drawEditor();
   }
@@ -320,10 +325,11 @@ export class TempoGrid {
 
   /**
    * `measures` de measuresOf, `statuses` de measureStatus, `pulses` de heardBeats.
-   * `locked`: tempo concluído (o cadeado aparece). `selection`: { from, to } ou null.
+   * `locked`: tempo concluído (o cadeado aparece). `locks`: os compassos travados, com cadeado na
+   * célula. `selection`: { from, to } ou null.
    */
-  render({ measures, statuses, pulses, showBeats, locked, selection }) {
-    this.data = { measures, statuses, pulses, showBeats, selection, locked };
+  render({ measures, statuses, pulses, showBeats, locked, locks, selection }) {
+    this.data = { measures, statuses, pulses, showBeats, selection, locked, locks };
     if (locked) this.editing = null;
     this.lock.style.display = locked ? '' : 'none';
     this.eye.setAttribute('aria-pressed', String(showBeats));
@@ -404,12 +410,19 @@ export class TempoGrid {
       Object.assign(cell.style, { left: `${left}px`, width: `${width}px` });
       const bpm = Math.round(measure.rawBpm ?? 0);
       if (measure.free) cell.classList.add('cell--free');
+      const pinned = this.data.locks.includes(measure.index);
+      if (pinned) {
+        cell.classList.add('cell--locked');
+        const lock = icon('lock', 12, 2.4);
+        lock.classList.add('cell__lock');
+        cell.append(lock);
+      }
       if (measure.meter) node('span', 'cell__meter', cell, measure.meter);
       node('span', 'cell__num', cell, String(measure.index + 1));
       node('span', 'cell__bpm', cell, measure.free ? 'livre' : bpm ? `♩${bpm}` : '');
       const tempo = measure.free ? 'livre' : `♩ ${bpm}`;
       const meter = measure.meter ? `, ${measure.index === 0 ? 'em' : 'passa a'} ${measure.meter}` : '';
-      cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}`);
+      cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}${pinned ? ', travado' : ''}`);
       cells.push(cell);
     }
     if (!this.data.locked) cells.push(this.addCell(measures.at(-1)));
