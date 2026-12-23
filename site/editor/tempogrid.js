@@ -1,6 +1,7 @@
 // Grade de tempo (painel 2), como no protótipo: à esquerda os rótulos (Régua com zoom, Batidas
 // ouvidas com o olho, Grade com o cadeado); à direita, rolando juntas, a régua de segundos, as
 // batidas que o modelo ouviu e os compassos, com a borda conforme a situação de cada um.
+// Clique num compasso para selecionar (e pôr a agulha); Shift+clique ou arrastar estende a seleção.
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
@@ -26,9 +27,15 @@ function node(tag, className, parent, text = '') {
 }
 
 export class TempoGrid {
-  /** `onSeek(time)` num clique na régua ou num compasso; `onBeatsToggle(show)` no olho. */
-  constructor(root, { onSeek, onBeatsToggle }) {
+  /**
+   * `onSeek(time)` num clique na régua ou num compasso; `onBeatsToggle(show)` no olho;
+   * `onSelect(from, to)` quando a seleção de compassos muda.
+   */
+  constructor(root, { onSeek, onBeatsToggle, onSelect }) {
     this.onSeek = onSeek;
+    this.onSelect = onSelect;
+    this.selection = null;
+    this.anchor = null;
     this.zoom = DEFAULT_ZOOM;
     this.view = { from: 0, to: 0 };
     this.measures = [];
@@ -89,6 +96,63 @@ export class TempoGrid {
     this.scrub.addEventListener('pointerup', () => {
       this.scrubbing = false;
     });
+    this.cells.addEventListener('pointerdown', (event) => this.pressCell(event));
+    this.cells.addEventListener('pointermove', (event) => {
+      if (this.selecting) this.extendTo(this.measureAt(event.clientX));
+    });
+    this.cells.addEventListener('pointerup', () => {
+      this.selecting = false;
+    });
+    // Pelo teclado (Enter ou espaço num compasso): seleciona só ele.
+    this.cells.addEventListener('click', (event) => {
+      const index = Number(event.target.closest('.cell')?.dataset.index);
+      if (event.detail === 0 && Number.isInteger(index)) this.pick(index);
+    });
+  }
+
+  pressCell(event) {
+    const index = Number(event.target.closest('.cell')?.dataset.index);
+    if (!Number.isInteger(index) || event.button !== 0) return;
+    this.selecting = true;
+    this.cells.setPointerCapture?.(event.pointerId);
+    if (event.shiftKey && this.anchor !== null) this.extendTo(index);
+    else this.pick(index);
+  }
+
+  /** Um compasso só: vira o ponto de partida da seleção e leva a agulha ao começo dele. */
+  pick(index) {
+    this.anchor = index;
+    this.onSelect(index, index);
+    const measure = this.measures.find((m) => m.index === index);
+    if (measure) this.onSeek(measure.start);
+  }
+
+  extendTo(index) {
+    if (index === null || this.anchor === null) return;
+    const from = Math.min(this.anchor, index);
+    const to = Math.max(this.anchor, index);
+    if (this.selection?.from !== from || this.selection?.to !== to) this.onSelect(from, to);
+  }
+
+  /** O compasso sob o ponteiro (o primeiro ou o último, fora deles). */
+  measureAt(clientX) {
+    const time = this.timeAt(clientX);
+    const real = this.measures.filter((m) => m.index >= 0);
+    if (real.length === 0) return null;
+    return (real.findLast((m) => m.start <= time) ?? real[0]).index;
+  }
+
+  /** Marca a seleção nos compassos já desenhados. */
+  select(selection) {
+    this.selection = selection;
+    if (!selection) this.anchor = null;
+    else if (this.anchor === null || this.anchor < selection.from || this.anchor > selection.to) this.anchor = selection.from;
+    for (const cell of this.cells.querySelectorAll('.cell')) {
+      const index = Number(cell.dataset.index);
+      const chosen = selection !== null && index >= selection.from && index <= selection.to;
+      cell.classList.toggle('cell--sel', chosen);
+      cell.setAttribute('aria-pressed', String(chosen));
+    }
   }
 
   get pxPerSecond() {
@@ -113,10 +177,10 @@ export class TempoGrid {
 
   /**
    * `measures` de measuresOf, `statuses` de measureStatus, `pulses` de heardBeats.
-   * `locked`: tempo concluído (o cadeado aparece).
+   * `locked`: tempo concluído (o cadeado aparece). `selection`: { from, to } ou null.
    */
-  render({ measures, statuses, pulses, showBeats, locked }) {
-    this.data = { measures, statuses, pulses, showBeats };
+  render({ measures, statuses, pulses, showBeats, locked, selection }) {
+    this.data = { measures, statuses, pulses, showBeats, selection };
     this.lock.style.display = locked ? '' : 'none';
     this.eye.setAttribute('aria-pressed', String(showBeats));
     this.eye.title = showBeats ? 'Esconder as batidas ouvidas' : 'Mostrar as batidas ouvidas';
@@ -138,6 +202,7 @@ export class TempoGrid {
     this.drawRuler();
     this.drawPulses(showBeats ? pulses : []);
     this.drawCells(measures, statuses);
+    this.select(this.data.selection ?? null);
   }
 
   drawRuler() {
@@ -193,7 +258,6 @@ export class TempoGrid {
       const tempo = measure.free ? 'livre' : `♩ ${bpm}`;
       const meter = measure.meter ? `, passa a ${measure.meter}` : '';
       cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}`);
-      cell.addEventListener('click', () => this.onSeek(measure.start));
       cells.push(cell);
     }
     this.cells.replaceChildren(...cells);
@@ -207,7 +271,10 @@ export class TempoGrid {
     this.knob.style.left = `${x}px`;
     const width = this.scroll.clientWidth;
     const left = this.scroll.scrollLeft;
-    if ((playing && !this.scrubbing) || x < left || x > left + width) this.scroll.scrollLeft = x - width * NEEDLE_AT;
+    // Parada, a grade só vai atrás da agulha quando ela muda de lugar: dá para rolar até outros compassos.
+    const moved = time !== this.needleTime;
+    this.needleTime = time;
+    if ((playing && !this.scrubbing) || (moved && (x < left || x > left + width))) this.scroll.scrollLeft = x - width * NEEDLE_AT;
     const current = this.measures.find((m) => m.index >= 0 && time >= m.start && time < m.end)?.index ?? -1;
     if (current === this.current) return;
     this.cells.querySelector('.cell--current')?.classList.remove('cell--current');

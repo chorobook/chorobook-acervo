@@ -15,7 +15,8 @@ export async function loadFromAcervo(videoId, fetchJson = defaultFetch) {
 
 /** A parte de tempos de uma música do documento, como o editor guarda. */
 export function timingOf(song) {
-  return { timeSignature: song.timeSignature, beats: song.beats, pickupBeats: song.pickupBeats };
+  const { timeSignature, meterChanges, freeMeasures, beats, pickupBeats } = song;
+  return { timeSignature, meterChanges, freeMeasures, beats, pickupBeats };
 }
 
 async function defaultFetch(path) {

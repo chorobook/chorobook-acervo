@@ -45,7 +45,7 @@ test('metrônomo: agenda à frente, sem repetir e sem tocar o passado depois de 
 });
 
 test('acervo: acha o vídeo no índice e traz os tempos validados', async () => {
-  const song = { ...emptySong('Ingênuo', '2/4'), start: 1, end: 2, beats: [1, 1.5, 2], pickupBeats: 1 };
+  const song = { ...emptySong('Ingênuo', '2/4'), start: 1, end: 2, beats: [1, 1.5, 2], pickupBeats: 1, freeMeasures: [0] };
   const chart = { ...emptyDocument('z6nA_gmZcSM'), songs: [song] };
   const files = {
     'index.json': { charts: [{ videoId: 'z6nA_gmZcSM', title: 'Ingênuo' }] },
@@ -55,7 +55,7 @@ test('acervo: acha o vídeo no índice e traz os tempos validados', async () => 
   assert.equal((await findInAcervo('z6nA_gmZcSM', fetchJson)).title, 'Ingênuo');
   assert.equal(await findInAcervo('outro_video', fetchJson), null);
   const loaded = await loadFromAcervo('z6nA_gmZcSM', fetchJson);
-  assert.deepEqual(timingOf(loaded.songs[0]), { timeSignature: '2/4', beats: [1, 1.5, 2], pickupBeats: 1 });
+  assert.deepEqual(timingOf(loaded.songs[0]), { timeSignature: '2/4', meterChanges: [], freeMeasures: [0], beats: [1, 1.5, 2], pickupBeats: 1 });
   await assert.rejects(loadFromAcervo('z6nA_gmZcSM', async () => ({ ...chart, songs: [{ ...song, beats: 'x' }] })));
 });
 
