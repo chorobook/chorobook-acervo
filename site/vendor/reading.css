@@ -62,10 +62,10 @@
 /* O ° do diminuto, desenhado: um círculo do tamanho de uma letra pequena da qualidade. */
 .cby-chord__dim {
   display: inline-block;
-  width: 0.62em;
-  height: 0.62em;
+  width: 0.52em;
+  height: 0.52em;
   margin: 0 0.06em 0 0.04em;
-  border: 0.15em solid currentColor;
+  border: 0.14em solid currentColor;
   border-radius: 50%;
 }
 
