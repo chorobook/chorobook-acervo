@@ -102,6 +102,7 @@ const ui = {
   tabs: byId('song-tabs'),
   addSong: byId('add-song'),
   send: byId('send'),
+  wide: byId('wide'),
   preview: byId('preview'),
   previewNote: byId('preview-note'),
   sendText: byId('send-text'),
@@ -1963,6 +1964,16 @@ async function previewOnYoutube() {
 }
 
 ui.preview.addEventListener('click', previewOnYoutube);
+
+// Largura total: lembrada entre as visitas, neste computador.
+const WIDE_KEY = 'chorobook-editor:wide';
+function setWide(wide) {
+  document.querySelector('.page').classList.toggle('page--wide', wide);
+  ui.wide.setAttribute('aria-pressed', String(wide));
+  localStorage.setItem(WIDE_KEY, wide ? '1' : '0');
+}
+setWide(localStorage.getItem(WIDE_KEY) === '1');
+ui.wide.addEventListener('click', () => setWide(ui.wide.getAttribute('aria-pressed') !== 'true'));
 ui.rSizes.addEventListener('click', (event) => {
   const size = event.target.closest('button')?.dataset.size;
   if (!size || (size === 'compact') === rview.compact) return;

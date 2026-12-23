@@ -392,6 +392,24 @@ input:focus-visible,
   color: var(--muted);
 }
 
+/* Largura total (botão no topo): sem o limite da página, para ver mais da trilha e dos compassos. */
+.page--wide {
+  max-width: none;
+}
+
+.wide-toggle {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+}
+
+.wide-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 /* Vídeo */
 .frame {
   position: relative;
