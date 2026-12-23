@@ -1,5 +1,6 @@
 {
   "name": "chorobook-acervo",
+  "version": "0.1.0",
   "private": true,
   "description": "Transcrições sincronizadas com vídeos do YouTube, para a extensão do ChoroBook.",
   "type": "module",
