@@ -22,6 +22,13 @@ export class Panels {
     body.hidden = !open;
   }
 
+  /** Etapa concluída: fecha o painel `done`, abre o `next` e rola até ele. */
+  advance(done, next) {
+    this.open(done, false);
+    this.open(next, true);
+    this.panels.get(next).head.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   /** Resumo do cabeçalho e se a etapa está concluída. */
   set(name, { summary, done }) {
     const panel = this.panels.get(name);
