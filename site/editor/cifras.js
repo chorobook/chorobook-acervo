@@ -256,6 +256,30 @@ export function movePart(cifra, start, delta, withNext, count) {
   };
 }
 
+/**
+ * Tira os compassos de `from` a `to` da cifra, quando eles saem da grade: os acordes e as casas
+ * deles saem, e os seguintes recuam para continuar no mesmo ponto da música. Uma parte que começava
+ * neles passa a começar em `from`, encurtada (sai, se ficaria vazia ou se outra começa ali).
+ */
+export function withoutMeasures(cifra, from, to) {
+  const count = to - from + 1;
+  const gone = (m) => m >= from && m <= to;
+  const back = (m) => (m > to ? m - count : m);
+  const moved = (items) => items.filter((x) => !gone(x.measure)).map((x) => ({ ...x, measure: back(x.measure) }));
+  const parts = new Map();
+  for (const part of [...cifra.parts].sort((a, b) => a.startMeasure - b.startMeasure)) {
+    const start = gone(part.startMeasure) ? from : back(part.startMeasure);
+    if (part.length === undefined) {
+      parts.set(start, { ...part, startMeasure: start });
+      continue;
+    }
+    const end = part.startMeasure + part.length;
+    const removed = Math.max(0, Math.min(end, to + 1) - Math.max(part.startMeasure, from));
+    if (part.length > removed) parts.set(start, { ...part, startMeasure: start, length: part.length - removed });
+  }
+  return { parts: [...parts.values()], chords: moved(cifra.chords), endings: moved(cifra.endings) };
+}
+
 /** Tira a etiqueta da parte que começa em `start` (os acordes ficam; o trecho passa à parte anterior). */
 export function removePart(cifra, start) {
   return { ...cifra, parts: cifra.parts.filter((p) => p.startMeasure !== start) };

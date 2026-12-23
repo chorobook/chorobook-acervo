@@ -25,6 +25,7 @@ import {
   textOfChords,
   withEnding,
   withMeasureText,
+  withoutMeasures,
 } from './editor/cifras.js';
 import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
@@ -565,16 +566,17 @@ function updateSong(changes, message = '', index = doc.current) {
 }
 
 /**
- * Uma mudança nos tempos ({ timing, model }) que dá para desfazer; null não muda nada. Com `range`,
- * o trecho muda junto e o Desfazer o devolve.
+ * Uma mudança nos tempos ({ timing, model }) que dá para desfazer; null não muda nada. Com `range`
+ * ou `cifra`, eles mudam junto e o Desfazer os devolve.
  */
 function change(next, message = '', index = doc.current) {
   if (!next) return;
-  const { timing, model, range, locks } = doc.songs[index];
-  if (timing) history.push({ index, timing, model, locks, ...(next.range && { range }) });
+  const { timing, model, range, locks, cifra } = doc.songs[index];
+  if (timing) history.push({ index, timing, model, locks, ...(next.range && { range }), ...(next.cifra && { withCifra: cifra }) });
   // Os cadeados vão junto (e saem os de compassos que deixaram de existir).
   const kept = locksWithin(next.locks ?? locks, next.timing);
-  updateSong({ timing: next.timing, model: next.model, timeSignature: next.timing.timeSignature, locks: kept, ...(next.range && { range: next.range }) }, message, index);
+  const extra = { ...(next.range && { range: next.range }), ...(next.cifra && { cifra: next.cifra }) };
+  updateSong({ timing: next.timing, model: next.model, timeSignature: next.timing.timeSignature, locks: kept, ...extra }, message, index);
 }
 
 /** Desfaz a última mudança, nos tempos ou nas cifras ({ index, cifra }), da música a que ela pertence. */
@@ -595,8 +597,8 @@ function undo() {
     cview.note = 'Desfeito nas cifras.';
     updateSong({ cifra: previous.cifra });
   } else {
-    const range = previous.range && { range: previous.range };
-    updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature, locks: previous.locks ?? [], ...range }, 'Desfeito.');
+    const extra = { ...(previous.range && { range: previous.range }), ...('withCifra' in previous && { cifra: previous.withCifra }) };
+    updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature, locks: previous.locks ?? [], ...extra }, 'Desfeito.');
   }
 }
 
@@ -1245,16 +1247,24 @@ function toggleLock() {
   change({ timing, model, locks: next });
 }
 
-function deleteSelection() {
+async function deleteSelection() {
   const { from, to, timing } = selected();
-  if (from === 0 && song().cifra?.chords.length) {
-    view.selNote = 'Esta música tem cifras: apagar do começo desalinharia os acordes. Apague pelo fim, ou importe a cifra de novo depois.';
-    renderSelection();
+  const { model, cifra } = song();
+  const result = withoutSelection(timing, from, to);
+  if (result.error) {
+    editSelection(result);
     return;
   }
-  const result = withoutSelection(timing, from, to);
-  if (!result.error) view.sel = null;
-  editSelection(result, `${measuresText(from, to)}: os tempos saíram da grade.`);
+  // Os acordes dos compassos apagados saem; os seguintes recuam junto com a grade.
+  const lost = cifra?.chords.filter((c) => c.measure >= from && c.measure <= to).length ?? 0;
+  if (lost > 0) {
+    const what = from === to ? `O compasso ${from + 1} tem acordes` : `Os compassos ${from + 1} a ${to + 1} têm acordes`;
+    const after = from === 0 ? ' Os acordes seguintes recuam junto com os compassos.' : '';
+    if (!(await ask.confirm(`${what} na cifra (${lost}). Eles saem junto.${after} Dá para desfazer com Ctrl+Z.`, from === to ? 'Apagar o compasso' : 'Apagar os compassos'))) return;
+  }
+  view.sel = null;
+  view.selNote = `${measuresText(from, to)}: os tempos saíram da grade.`;
+  change({ timing: result, model: model && { ...model, estimated: [] }, ...(cifra && { cifra: withoutMeasures(cifra, from, to) }) });
 }
 
 async function recalcSelection() {
