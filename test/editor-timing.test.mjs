@@ -63,6 +63,8 @@ test('do resultado da ponte aos compassos: anacruse, sem dúvidas, ♩ 120', () 
   assert.deepEqual(measures[1].beats, [10.5, 11]);
   assert.equal(measures[1].bpm, 120, '♩ no primeiro compasso');
   assert.equal(measures[2].bpm, null, 'e não de novo enquanto não muda');
+  assert.equal(measures[1].meter, '2/4', 'a fórmula no primeiro compasso');
+  assert.equal(measures[2].meter, null, 'e não de novo enquanto não muda');
   assert.ok(measures.at(-1).end > measures.at(-1).start, 'o último compasso, incompleto, tem largura');
   assert.equal(Math.round(averageBpm(withPickup(model, timing, -1).timing)), 120, 'a média não depende da anacruse');
 });

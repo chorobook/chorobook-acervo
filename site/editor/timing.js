@@ -187,8 +187,8 @@ function endOfBeats(beats) {
 
 /**
  * Os compassos para desenhar: onde começam e terminam, os tempos de cada um, o andamento (`rawBpm`),
- * o ♩ a mostrar só quando muda (`bpm`), se está em dúvida, se é livre e a fórmula onde ela muda
- * (`meter`). A anacruse, se houver, vem como compasso -1.
+ * o ♩ a mostrar só quando muda (`bpm`), se está em dúvida, se é livre e a fórmula no compasso 1
+ * e onde ela muda (`meter`). A anacruse, se houver, vem como compasso -1.
  */
 export function measuresOf(timing, doubts = []) {
   const grid = gridOf(timing);
@@ -218,7 +218,7 @@ export function measuresOf(timing, doubts = []) {
       rawBpm: bpms[m],
       doubtful: doubtSet.has(m),
       free: free.has(m),
-      meter: changes.get(m) ?? null,
+      meter: changes.get(m) ?? (m === 0 ? timing.timeSignature : null),
     });
   }
   return measures;
