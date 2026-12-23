@@ -13,12 +13,14 @@ import {
   copyMeasures,
   emptyCifra,
   importSong,
+  keepBefore,
   markPart,
   measureBeats,
   movePart,
   PART_LABELS,
   partsOf,
   pasteMeasures,
+  placeSongPart,
   removePart,
   textOfChords,
   withEnding,
@@ -28,6 +30,7 @@ import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
 import { History } from './editor/history.js';
 import { icon, placeIcons } from './editor/icons.js';
+import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
 import { META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
@@ -70,7 +73,7 @@ import {
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
-import { meterAt, normalizeKey, parseSong, positionInGrid } from './vendor/chorobook.js';
+import { meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
 
 placeIcons();
 const byId = (id) => document.getElementById(id);
@@ -145,13 +148,6 @@ const ui = {
   selDelete: byId('sel-delete'),
   selScope: byId('sel-scope'),
   cGate: byId('c-gate'),
-  cImport: byId('c-import'),
-  cImportTitle: byId('c-import-title'),
-  cFile: byId('c-file'),
-  cForm: byId('c-form'),
-  cDoImport: byId('c-do-import'),
-  cBlank: byId('c-blank'),
-  cFileInfo: byId('c-file-info'),
   cArea: byId('c-area'),
   cFrozen: byId('c-frozen'),
   cReopen: byId('c-reopen'),
@@ -186,6 +182,7 @@ const ui = {
   cMarkOther: byId('c-mark-other'),
   cNote: byId('c-note'),
   cReimport: byId('c-reimport'),
+  cImporter: byId('c-importer'),
   cInfo: byId('c-info'),
   cConclude: byId('c-conclude'),
   rGate: byId('r-gate'),
@@ -306,7 +303,8 @@ const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: nu
  * compasso onde começa), se está escrevendo acordes, o que foi copiado, a cifra escolhida para
  * importar e o aviso do painel.
  */
-const cview = { sel: null, part: null, editing: false, clip: null, source: null, note: '', beatsOf: [] };
+/** `importing`: o menu de importar aberto pelo botão (sem cifra, ele fica sempre à vista). */
+const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [] };
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
 const rview = { tried: false, view: 'grid' };
 const VIEW_HINTS = {
@@ -1101,7 +1099,7 @@ ui.reopen.addEventListener('click', () => {
 // Painel 3: cifras
 
 function resetCifraView() {
-  Object.assign(cview, { sel: null, part: null, editing: false, note: '' });
+  Object.assign(cview, { sel: null, part: null, editing: false, importing: false, note: '' });
 }
 
 /** Tempos de cada compasso e quantos compassos tem a música em edição. */
@@ -1135,8 +1133,8 @@ function renderCifras() {
   const { timing, cifra } = song();
   const ready = !!timing && tempoDone();
   ui.cGate.hidden = ready;
-  ui.cImport.hidden = !ready || !!cifra;
   ui.cArea.hidden = !ready || !cifra;
+  renderImporter();
   if (!ready) {
     ui.cGate.textContent = timing
       ? `Conclua o tempo de ${nameOf(doc.current)} (painel 2) para escrever as cifras: os acordes ficam presos aos compassos.`
@@ -1145,8 +1143,6 @@ function renderCifras() {
     return;
   }
   if (!cifra) {
-    ui.cImportTitle.textContent = `Importar a cifra de ${nameOf(doc.current)}`;
-    ui.cDoImport.disabled = !cview.source;
     panels.set('cifras', { done: false, summary: `${nameOf(doc.current)}: sem cifra (opcional)` });
     return;
   }
@@ -1181,6 +1177,23 @@ function renderCifraBars() {
   renderPartBar(partsOf(cifra, count), count);
   renderCifraSelection(cifra, beatsOf);
   ui.cNote.textContent = cview.note;
+  renderImporter();
+}
+
+/** O menu de importar, com a seleção de agora (de onde ele começa). Só com o tempo concluído e as cifras abertas. */
+function renderImporter() {
+  const { cifra, timing } = song();
+  const available = !!timing && tempoDone() && !cifraDone();
+  if (!available) cview.importing = false;
+  ui.cReimport.setAttribute('aria-expanded', String(cview.importing));
+  importer.render({
+    available,
+    open: cview.importing,
+    cifra,
+    count: available ? cifraGrid().count : 0,
+    selection: cview.sel,
+    title: nameOf(doc.current),
+  });
 }
 
 function renderPartBar(parts, count) {
@@ -1381,36 +1394,43 @@ function tempoMenu(x, y) {
 }
 
 // Importar
-ui.cFile.addEventListener('change', async () => {
-  const [file] = ui.cFile.files;
-  cview.source = null;
-  if (file) {
-    try {
-      cview.source = parseSong(JSON.parse(await file.text()));
-      const form = cview.source.parts.map((p) => p.label).join(' ');
-      ui.cFileInfo.textContent = `${cview.source.title}: ${cview.source.parts.length} partes na cifra (${form}).`;
-      ui.cForm.placeholder = form;
-    } catch (error) {
-      ui.cFileInfo.textContent = `Não consegui ler a cifra: ${error.message}`;
+const importer = new Importer(localStorage, {
+  onSong(source, form, start) {
+    const { cifra } = song();
+    if (cifra?.chords.some((c) => c.measure >= start) && !window.confirm(`Os acordes a partir do compasso ${start + 1} saem. Importar ${source.title}?`)) return;
+    const imported = importSong(source, form, cifraGrid().beatsOf, start);
+    resetCifraView();
+    const where = start > 0 ? ` a partir do compasso ${start + 1}` : '';
+    changeCifra(cifra ? keepBefore(cifra, imported.cifra, start) : imported.cifra, [`Cifra de ${source.title} importada${where}.`, ...imported.warnings].join(' '));
+  },
+  onPart(source, index, start) {
+    const { beatsOf, count } = cifraGrid();
+    const placed = placeSongPart(song().cifra ?? emptyCifra(), source, index, start, beatsOf);
+    if (placed.error) {
+      cview.note = placed.error;
+      renderCifras();
+      return null;
     }
-  }
-  renderCifras();
-});
-ui.cDoImport.addEventListener('click', () => {
-  const source = cview.source;
-  const { cifra, warnings } = importSong(source, ui.cForm.value || ui.cForm.placeholder, cifraGrid().beatsOf);
-  resetCifraView();
-  changeCifra(cifra, [`Cifra de ${source.title} importada.`, ...warnings].join(' '));
-});
-ui.cBlank.addEventListener('click', () => {
-  resetCifraView();
-  changeCifra(emptyCifra(), 'Cifra em branco: clique duplo num compasso para escrever os acordes.');
+    const label = source.parts[index].label;
+    const note = `Parte ${label} de ${source.title} nos compassos ${start + 1} a ${placed.end}${placed.replaces ? ', no lugar do que havia' : ''}.`;
+    // A seleção passa para o compasso seguinte: é dali que a próxima parte começa.
+    Object.assign(cview, { importing: true, sel: placed.end < count ? { from: placed.end, to: placed.end } : null, part: null, editing: false });
+    changeCifra(placed.cifra, note);
+    return placed.end;
+  },
+  onBlank() {
+    resetCifraView();
+    changeCifra(emptyCifra(), 'Cifra em branco: clique duplo num compasso para escrever os acordes.');
+  },
+  onClose() {
+    cview.importing = false;
+    renderImporter();
+  },
 });
 ui.cReimport.addEventListener('click', () => {
-  if (song().cifra.chords.length && !window.confirm('As cifras atuais saem e você volta à importação. Continuar?')) return;
-  history.push({ index: doc.current, cifra: song().cifra });
-  resetCifraView();
-  updateSong({ cifra: null });
+  cview.importing = !cview.importing;
+  renderImporter();
+  if (cview.importing) ui.cImporter.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 
 // Compassos e partes selecionados

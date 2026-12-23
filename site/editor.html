@@ -176,16 +176,44 @@
           </button>
           <div class="panel__body" hidden>
             <p id="c-gate" class="intro"></p>
-            <div id="c-import" class="cimport" role="group" aria-label="Importar a cifra" hidden>
-              <strong id="c-import-title" class="cimport__title"></strong>
-              <p class="small cimport__help">Escolha a cifra (arquivo <code>.song.json</code> do ChoroBook) e escreva a forma como ela é tocada no vídeo, uma letra por parte. As partes entram em sequência a partir do compasso 1, e depois você ajusta onde cada uma começa. As cifras são opcionais: o vídeo pode ir ao acervo só com o tempo.</p>
-              <div class="cimport__row">
-                <label class="cimport__field"><span class="toolbar__label">Cifra</span><input id="c-file" type="file" accept=".json,application/json" /></label>
-                <label class="cimport__field"><span class="toolbar__label">Forma tocada no vídeo</span><input id="c-form" class="field" type="text" autocomplete="off" placeholder="A A B A" /></label>
-                <button id="c-do-import" class="btn btn--primary" type="button" disabled>Importar</button>
-                <button id="c-blank" class="btn" type="button">Começar em branco</button>
+            <div id="c-importer" class="importer" role="group" aria-labelledby="c-imp-title" hidden>
+              <div class="importer__head">
+                <strong id="c-imp-title" class="cimport__title"></strong>
+                <button id="c-imp-close" class="sq" type="button" aria-label="Fechar a importação" title="Fechar"><span data-icon="close" data-size="16"></span></button>
               </div>
-              <p id="c-file-info" class="small muted" aria-live="polite"></p>
+              <section class="importer__step" aria-label="Etapa 1: a cifra">
+                <span class="importer__n">1</span>
+                <div class="importer__content">
+                  <strong>Escolha a cifra</strong>
+                  <span class="small muted">Arquivo <code>.song.json</code> do ChoroBook. As que você já usou ficam aqui.</span>
+                  <div id="c-imp-songs" class="importer__list"></div>
+                  <div><button id="c-imp-pick" class="link importer__pick" type="button"></button><input id="c-file" type="file" accept=".json,application/json" hidden /></div>
+                  <p id="c-file-info" class="small hint--bad" aria-live="polite"></p>
+                </div>
+              </section>
+              <section id="c-imp-step2" class="importer__step" aria-label="Etapa 2: como importar" hidden>
+                <span class="importer__n">2</span>
+                <div class="importer__content">
+                  <strong>Como importar</strong>
+                  <div class="importer__row">
+                    <div id="c-imp-modes" class="meters meters--small" role="group" aria-label="Como importar">
+                      <button type="button" data-mode="song" title="A cifra toda, na ordem da forma da gravação">Inteira</button>
+                      <button type="button" data-mode="part" title="Uma parte de cada vez, onde você quiser">Por partes</button>
+                    </div>
+                    <label class="importer__start"><span class="toolbar__label">Começa no compasso</span><input id="c-imp-start" class="field field--num" type="number" min="1" /></label>
+                    <span id="c-imp-start-hint" class="small muted"></span>
+                  </div>
+                  <div id="c-imp-whole" class="importer__row">
+                    <label class="cimport__field"><span class="toolbar__label">Forma da gravação <span class="muted">(vazio: a ordem da cifra)</span></span><input id="c-form" class="field" type="text" autocomplete="off" /></label>
+                    <button id="c-do-import" class="btn btn--primary" type="button">Importar</button>
+                  </div>
+                  <div id="c-imp-parts" class="importer__list" hidden></div>
+                </div>
+              </section>
+              <div id="c-imp-foot" class="importer__foot">
+                <span class="small muted">As cifras são opcionais: o vídeo pode ir ao acervo só com o tempo.</span>
+                <button id="c-blank" class="btn btn--small" type="button">Começar em branco</button>
+              </div>
             </div>
             <div id="c-area" hidden>
               <div id="c-frozen" class="frozen" role="status" hidden>
@@ -240,7 +268,7 @@
               </div>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">
-                <button id="c-reimport" class="btn btn--small" type="button" title="Volta à importação; as cifras atuais saem">Importar de novo</button>
+                <button id="c-reimport" class="btn btn--small" type="button" aria-expanded="false" title="Importar a cifra inteira ou uma parte, a partir do compasso selecionado">Importar</button>
                 <span id="c-info" class="conclude__note muted small"></span>
                 <button id="c-conclude" class="btn btn--primary" type="button" title="Trava as cifras e guarda neste computador. Nada vai para o acervo ainda.">Concluir as cifras</button>
               </div>

@@ -12,6 +12,7 @@ import {
   movePart,
   partsOf,
   pasteMeasures,
+  placeSongPart,
   removePart,
   textOfChords,
   withEnding,
@@ -65,6 +66,10 @@ test('cifras: importar com a forma tocada', () => {
   assert.deepEqual(cifra.endings, [{ measure: 2, number: 1 }, { measure: 7, number: 1 }]);
   assert.match(warnings[0], /8 dos 9/);
   assert.match(importSong(song, 'A C', [2, 2, 2, 2, 2, 2]).warnings[0], /não tem parte C/);
+  // Começando depois de uma introdução de 2 compassos.
+  const late = importSong(song, 'A B', [2, 2, 2, 2, 2, 2, 2], 2).cifra;
+  assert.deepEqual(late.parts, [{ label: 'A', startMeasure: 2 }, { label: 'B', startMeasure: 5 }]);
+  assert.equal(late.chords[0].measure, 2);
   assert.deepEqual(
     partsOf(cifra, 9).map((p) => [p.name, p.start, p.end]),
     [['A', 0, 3], ['B', 3, 5], ['A (2ª)', 5, 9]],
@@ -110,4 +115,34 @@ test('cifras: o acorde de agora e o seguinte', () => {
   assert.deepEqual(chordsAround(cifra, 1, 0.5), { now: chord(0, 0, 'Dm'), next: chord(1, 1, 'A7') });
   assert.deepEqual(chordsAround(cifra, 2, 0), { now: chord(1, 1, 'A7'), next: chord(3, 0, 'Dm') });
   assert.deepEqual(chordsAround(cifra, -1, 0), { now: null, next: chord(0, 0, 'Dm') });
+});
+
+test('cifras: importar uma parte de cada vez', () => {
+  const beatsOf = [2, 2, 2, 2, 3, 3, 2];
+  const first = placeSongPart(emptyCifra(), song, 1, 1, beatsOf);
+  assert.deepEqual([first.end, first.replaces], [3, false]);
+  assert.deepEqual(first.cifra.parts, [{ label: 'B', startMeasure: 1, length: 2 }]);
+  const second = placeSongPart(first.cifra, song, 0, 3, beatsOf);
+  assert.equal(second.end, 6);
+  assert.deepEqual(second.cifra.chords.filter((c) => c.measure === 4), [chord(4, 0, 'A7'), chord(4, 2, 'Dm')], 'nos tempos do 3/4');
+  assert.deepEqual(second.cifra.endings, [{ measure: 5, number: 1 }]);
+  // Por cima do que já havia: substitui só os compassos que ocupa; cortada no fim da música.
+  const over = placeSongPart(second.cifra, song, 0, 5, beatsOf);
+  assert.deepEqual([over.end, over.replaces], [7, true]);
+  assert.deepEqual(over.cifra.parts.map((p) => [p.label, p.startMeasure, p.length]), [['B', 1, 2], ['A', 3, 3], ['A', 5, 2]]);
+  assert.ok(placeSongPart(emptyCifra(), song, 0, 7, beatsOf).error);
+});
+
+test('cifras usadas antes ficam no navegador', async () => {
+  const { formOf, recentSongs, rememberSong } = await import('../site/editor/songlib.js');
+  const items = new Map();
+  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v) };
+  assert.deepEqual(recentSongs(storage), []);
+  rememberSong(storage, song);
+  rememberSong(storage, { ...song, title: 'Outra' });
+  rememberSong(storage, song);
+  assert.deepEqual(recentSongs(storage).map((s) => s.title), ['Teste', 'Outra'], 'a mais recente primeiro, sem repetir');
+  assert.equal(formOf(song), 'A B');
+  items.set('chorobook-editor:cifras', '[{"title":1}]');
+  assert.deepEqual(recentSongs(storage), [], 'cifra que não valida sai');
 });

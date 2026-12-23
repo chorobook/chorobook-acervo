@@ -60,14 +60,27 @@ export function withMeasureText(cifra, measure, text, beats) {
   return { ...cifra, chords: sortChords([...others, ...placed.map((c) => ({ measure, ...c }))]) };
 }
 
+/** Os acordes e as casas dos compassos de `template` (uma parte da cifra pronta) a partir de `start`, até `end`. */
+function fillMeasures(template, start, end, beatsOf) {
+  const chords = [];
+  const endings = [];
+  template.measures.slice(0, Math.max(0, end - start)).forEach((source, j) => {
+    const measure = start + j;
+    for (const c of distribute(source.chords, beatsOf[measure])) chords.push({ measure, ...c });
+    if (source.ending !== undefined) endings.push({ measure, number: source.ending });
+  });
+  return { chords, endings };
+}
+
 /**
  * Monta a cifra a partir de uma cifra pronta (formato song) e da forma tocada no vídeo: as partes
- * em sequência desde o compasso 1, cada compasso com os acordes distribuídos pelos tempos dele.
+ * em sequência desde o compasso `start` (0: o primeiro; depois, para pular uma introdução), cada
+ * compasso com os acordes distribuídos pelos tempos dele.
  */
-export function importSong(song, formText, beatsOf) {
+export function importSong(song, formText, beatsOf, start = 0) {
   const count = beatsOf.length;
   const form = parseForm(formText);
-  const { parts, warnings } = partsFromSong(song, form, 0, count);
+  const { parts, warnings } = partsFromSong(song, form, start, count);
   const chords = [];
   const endings = [];
   const seen = new Map();
@@ -79,14 +92,50 @@ export function importSong(song, formText, beatsOf) {
     const template = templates[occurrence - 1] ?? templates[0];
     const end = Math.min(count, parts[i + 1]?.startMeasure ?? count, part.startMeasure + template.measures.length);
     filled = Math.max(filled, end);
-    template.measures.slice(0, end - part.startMeasure).forEach((source, j) => {
-      const measure = part.startMeasure + j;
-      for (const c of distribute(source.chords, beatsOf[measure])) chords.push({ measure, ...c });
-      if (source.ending !== undefined) endings.push({ measure, number: source.ending });
-    });
+    const placed = fillMeasures(template, part.startMeasure, end, beatsOf);
+    chords.push(...placed.chords);
+    endings.push(...placed.endings);
   }
   if (warnings.length === 0 && filled < count) warnings.push(`A forma ocupa ${filled} dos ${count} compassos: os últimos ficaram sem acordes.`);
   return { cifra: { parts, chords: sortChords(chords), endings: sortByMeasure(endings) }, warnings };
+}
+
+/** A cifra importada a partir de `start`, mantendo o que havia antes dele (uma introdução já escrita). */
+export function keepBefore(cifra, imported, start) {
+  const before = (items, field) => items.filter((x) => x[field] < start);
+  return {
+    parts: [...before(cifra.parts, 'startMeasure'), ...imported.parts],
+    chords: [...before(cifra.chords, 'measure'), ...imported.chords],
+    endings: [...before(cifra.endings, 'measure'), ...imported.endings],
+  };
+}
+
+/**
+ * Põe a parte `index` da cifra pronta a partir do compasso `start`, sem mexer no resto: o que havia
+ * nos compassos que ela ocupa sai (`replaces` diz se havia algo). `end` é o compasso seguinte ao
+ * último ocupado; a parte leva o tamanho, para a seguinte poder começar depois dela.
+ */
+export function placeSongPart(cifra, song, index, start, beatsOf) {
+  const template = song.parts[index];
+  const end = Math.max(start, Math.min(beatsOf.length, start + template.measures.length));
+  if (end === start) return error(`O compasso ${start + 1} passa do fim da música.`);
+  const outside = (measure) => measure < start || measure >= end;
+  const kept = {
+    parts: cifra.parts.filter((p) => outside(p.startMeasure)),
+    chords: cifra.chords.filter((c) => outside(c.measure)),
+    endings: cifra.endings.filter((e) => outside(e.measure)),
+  };
+  const replaces = ['parts', 'chords', 'endings'].some((field) => kept[field].length < cifra[field].length);
+  const placed = fillMeasures(template, start, end, beatsOf);
+  return {
+    cifra: {
+      parts: [...kept.parts, { label: template.label, startMeasure: start, length: end - start }].sort((a, b) => a.startMeasure - b.startMeasure),
+      chords: sortChords([...kept.chords, ...placed.chords]),
+      endings: sortByMeasure([...kept.endings, ...placed.endings]),
+    },
+    end,
+    replaces,
+  };
 }
 
 /** As partes com onde começam e terminam, para desenhar: { label, start, end, name }. */

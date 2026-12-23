@@ -382,6 +382,29 @@ function partsFromSong(song, form, startMeasure, measureCount2) {
   }
   return { parts, warnings };
 }
+function songParts(song) {
+  const seen = /* @__PURE__ */ new Map();
+  const known = /* @__PURE__ */ new Set();
+  const result = [];
+  song.parts.forEach((part, index) => {
+    const occurrence = (seen.get(part.label) ?? 0) + 1;
+    seen.set(part.label, occurrence);
+    const key = JSON.stringify([part.label, part.measures.map((m) => [m.chords, m.ending ?? null])]);
+    if (known.has(key)) return;
+    known.add(key);
+    result.push({
+      index,
+      name: occurrence > 1 ? `${part.label} (${occurrence}ª)` : part.label,
+      length: part.measures.length,
+      endings: [...new Set(part.measures.flatMap((m) => m.ending ?? []))]
+    });
+  });
+  return result;
+}
+function nextFreeMeasure(chart) {
+  const ends = chart.parts.map((p) => p.length === void 0 ? 0 : p.startMeasure + p.length);
+  return Math.max(0, ...ends, ...chart.chords.map((c) => c.measure + 1));
+}
 function parseForm(text) {
   const trimmed = text.trim();
   if (trimmed === "") return [];
@@ -799,6 +822,7 @@ export {
   measureCount,
   meterAt,
   nextExport,
+  nextFreeMeasure,
   normalizeKey,
   parseChart,
   parseForm,
@@ -811,6 +835,7 @@ export {
   setEnding,
   shiftAnalysis,
   songAt,
+  songParts,
   spanName,
   startMeasureAt,
   tempoMarks,
