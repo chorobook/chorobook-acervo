@@ -255,6 +255,24 @@
                   <input id="c-edit" class="field field--chords" type="text" autocomplete="off" placeholder="Dm D7" />
                   <button id="c-edit-apply" class="btn btn--small btn--primary" type="button">Aplicar</button>
                   <span class="small muted">Enter aplica, Esc cancela, vazio apaga. "." segura o acorde: <code>C . . G</code> põe o G no tempo 4; mais acordes que tempos viram colcheias.</span>
+                  <details class="chord-help">
+                    <summary>Como escrever acordes mais complicados</summary>
+                    <p class="small muted">Cada acorde junto, sem espaço dentro dele; o espaço separa um acorde do outro.</p>
+                    <dl class="chord-help__list">
+                      <dt><code>C7M</code> ou <code>Cmaj7</code></dt><dd>sétima maior</dd>
+                      <dt><code>Dm7(b5)</code> ou <code>Dø</code></dt><dd>meio-diminuto</dd>
+                      <dt><code>G#°</code> ou <code>G#dim</code></dt><dd>diminuto</dd>
+                      <dt><code>C+</code> ou <code>Caug</code></dt><dd>aumentado</dd>
+                      <dt><code>A7sus4</code>, <code>Dsus2</code></dt><dd>suspensos</dd>
+                      <dt><code>G7(9)</code>, <code>G7(13)</code></dt><dd>tensões entre parênteses</dd>
+                      <dt><code>A7(b9)</code>, <code>D7(#11)</code></dt><dd><code>b</code> é bemol e <code>#</code> é sustenido, também nas tensões</dd>
+                      <dt><code>Bb7M(#11)</code>, <code>Eb7(9)</code></dt><dd>raiz com acidente e tensão</dd>
+                      <dt><code>F6/9</code>, <code>Cm6</code></dt><dd>sexta e sexta com nona</dd>
+                      <dt><code>C(9)</code></dt><dd>nona acrescentada, sem sétima</dd>
+                      <dt><code>A7/C#</code>, <code>Bbm6/Db</code></dt><dd>baixo invertido, depois da barra</dd>
+                    </dl>
+                    <p class="small muted">Em 2/4, <code>Dm . A7 .</code> põe o Dm no tempo 1 e o A7 no 2; <code>Dm Dm/C A7 A7/G</code> (quatro acordes) vira colcheias.</p>
+                  </details>
                 </div>
                 <div id="c-tools" class="selbar__tools">
                   <button id="c-write" class="btn btn--small" type="button">Escrever acordes (Enter)</button>

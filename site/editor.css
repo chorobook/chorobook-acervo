@@ -410,6 +410,34 @@ input:focus-visible,
   color: var(--accent);
 }
 
+/* Ajuda para escrever acordes (painel das cifras): exemplos em duas colunas. */
+.chord-help {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+
+.chord-help summary {
+  width: max-content;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.chord-help__list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 8px 0;
+}
+
+.chord-help__list dt {
+  white-space: nowrap;
+}
+
+.chord-help__list dd {
+  margin: 0;
+  color: var(--soft);
+}
+
 /* Vídeo */
 .frame {
   position: relative;
