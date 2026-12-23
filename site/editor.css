@@ -342,6 +342,23 @@ input:focus-visible,
   white-space: nowrap;
 }
 
+.state__actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* O retorno da prévia, embaixo dos botões. */
+.preview-note {
+  max-width: 560px;
+  margin: 0;
+  white-space: normal;
+  text-align: right;
+}
+
+.preview-note:empty {
+  display: none;
+}
+
 .send {
   min-height: 44px;
   padding: 0 18px;
@@ -1669,9 +1686,7 @@ input:focus-visible,
   color: var(--soft);
 }
 
-.rpreview-note:empty {
-  display: none;
-}
+
 
 .rsheet__head {
   display: flex;
