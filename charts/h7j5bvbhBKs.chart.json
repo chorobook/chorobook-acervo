@@ -2,10 +2,13 @@
   "schemaVersion": 2,
   "videoId": "h7j5bvbhBKs",
   "transcriber": "chorobook",
-  "version": 1,
+  "revisers": [
+    "kowas"
+  ],
+  "version": 2,
   "songs": [
     {
-      "title": "Três estrelinhas | Anacleto Medeiros",
+      "title": "Três estrelinhas",
       "composers": [
         "Anacleto de Medeiros"
       ],
