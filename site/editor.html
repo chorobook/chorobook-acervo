@@ -76,11 +76,7 @@
                 <input id="from" class="field field--time" type="text" inputmode="decimal" aria-label="Início da música (minutos:segundos)" autocomplete="off" />
                 <span class="muted">a</span>
                 <input id="to" class="field field--time" type="text" inputmode="decimal" aria-label="Fim da música (minutos:segundos)" autocomplete="off" />
-                <div id="meters" class="meters" role="group" aria-label="Compasso da música">
-                  <button type="button" data-meter="2/4">2/4</button>
-                  <button type="button" data-meter="3/4">3/4</button>
-                  <button type="button" data-meter="4/4">4/4</button>
-                </div>
+                <div id="meters" title="Fórmula de compasso da música"></div>
                 <span id="song-status" class="muted small"></span>
                 <div class="song__actions">
                   <button id="compute" class="btn btn--primary" type="button"><span data-icon="playSmall" data-size="14"></span><span id="compute-text">Calcular</span></button>
@@ -150,11 +146,9 @@
                   </div>
                   <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está">Recalcular</button>
                   <span class="toolbar__sep" aria-hidden="true"></span>
-                  <div id="sel-meters" class="meters meters--small" role="group" aria-label="Fórmula a partir do 1º compasso selecionado" title="Fórmula a partir do 1º compasso selecionado, até a próxima mudança">
+                  <div class="toolbar__group">
                     <span class="toolbar__label">Compasso</span>
-                    <button type="button" data-meter="2/4">2/4</button>
-                    <button type="button" data-meter="3/4">3/4</button>
-                    <button type="button" data-meter="4/4">4/4</button>
+                    <div id="sel-meters" class="meterpick--small"></div>
                   </div>
                   <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
                 </div>
