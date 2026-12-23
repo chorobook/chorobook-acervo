@@ -24,6 +24,7 @@ import {
   removePart,
   textOfChords,
   withEnding,
+  withChordAt,
   withMeasureText,
   withoutMeasures,
   withMeasureAtStart as cifraWithMeasureAtStart,
@@ -313,7 +314,9 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
   onSelect: (from, to) => (from === null ? clearCifraSelection() : selectCifra({ from, to })),
   onPickPart: (start) => pickPart(start),
   onEdit: (measure) => startEditing(measure),
-  onMenu: (x, y) => cifraMenu(x, y),
+  onEditChord: (measure, beat) => editChordAt(measure, beat),
+  onChord: (measure, beat, text) => setChordAt(measure, beat, text),
+  onMenu: (x, y, chord) => (chord ? chordMenu(x, y, chord) : cifraMenu(x, y)),
   onSeek: (time) => player.seek(time),
 });
 const menu = new ContextMenu();
@@ -1606,6 +1609,28 @@ function startEditing(measure) {
   ui.cEdit.select();
 }
 
+/** O acorde do tempo `beat` do compasso `measure`, ou ''. */
+const chordNameAt = (measure, beat) => song().cifra.chords.find((c) => c.measure === measure && c.beat === beat)?.name ?? '';
+
+/** Escreve o acorde de um tempo na própria casa da faixa (duplo clique nele). */
+function editChordAt(measure, beat) {
+  if (cifraDone()) return;
+  if (cview.sel?.from !== measure || cview.sel?.to !== measure) selectCifra({ from: measure, to: measure });
+  chordStrip.editChord(measure, beat, chordNameAt(measure, beat));
+}
+
+/** Grava o acorde escrito na casa; `text` null: desistiu (a faixa volta como estava). */
+function setChordAt(measure, beat, text) {
+  const result = text === null ? null : withChordAt(song().cifra, measure, beat, text);
+  if (!result || result.error) {
+    if (result) sayCifra(`${result.error} Nada mudou.`);
+    renderCifras();
+    return;
+  }
+  const where = `Compasso ${measure + 1}, tempo ${beat + 1}`;
+  changeCifra(result, text.trim() ? `${where}: ${text.trim()}.` : `${where}: sem acorde.`);
+}
+
 function applyEditing() {
   const measure = cview.sel.from;
   const result = withMeasureText(song().cifra, measure, ui.cEdit.value, cifraGrid().beatsOf[measure]);
@@ -1676,7 +1701,7 @@ function cifraKey(event) {
   else if (mod && key === 'v') act(pasteSelection);
 }
 
-/** Clique direito na faixa das cifras: as ações dos compassos selecionados. */
+/** Clique direito na linha do número de um compasso: as ações dos compassos selecionados. */
 function cifraMenu(x, y) {
   const sel = cview.sel;
   if (!sel || cifraDone()) return;
@@ -1684,7 +1709,7 @@ function cifraMenu(x, y) {
   const { endings } = song().cifra;
   const has = (number) => endings.some((e) => e.measure === sel.from && e.number === number);
   menu.show(x, y, single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
-    ...(single ? [{ label: 'Escrever acordes', key: 'Enter', run: () => startEditing(sel.from) }, 'sep'] : []),
+    ...(single ? [{ label: 'Escrever o compasso todo', key: 'Enter', run: () => startEditing(sel.from) }, 'sep'] : []),
     { label: 'Copiar', key: 'Ctrl+C', run: () => copySelection() },
     { label: 'Recortar', key: 'Ctrl+X', run: () => copySelection(true) },
     { label: cview.clip ? `Colar (${clipText(cview.clip)})` : 'Colar', key: 'Ctrl+V', run: pasteSelection, disabled: !cview.clip },
@@ -1699,6 +1724,21 @@ function cifraMenu(x, y) {
     'sep',
     { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
     { label: 'Tirar a seleção', key: 'Esc', run: clearCifraSelection },
+  ]);
+}
+
+/** Clique direito num acorde (a casa de um tempo): as ações dele. */
+function chordMenu(x, y, { measure, beat }) {
+  if (cifraDone()) return;
+  const name = chordNameAt(measure, beat);
+  const clipChord = cview.clip?.chords.length === 1 ? cview.clip.chords[0].name : null;
+  menu.show(x, y, `${name || 'Sem acorde'} · compasso ${measure + 1}, tempo ${beat + 1}`, [
+    { label: name ? 'Trocar o acorde' : 'Escrever o acorde', key: 'duplo clique', run: () => editChordAt(measure, beat) },
+    { label: 'Apagar o acorde', run: () => setChordAt(measure, beat, ''), disabled: !name },
+    { label: clipChord ? `Colar ${clipChord} aqui` : 'Colar aqui', run: () => setChordAt(measure, beat, clipChord), disabled: !clipChord, title: 'Com um acorde só copiado' },
+    'sep',
+    { label: 'Escrever o compasso todo', key: 'Enter', run: () => startEditing(measure) },
+    { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
   ]);
 }
 

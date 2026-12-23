@@ -1666,6 +1666,24 @@ input:focus-visible,
   border-left-color: var(--raised);
 }
 
+.cbar__slot--editing {
+  padding: 0 2px;
+}
+
+/* O acorde escrito na própria casa (duplo clique nele). */
+.cbar__input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--ground);
+  color: var(--text);
+  font: 700 15px/1 Georgia, 'Times New Roman', serif;
+  text-align: center;
+}
+
 .cbar__slot--now {
   background: var(--accent);
   color: var(--ground);
