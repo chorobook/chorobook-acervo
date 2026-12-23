@@ -1316,8 +1316,7 @@ for (const [control, scope] of [
 ui.conclude.addEventListener('click', () => {
   history.clear();
   clearSelection();
-  panels.open('cifras', true);
-  panels.open('revisao', true);
+  panels.advance('tempo', 'cifras');
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
 });
 ui.reopen.addEventListener('click', async () => {
@@ -1715,7 +1714,7 @@ ui.cPartRemove.addEventListener('click', () => {
 ui.cConclude.addEventListener('click', () => {
   resetCifraView();
   cview.note = `Cifras de ${nameOf(doc.current)} concluídas. Ficam neste computador até você enviar.`;
-  panels.open('revisao', true);
+  panels.advance('cifras', 'revisao');
   updateSong({ completed: [...new Set([...song().completed, 'chart'])] });
 });
 ui.cReopen.addEventListener('click', () => {
