@@ -84,14 +84,12 @@
                 <span id="song-status" class="muted small"></span>
                 <div class="song__actions">
                   <button id="compute" class="btn btn--primary" type="button"><span data-icon="playSmall" data-size="14"></span><span id="compute-text">Calcular</span></button>
-                  <button id="cancel" class="btn" type="button" hidden>Cancelar</button>
                   <button id="import" class="btn" type="button" hidden title="Traz os tempos da versão publicada no acervo"><span data-icon="download" data-size="16"></span>Acervo</button>
                   <span id="no-acervo" class="muted small" hidden>sem versão no acervo</span>
                   <button id="remove-song" class="link" type="button" hidden>Remover a música</button>
                 </div>
               </div>
             </div>
-            <div id="progress" class="progress" hidden><div id="progress-bar"></div></div>
             <p id="result" class="result" role="status"></p>
           </div>
         </section>
@@ -369,6 +367,16 @@
         </div>
       </div>
     </div>
+    <dialog id="busy" class="busy" aria-labelledby="busy-title">
+      <div class="busy__body">
+        <div class="busy__spinner" aria-hidden="true"></div>
+        <strong id="busy-title" data-busy="title"></strong>
+        <p class="busy__text" data-busy="text" role="status" aria-live="polite"></p>
+        <div class="busy__track"><div data-busy="bar"></div></div>
+        <p class="small muted">A extensão está ouvindo o vídeo em velocidade dobrada, sem som. Enquanto isso, o editor fica parado.</p>
+        <button class="btn" type="button" data-busy="cancel">Cancelar</button>
+      </div>
+    </dialog>
     <dialog id="send-dialog" class="sendbox" aria-labelledby="s-title">
       <form method="dialog" class="sendbox__body">
         <header class="sendbox__head">
