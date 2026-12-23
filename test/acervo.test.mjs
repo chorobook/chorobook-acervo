@@ -8,40 +8,71 @@ import { checkChart } from '../scripts/charts.mjs';
 import { publications } from '../scripts/history.mjs';
 import { buildIndex } from '../scripts/index.mjs';
 
-const valid = {
-  schemaVersion: 1,
-  videoId: 'abcdefghij_',
+const song = {
   title: 'Exemplo',
   artist: 'Regional',
   key: 'Dm',
-  transcriber: 'Ana',
+  start: 1,
+  end: 4,
   timeSignature: '2/4',
   beats: [1, 2, 3, 4],
   pickupBeats: 0,
   parts: [{ label: 'A', startMeasure: 0 }],
   chords: [{ measure: 1, beat: 1, name: 'A7' }],
 };
+const valid = { schemaVersion: 2, videoId: 'abcdefghij_', transcriber: 'Ana', songs: [song] };
 const FILE = 'abcdefghij_.chart.json';
-const errorsOf = (change, file = FILE) => checkChart(file, JSON.stringify({ ...valid, ...change })).errors.join(' ');
+const check = (document, file = FILE) => checkChart(file, JSON.stringify(document)).errors.join(' ');
+/** Erros com uma mudança no documento, ou na música. */
+const errorsOf = (change, file = FILE) => check({ ...valid, ...change }, file);
+const songErrors = (change) => errorsOf({ songs: [{ ...song, ...change }] });
 
 test('aceita uma transcrição completa, com ou sem artista e tom', () => {
   assert.equal(errorsOf({}), '');
-  assert.equal(errorsOf({ artist: undefined, key: undefined }), '');
+  assert.equal(songErrors({ artist: undefined, key: undefined }), '');
+});
+
+test('aceita o formato 1, que sai migrado', () => {
+  const { songs: _songs, ...rest } = valid;
+  const v1 = { ...rest, ...song, schemaVersion: 1 };
+  const { document, errors } = checkChart(FILE, JSON.stringify(v1));
+  assert.deepEqual(errors, []);
+  assert.equal(document.schemaVersion, 2);
+  assert.equal(document.songs[0].title, 'Exemplo');
 });
 
 test('recusa o que falta ou não bate', () => {
   assert.match(errorsOf({}, 'exemplo.chart.json'), /deve se chamar/);
   assert.match(errorsOf({ videoId: '../../fora' }), /ID de vídeo/);
-  assert.match(errorsOf({ title: ' ' }), /nome da música/);
   assert.match(errorsOf({ transcriber: '' }), /quem fez/);
-  assert.match(errorsOf({ beats: [] }), /nenhum compasso/);
-  assert.match(errorsOf({ beats: [2, 1] }), /crescente/);
-  assert.match(errorsOf({ key: 'H' }), /key/);
-  assert.match(errorsOf({ parts: [] }), /nenhuma parte/);
-  assert.match(errorsOf({ chords: [] }), /nenhum acorde/);
-  assert.match(errorsOf({ chords: [{ measure: 2, beat: 0, name: 'C' }] }), /fora dos compassos/);
-  assert.match(errorsOf({ chords: [{ measure: 0, beat: 2, name: 'C' }] }), /fora dos compassos/);
+  assert.match(songErrors({ title: ' ' }), /nome da música/);
+  assert.match(songErrors({ beats: [] }), /nenhum compasso/);
+  assert.match(songErrors({ beats: [2, 1] }), /crescente/);
+  assert.match(songErrors({ key: 'H' }), /key/);
+  assert.match(songErrors({ parts: [] }), /nenhuma parte/);
+  assert.match(songErrors({ chords: [] }), /nenhum acorde/);
+  assert.match(songErrors({ chords: [{ measure: 2, beat: 0, name: 'C' }] }), /fora dos compassos/);
+  assert.match(songErrors({ chords: [{ measure: 0, beat: 2, name: 'C' }] }), /fora dos compassos/);
   assert.match(checkChart(FILE, '{').errors.join(), /JSON/);
+});
+
+test('várias músicas e compasso variável', () => {
+  // Segunda música: 2/4 e, a partir do compasso 2, 3/4 (tempos 21-22, 23-24, 25-27).
+  const waltz = {
+    ...song,
+    title: 'Valsa',
+    start: 20,
+    end: 30,
+    beats: [21, 22, 23, 24, 25, 26, 27],
+    meterChanges: [{ measure: 2, timeSignature: '3/4' }],
+    freeMeasures: [1],
+    chords: [{ measure: 2, beat: 2, name: 'G7' }],
+  };
+  assert.equal(errorsOf({ songs: [song, waltz] }), '');
+  assert.match(errorsOf({ songs: [song, { ...waltz, title: '' }] }), /^música 2: falta o nome/);
+  assert.match(errorsOf({ songs: [song, { ...waltz, chords: [{ measure: 1, beat: 2, name: 'C' }] }] }), /música 2: há acorde fora/);
+  assert.match(errorsOf({ songs: [song, { ...waltz, meterChanges: [{ measure: 5, timeSignature: '3/4' }] }] }), /mudança de compasso depois/);
+  assert.match(errorsOf({ songs: [song, { ...waltz, freeMeasures: [7] }] }), /compasso livre depois/);
 });
 
 test('conta uma revisão por publicação, e um pull request vale uma', () => {
@@ -68,14 +99,22 @@ test('conta uma revisão por publicação, e um pull request vale uma', () => {
   }
 });
 
-test('o índice leva só os dados da lista, em ordem de título', () => {
-  const entry = (videoId, title) => ({ name: `${videoId}.chart.json`, chart: { ...valid, videoId, title } });
+test('o índice tem uma entrada por música, em ordem de título', () => {
+  const entry = (videoId, ...titles) => ({
+    name: `${videoId}.chart.json`,
+    document: { ...valid, videoId, songs: titles.map((title, i) => ({ ...song, title, start: i * 100 })) },
+  });
   const publication = { revision: 1, updatedAt: '2026-12-19T00:00:00.000Z' };
-  const entries = [entry('b', 'Zinha'), entry('a', 'Ábaco')];
+  const entries = [entry('b', 'Zinha'), entry('a', 'Ábaco', 'Carinhoso')];
   const index = buildIndex(entries, new Map(entries.map((e) => [e.name, publication])));
-  assert.deepEqual(index.charts.map((c) => c.title), ['Ábaco', 'Zinha']);
+  assert.equal(index.schemaVersion, 1);
+  assert.deepEqual(index.charts.map((c) => [c.title, c.videoId, c.song, c.start]), [
+    ['Ábaco', 'a', 0, 0],
+    ['Carinhoso', 'a', 1, 100],
+    ['Zinha', 'b', 0, 0],
+  ]);
   assert.deepEqual(Object.keys(index.charts[0]), [
-    'videoId', 'title', 'artist', 'key', 'transcriber', 'timeSignature', 'revision', 'updatedAt',
+    'videoId', 'song', 'start', 'title', 'artist', 'key', 'transcriber', 'timeSignature', 'revision', 'updatedAt',
   ]);
   assert.throws(() => buildIndex(entries, new Map()), /commit/);
 });

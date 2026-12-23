@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { findInAcervo, loadFromAcervo, timingOf } from '../site/editor/acervo.js';
 import { firstAfter, Metronome } from '../site/editor/metronome.js';
 import { tickStep } from '../site/editor/videotrack.js';
-import { emptyChart } from '../site/vendor/chorobook.js';
+import { emptyDocument, emptySong } from '../site/vendor/chorobook.js';
 
 test('régua da faixa do vídeo: no máximo 12 marcas, com passos redondos', () => {
   assert.equal(tickStep(50), 5);
@@ -43,7 +43,8 @@ test('metrônomo: agenda à frente, sem repetir e sem tocar o passado depois de 
 });
 
 test('acervo: acha o vídeo no índice e traz os tempos validados', async () => {
-  const chart = { ...emptyChart('z6nA_gmZcSM', '2/4'), title: 'Ingênuo', beats: [1, 1.5, 2], pickupBeats: 1 };
+  const song = { ...emptySong('Ingênuo', '2/4'), start: 1, end: 2, beats: [1, 1.5, 2], pickupBeats: 1 };
+  const chart = { ...emptyDocument('z6nA_gmZcSM'), songs: [song] };
   const files = {
     'index.json': { charts: [{ videoId: 'z6nA_gmZcSM', title: 'Ingênuo' }] },
     'charts/z6nA_gmZcSM.chart.json': chart,
@@ -52,6 +53,10 @@ test('acervo: acha o vídeo no índice e traz os tempos validados', async () => 
   assert.equal((await findInAcervo('z6nA_gmZcSM', fetchJson)).title, 'Ingênuo');
   assert.equal(await findInAcervo('outro_video', fetchJson), null);
   const loaded = await loadFromAcervo('z6nA_gmZcSM', fetchJson);
-  assert.deepEqual(timingOf(loaded), { timeSignature: '2/4', beats: [1, 1.5, 2], pickupBeats: 1 });
-  await assert.rejects(loadFromAcervo('z6nA_gmZcSM', async () => ({ ...chart, beats: 'x' })));
+  assert.deepEqual(timingOf(loaded.songs[0]), { timeSignature: '2/4', beats: [1, 1.5, 2], pickupBeats: 1 });
+  await assert.rejects(loadFromAcervo('z6nA_gmZcSM', async () => ({ ...chart, songs: [{ ...song, beats: 'x' }] })));
+  // Um arquivo do formato 1 ainda abre, como uma música.
+  const { songs: _songs, ...rest } = chart;
+  const v1 = { ...rest, ...song, schemaVersion: 1 };
+  assert.equal((await loadFromAcervo('z6nA_gmZcSM', async () => v1)).songs[0].title, 'Ingênuo');
 });

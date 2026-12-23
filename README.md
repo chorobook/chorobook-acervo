@@ -25,8 +25,8 @@ As músicas novas e corrigidas aparecem sozinhas na página. Para dar outro avis
 ## O que é publicado
 
 - A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.
-- `index.json`: a lista, com `videoId`, `title`, `artist`, `key`, `transcriber`, `timeSignature`, `revision` e `updatedAt`.
-- `charts/<videoId>.chart.json`: cada transcrição.
+- `index.json`: a lista, com uma entrada por música: `videoId`, `song` (a posição dela no vídeo), `start` (onde ela começa, em segundos), `title`, `artist`, `key`, `transcriber`, `timeSignature`, `revision` e `updatedAt`.
+- `charts/<videoId>.chart.json`: cada transcrição, no formato 2 da extensão (um vídeo, com uma ou mais músicas). Arquivos do formato 1 ainda são aceitos e saem migrados.
 
 `revision` conta quantas vezes o arquivo mudou na `main`. Não reescreva o histórico da `main`: a contagem voltaria atrás e as extensões não veriam a mudança.
 

@@ -12,6 +12,7 @@ const index = buildIndex(entries, entries.length > 0 ? publications('.') : new M
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/charts', { recursive: true });
 if (existsSync('site')) cpSync('site', 'dist', { recursive: true });
-for (const { name, chart } of entries) writeFileSync(`dist/charts/${name}`, JSON.stringify(chart));
+// Já no formato atual: um arquivo do formato 1 sai migrado.
+for (const { name, document } of entries) writeFileSync(`dist/charts/${name}`, JSON.stringify(document));
 writeFileSync('dist/index.json', JSON.stringify(index));
-console.log(`dist/index.json: ${index.charts.length} transcrições.`);
+console.log(`dist/index.json: ${entries.length} vídeos, ${index.charts.length} músicas.`);

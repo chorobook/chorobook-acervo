@@ -13,9 +13,9 @@ export async function loadFromAcervo(videoId, fetchJson = defaultFetch) {
   return parseChart(await fetchJson(`charts/${encodeURIComponent(videoId)}.chart.json`));
 }
 
-/** A parte de tempos de um documento, como o editor guarda. */
-export function timingOf(chart) {
-  return { timeSignature: chart.timeSignature, beats: chart.beats, pickupBeats: chart.pickupBeats };
+/** A parte de tempos de uma música do documento, como o editor guarda. */
+export function timingOf(song) {
+  return { timeSignature: song.timeSignature, beats: song.beats, pickupBeats: song.pickupBeats };
 }
 
 async function defaultFetch(path) {
