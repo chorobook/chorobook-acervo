@@ -31,7 +31,9 @@ export function parseClock(text) {
 
 /** Segundos em m:ss (com décimos se pedir). */
 export function formatClock(seconds, decimals = 0) {
-  const total = Math.max(0, seconds);
+  // Arredonda antes de separar os minutos: 59,6 s é 1:00, não 0:60.
+  const scale = 10 ** decimals;
+  const total = Math.round(Math.max(0, seconds) * scale) / scale;
   const minutes = Math.floor(total / 60);
   const rest = total - minutes * 60;
   const width = decimals > 0 ? 3 + decimals : 2;
