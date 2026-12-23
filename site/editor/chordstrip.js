@@ -3,8 +3,10 @@
 // agulha fica a 30% da largura e a faixa rola por baixo.
 //
 // Clique seleciona um compasso (Shift+clique ou arrastar estende; de novo no único selecionado, tira
-// a seleção), duplo clique escreve os acordes, clique direito abre as ações. Clique numa parte
-// seleciona a parte.
+// a seleção). Num acorde (a casa de um tempo), o duplo clique escreve ali mesmo (Enter grava, Tab vai
+// ao tempo seguinte, Esc desiste) e o clique direito mostra as ações do acorde; na linha do número,
+// o duplo clique escreve o compasso todo e o clique direito mostra as ações dos compassos. Clique
+// numa parte seleciona a parte.
 
 import { drawSlots, measureWidth, slotsOf } from './measurebox.js';
 import { partClass } from './partcolor.js';
@@ -31,8 +33,8 @@ export class ChordStrip {
    * `onSelect(from, to)` ao selecionar compassos; `onPickPart(start)` numa parte; `onEdit(measure)`
    * no duplo clique; `onMenu(x, y)` no clique direito; `onSeek(time)` leva a agulha.
    */
-  constructor(root, { onSelect, onPickPart, onEdit, onMenu, onSeek }) {
-    this.callbacks = { onSelect, onPickPart, onEdit, onMenu, onSeek };
+  constructor(root, { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onSeek }) {
+    this.callbacks = { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onSeek };
     this.boxes = [];
     this.selection = null;
     this.anchor = null;
@@ -54,9 +56,14 @@ export class ChordStrip {
       const index = Number(event.target.closest('.cbar')?.dataset.index);
       return Number.isInteger(index) ? index : null;
     };
+    // O tempo da casa sob o ponteiro (null fora de uma casa: na linha do número, por exemplo).
+    const beatAt = (event) => {
+      const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('.cbar__slot');
+      return slot ? Number(slot.dataset.beat) : null;
+    };
     this.measureRow.addEventListener('pointerdown', (event) => {
       const index = indexOf(event);
-      if (index === null || event.button !== 0) return;
+      if (index === null || event.button !== 0 || event.target.closest('input')) return;
       if (this.reclick.press(index, this.selection, event)) return;
       this.dragging = true;
       this.measureRow.setPointerCapture?.(event.pointerId);
@@ -78,7 +85,10 @@ export class ChordStrip {
     this.measureRow.addEventListener('dblclick', (event) => {
       const index = this.indexAtX(event.clientX);
       this.reclick.cancel();
-      if (index !== null) onEdit(index);
+      if (index === null) return;
+      const beat = beatAt(event);
+      if (beat === null) onEdit(index);
+      else this.callbacks.onEditChord(index, beat);
     });
     this.measureRow.addEventListener('keydown', (event) => {
       const index = indexOf(event);
@@ -93,13 +103,62 @@ export class ChordStrip {
       if (index === null) return;
       event.preventDefault();
       const inside = this.selection && index >= this.selection.from && index <= this.selection.to;
-      if (!inside) this.pick(index);
-      onMenu(event.clientX, event.clientY);
+      const beat = beatAt(event);
+      // No acorde, as ações são dele: o compasso dele fica selecionado sozinho.
+      if (!inside || (beat !== null && this.selection.from !== this.selection.to)) this.pick(index);
+      onMenu(event.clientX, event.clientY, beat === null ? null : { measure: index, beat });
     });
     this.partRow.addEventListener('click', (event) => {
       const start = Number(event.target.closest('.cpart')?.dataset.start);
       if (Number.isInteger(start)) onPickPart(start);
     });
+  }
+
+  /**
+   * Escreve o acorde do tempo `beat` do compasso `index` na própria casa. `onChord(index, beat,
+   * texto)` grava (e redesenha a faixa); Tab segue para a casa seguinte (Shift+Tab, a anterior).
+   */
+  editChord(index, beat, text) {
+    const slot = this.slotAt(index, beat);
+    if (!slot) return;
+    const input = document.createElement('input');
+    input.className = 'cbar__input';
+    input.value = text;
+    input.setAttribute('aria-label', `Acorde do compasso ${index + 1}, tempo ${beat + 1}`);
+    slot.replaceChildren(input);
+    slot.classList.add('cbar__slot--editing');
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = (save, step = 0) => {
+      if (done) return;
+      done = true;
+      const next = step ? this.slotNear(index, beat, step) : null;
+      if (save && input.value.trim() !== text) this.callbacks.onChord(index, beat, input.value);
+      else this.callbacks.onChord(index, beat, null);
+      if (next) this.callbacks.onEditChord(next.index, next.beat);
+    };
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Enter') finish(true);
+      else if (event.key === 'Escape') finish(false);
+      else if (event.key === 'Tab') {
+        event.preventDefault();
+        finish(true, event.shiftKey ? -1 : 1);
+      }
+    });
+    input.addEventListener('blur', () => finish(true));
+  }
+
+  slotAt(index, beat) {
+    return this.measureRow.querySelector(`[data-index="${index}"] .cbar__slot[data-beat="${beat}"]`);
+  }
+
+  /** A casa `step` casas adiante (ou atrás) da do compasso `index`, tempo `beat`; null nas pontas. */
+  slotNear(index, beat, step) {
+    const all = this.boxes.flatMap((box) => box.slots.map((slot) => ({ index: box.index, beat: slot.beat })));
+    const at = all.findIndex((slot) => slot.index === index && slot.beat === beat);
+    return all[at + step] ?? null;
   }
 
   pick(index) {

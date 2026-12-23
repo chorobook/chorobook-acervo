@@ -32,9 +32,10 @@ export function measureWidth(slotLists) {
 export function drawSlots(slots, parent) {
   const row = document.createElement('span');
   row.className = slots[1]?.beat === 0.5 ? 'cbar__slots cbar__slots--eighths' : 'cbar__slots';
-  for (const { name } of slots) {
+  for (const { beat, name } of slots) {
     const slot = document.createElement('span');
     slot.className = name ? 'cbar__slot' : 'cbar__slot cbar__slot--empty';
+    slot.dataset.beat = String(beat);
     slot.textContent = name || '·';
     if (name) slot.title = name;
     row.append(slot);

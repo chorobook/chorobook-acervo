@@ -17,6 +17,7 @@ import {
   withoutMeasures,
   withMeasureAtStart,
   textOfChords,
+  withChordAt,
   withEnding,
   withMeasureText,
 } from '../site/editor/cifras.js';
@@ -178,4 +179,12 @@ test('cifras: compassos que saem da grade levam os acordes, e os seguintes recua
 test('cifras: compasso vazio no início', () => {
   const cifra = { parts: [{ label: 'A', startMeasure: 0, length: 4 }], chords: [chord(0, 0, 'C')], endings: [{ measure: 3, number: 1 }] };
   assert.deepEqual(withMeasureAtStart(cifra), { parts: [{ label: 'A', startMeasure: 1, length: 4 }], chords: [chord(1, 0, 'C')], endings: [{ measure: 4, number: 1 }] });
+});
+
+test('cifras: o acorde de um tempo, na célula', () => {
+  const cifra = { ...emptyCifra(), chords: [{ measure: 0, beat: 0, name: 'C' }, { measure: 0, beat: 1, name: 'G7' }] };
+  assert.deepEqual(withChordAt(cifra, 0, 1, ' D7 ').chords.map((c) => c.name), ['C', 'D7'], 'troca');
+  assert.deepEqual(withChordAt(cifra, 0, 1, '').chords.map((c) => c.name), ['C'], 'vazio apaga');
+  assert.deepEqual(withChordAt(cifra, 1, 0, 'F').chords.map((c) => [c.measure, c.name]), [[0, 'C'], [0, 'G7'], [1, 'F']], 'põe em ordem');
+  assert.match(withChordAt(cifra, 0, 0, 'C G').error, /Um acorde por tempo/);
 });

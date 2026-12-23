@@ -60,6 +60,14 @@ export function withMeasureText(cifra, measure, text, beats) {
   return { ...cifra, chords: sortChords([...others, ...placed.map((c) => ({ measure, ...c }))]) };
 }
 
+/** O acorde do tempo `beat` do compasso `measure` (vazio apaga); um nome só, sem espaço. */
+export function withChordAt(cifra, measure, beat, text) {
+  const name = text.trim();
+  if (/\s/.test(name)) return error('Um acorde por tempo: para vários, escreva o compasso todo (Enter).');
+  const others = cifra.chords.filter((c) => c.measure !== measure || c.beat !== beat);
+  return { ...cifra, chords: sortChords(name ? [...others, { measure, beat, name }] : others) };
+}
+
 /** Os acordes e as casas dos compassos de `template` (uma parte da cifra pronta) a partir de `start`, até `end`. */
 function fillMeasures(template, start, end, beatsOf) {
   const chords = [];
