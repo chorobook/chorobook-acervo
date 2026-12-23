@@ -447,10 +447,16 @@ function open(videoId, envio = null) {
   else url.searchParams.delete('envio');
   window.history.replaceState(null, '', url);
   if (envio && !draft) fetchEnvio();
-  panels.open('trechos', !song().timing);
-  panels.open('tempo', true);
   checkAcervo(videoId);
   render();
+  openCurrentStep();
+}
+
+/** Abre só a etapa da música em edição que ainda não está concluída (ou a revisão, com todas). */
+function openCurrentStep() {
+  const item = song();
+  const step = !item.timing ? 'trechos' : !tempoDone(item) ? 'tempo' : !cifraDone(item) ? 'cifras' : 'revisao';
+  for (const name of ['trechos', 'tempo', 'cifras', 'revisao']) panels.open(name, name === step);
 }
 
 /** Traz o envio do branch dele, com as etapas como vieram. */
@@ -615,7 +621,7 @@ function selectSong(index) {
   view.sel = null;
   view.selNote = '';
   resetCifraView();
-  panels.open('trechos', !song().timing);
+  openCurrentStep();
   save();
 }
 
@@ -1085,7 +1091,7 @@ ui.compute.addEventListener('click', async () => {
   const seconds = (result.millis / 1000).toFixed(1).replace('.', ',');
   const fixed = placed.changed > 0 ? `, ${placed.changed} trechos corrigidos` : '';
   change({ ...placed, locks: [] }, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.`, index);
-  panels.open('trechos', false);
+  if (index === doc.current) panels.advance('trechos', 'tempo');
 });
 
 
@@ -1116,6 +1122,7 @@ ui.importButton.addEventListener('click', async () => {
       songs: songsFromDocument(document).map((item) => ({ ...blankSong(), ...item })),
     };
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
+    openCurrentStep();
   } catch (error) {
     ui.result.textContent = `Não foi possível trazer do acervo: ${error.message}`;
   }
