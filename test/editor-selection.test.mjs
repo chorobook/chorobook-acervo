@@ -45,7 +45,7 @@ test('seleção: ♩ nos compassos escolhidos, os seguintes deslocam', () => {
   assert.equal(next.beats.at(-1), round(19.5 + 2));
   // No último compasso não há o que deslocar.
   assert.deepEqual(withTempo(timing(), 9, 9, 60).beats.slice(-2), [19, 20]);
-  assert.match(withTempo(timing(), 2, 3, 10).error, /entre 30 e 300/);
+  assert.match(withTempo(timing(), 2, 3, 5).error, /entre 10 e 300/);
   assert.match(withTempo(timing({ freeMeasures: [3] }), 2, 3, 100).error, /compasso 4 é livre/);
 });
 
