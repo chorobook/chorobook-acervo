@@ -1,13 +1,14 @@
 {
   "schemaVersion": 2,
   "videoId": "z6nA_gmZcSM",
-  "transcriber": "chorobook[teste]",
-  "version": 2,
+  "transcriber": "chorobook",
+  "version": 3,
   "songs": [
     {
-      "title": "Ingênuo | Pixinguinha",
+      "title": "Ingênuo",
       "composers": [
-        "Pixinguinha"
+        "Pixinguinha",
+        "Benedito Lacerda"
       ],
       "artist": "Leandro Tigrão, Nailor Proveta, Léo Maximo, Izaías Bueno, Israel Bueno, Getúlio Ribeiro e Allan Gaia",
       "key": "F",
