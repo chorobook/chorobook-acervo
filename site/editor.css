@@ -259,6 +259,13 @@ input:focus-visible,
 }
 
 /* Linha das músicas e da situação do vídeo */
+.version {
+  margin: 0;
+  font-size: 11px;
+  text-align: right;
+  opacity: 0.4;
+}
+
 .topbar {
   display: flex;
   gap: 16px;
