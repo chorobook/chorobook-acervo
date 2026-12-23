@@ -1887,12 +1887,27 @@ input:focus-visible,
 }
 
 .rbar__chords {
-  max-width: 100%;
+  align-self: stretch;
+  display: flex;
   font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* Uma casa por tempo (ou colcheia), da mesma largura como no linear; um acorde comprido toma o
+   espaço que precisa das casas vizinhas, sem cortar. */
+.rbar__chords {
+  gap: 4px;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.rbar__chord {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.rbar__chord:not(:empty) {
+  min-width: max-content;
 }
 
 .rbar__chords--empty {

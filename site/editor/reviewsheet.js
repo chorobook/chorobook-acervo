@@ -1,9 +1,11 @@
 // A música em leitura (painel 4, visão em grade), como no protótipo: uma linha por parte, com o
 // rótulo na cor da parte à esquerda e os compassos em seguida, 8 por linha, em colunas iguais. A fórmula fica grande à esquerda da
-// barra onde começa ou muda; a casa, num colchete em cima; o acorde no meio; embaixo o ♩ (só onde
+// barra onde começa ou muda; a casa, num colchete em cima; os acordes no meio, cada um no tempo em
+// que cai (como no linear); embaixo o ♩ (só onde
 // muda) e o número do compasso, pequeno, à direita. Clicar num compasso leva a agulha; tocando, o
 // compasso da agulha acende.
 
+import { slotsOf } from './measurebox.js';
 import { partClass } from './partcolor.js';
 
 function node(tag, className, parent, text = '') {
@@ -64,8 +66,11 @@ export class ReviewSheet {
     if (bar.meter) meterNode(bar.meter, button);
     const body = node('span', 'rbar__body', button);
     node('strong', 'rbar__ending', body, bar.endingStart ? `${bar.ending}.` : '');
-    const chords = node('span', bar.chords ? 'rbar__chords' : 'rbar__chords rbar__chords--empty', body, bar.chords || '·');
-    if (bar.chords) chords.title = bar.chords;
+    const chords = node('span', bar.chords ? 'rbar__chords' : 'rbar__chords rbar__chords--empty', body, bar.chords ? '' : '·');
+    if (bar.chords) {
+      chords.title = bar.chords;
+      for (const { name } of slotsOf(bar.beats, bar.marks)) node('span', 'rbar__chord', chords, name);
+    }
     const foot = node('span', 'rbar__foot', body);
     node('span', 'rbar__bpm', foot, bar.bpm ? `♩ ${bar.bpm}` : '');
     node('span', 'rbar__num', foot, String(bar.index + 1));
