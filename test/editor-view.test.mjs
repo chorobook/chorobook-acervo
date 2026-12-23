@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findInAcervo, loadFromAcervo, timingOf } from '../site/editor/acervo.js';
+import { ENVIO_BASE, findInAcervo, loadEnvio, loadFromAcervo, songsFromDocument, timingOf } from '../site/editor/acervo.js';
 import { firstAfter, Metronome } from '../site/editor/metronome.js';
 import { tickStep } from '../site/editor/videotrack.js';
 import { emptyDocument, emptySong } from '../site/vendor/chorobook.js';
@@ -57,6 +57,14 @@ test('acervo: acha o vídeo no índice e traz os tempos validados', async () => 
   const loaded = await loadFromAcervo('z6nA_gmZcSM', fetchJson);
   assert.deepEqual(timingOf(loaded.songs[0]), { timeSignature: '2/4', meterChanges: [], freeMeasures: [0], beats: [1, 1.5, 2], pickupBeats: 1 });
   await assert.rejects(loadFromAcervo('z6nA_gmZcSM', async () => ({ ...chart, songs: [{ ...song, beats: 'x' }] })));
+  // Um envio em moderação vem do branch dele, com as etapas concluídas.
+  const paths = [];
+  const sent = await loadEnvio(7, 'z6nA_gmZcSM', async (path) => (paths.push(path), { ...chart, songs: [{ ...song, completed: ['tempo', 'review'] }] }));
+  assert.deepEqual(paths, [`${ENVIO_BASE}/envio/7/charts/z6nA_gmZcSM.chart.json`]);
+  const [kept] = songsFromDocument(sent, { keepCompleted: true });
+  assert.deepEqual(kept.completed, ['tempo', 'review']);
+  assert.deepEqual(kept.range, { from: song.start, to: song.end });
+  assert.deepEqual(songsFromDocument(sent)[0].completed, [], 'uma versão nova volta a ficar em edição');
 });
 
 test('músicas no vídeo: espaços livres, música nova, limites, ordem e onde a agulha está', async () => {

@@ -4,7 +4,7 @@
 //
 // O estado do vídeo aberto fica em `doc`. Mudanças nos tempos passam por `change`, que guarda o
 // estado anterior para desfazer; toda mudança salva o rascunho (`save`) e redesenha (`render`).
-import { cifraOf, findInAcervo, loadFromAcervo, timingOf } from './editor/acervo.js';
+import { findInAcervo, loadEnvio, loadFromAcervo, songsFromDocument } from './editor/acervo.js';
 import { Bridge, BridgeError } from './editor/bridge.js';
 import { ChordStrip } from './editor/chordstrip.js';
 import {
@@ -27,6 +27,7 @@ import {
   withMeasureText,
 } from './editor/cifras.js';
 import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
+import { chartDocument, documentFileName } from './editor/document.js';
 import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
 import { History } from './editor/history.js';
 import { icon, placeIcons } from './editor/icons.js';
@@ -87,6 +88,12 @@ const ui = {
   tabs: byId('song-tabs'),
   addSong: byId('add-song'),
   send: byId('send'),
+  sendText: byId('send-text'),
+  sendIcon: byId('send-icon'),
+  envioBar: byId('envio-bar'),
+  envioTitle: byId('envio-title'),
+  envioIssue: byId('envio-issue'),
+  envioLeave: byId('envio-leave'),
   sendDialog: byId('send-dialog'),
   sSongs: byId('s-songs'),
   sFile: byId('s-file'),
@@ -339,7 +346,15 @@ window.addEventListener('message', (event) => {
 // ---------------------------------------------------------------------------
 // Abrir um vídeo
 
-function open(videoId) {
+/**
+ * O rascunho de um envio em avaliação fica separado do de quem modera: as correções dele não
+ * misturam com um trabalho próprio no mesmo vídeo.
+ */
+const draftKey = ({ videoId, envio }) => (envio ? `${videoId}@envio-${envio}` : videoId);
+const ISSUES_URL = 'https://github.com/ricardo-kowalski/chorobook-acervo/issues';
+
+/** `envio`: o nº da issue de um envio a avaliar (moderação), ou null. */
+function open(videoId, envio = null) {
   ui.openError.hidden = true;
   if (job) bridge.cancel(job.id);
   player.reset();
@@ -347,9 +362,10 @@ function open(videoId) {
   playerSeen = '';
   bridgeTime = null;
   history.clear();
-  const draft = loadDraft(localStorage, videoId);
+  const draft = loadDraft(localStorage, draftKey({ videoId, envio }));
   doc = {
     videoId,
+    envio,
     songs: (draft?.songs ?? [blankSong()]).map((item) => ({ ...item, timeSignature: item.timeSignature ?? DEFAULT_SIGNATURE })),
     current: draft?.current ?? 0,
     transcriber: draft?.transcriber ?? '',
@@ -367,12 +383,61 @@ function open(videoId) {
   ui.frame.src = embedUrl(videoId, location.origin);
   const url = new URL(location.href);
   url.searchParams.set('v', videoId);
+  if (envio) url.searchParams.set('envio', String(envio));
+  else url.searchParams.delete('envio');
   window.history.replaceState(null, '', url);
+  if (envio && !draft) fetchEnvio();
   panels.open('trechos', !song().timing);
   panels.open('tempo', true);
   checkAcervo(videoId);
   render();
 }
+
+/** Traz o envio do branch dele, com as etapas como vieram. */
+async function fetchEnvio() {
+  const { videoId, envio } = doc;
+  ui.result.textContent = `Trazendo o envio nº ${envio}…`;
+  try {
+    const document = await loadEnvio(envio, videoId);
+    if (doc.videoId !== videoId || doc.envio !== envio) return;
+    history.clear();
+    doc = { ...doc, transcriber: document.transcriber, acervoVersion: document.version, current: 0, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
+    panels.open('trechos', false);
+    panels.open('revisao', true);
+    save(`Envio nº ${envio} carregado: ${doc.songs.length > 1 ? `${doc.songs.length} músicas` : doc.songs[0].title}.`);
+  } catch (error) {
+    ui.result.textContent = `Não consegui trazer o envio nº ${envio}: ${error.message}. Confira se o PR dele existe.`;
+  }
+}
+
+/** A faixa de quem modera: de quem é o envio e onde ele está. */
+function renderEnvio() {
+  const { envio } = doc;
+  ui.envioBar.hidden = !envio;
+  const label = envio ? 'Baixar o arquivo' : 'Enviar ao acervo';
+  if (ui.sendText.textContent !== label || !ui.sendIcon.firstChild) {
+    ui.sendText.textContent = label;
+    ui.sendIcon.replaceChildren(icon(envio ? 'download' : 'upload'));
+  }
+  if (!envio) return;
+  const songs = doc.songs.map((item, i) => nameOf(i)).join(', ');
+  const version = doc.acervoVersion ? `, versão ${doc.acervoVersion}` : '';
+  ui.envioTitle.textContent = `Avaliando o envio nº ${envio}: ${songs}${doc.transcriber ? `, transcrição de ${doc.transcriber}` : ''}${version}`;
+  ui.envioIssue.href = `${ISSUES_URL}/${envio}`;
+}
+
+/** Na moderação: o arquivo como está agora, com o nome que ele tem em charts/ e a versão que veio. */
+function downloadEnvio() {
+  try {
+    const document = chartDocument(doc.videoId, doc.songs, doc.transcriber, doc.acervoVersion);
+    downloadDocument({ document, fileName: documentFileName(doc.videoId) });
+    ui.result.textContent = `Baixado: ${documentFileName(doc.videoId)}. Ponha em charts/ no branch envio/${doc.envio}.`;
+  } catch (error) {
+    ui.result.textContent = `O documento não está no formato do acervo: ${error.message}`;
+  }
+}
+
+ui.envioLeave.addEventListener('click', () => open(doc.videoId));
 
 async function checkAcervo(videoId) {
   acervoEntry = null;
@@ -434,7 +499,7 @@ function onPlayerChange() {
 /** Salva o rascunho e redesenha, com uma mensagem opcional. */
 function save(message = '') {
   view.resumedAt = null;
-  view.savedAt = saveDraft(localStorage, doc.videoId, doc);
+  view.savedAt = saveDraft(localStorage, draftKey(doc), doc);
   if (message) ui.result.textContent = message;
   render();
 }
@@ -530,6 +595,7 @@ function removeSong() {
 function render() {
   if (!doc) return;
   renderTop();
+  renderEnvio();
   renderSong();
   renderTempo();
   renderCifras();
@@ -580,7 +646,8 @@ function renderTop() {
     ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
     : 'Não há espaço livre no vídeo para outra música';
   const pending = doc.songs.flatMap((item, i) => (songReady(item) ? [] : [nameOf(i)]));
-  ui.send.disabled = job !== null || pending.length > 0;
+  // Na moderação, baixar vale a qualquer momento depois que o envio chegou; enviar pede tudo concluído.
+  ui.send.disabled = job !== null || (doc.envio ? !doc.songs.every((item) => item.timing) : pending.length > 0);
   ui.send.title = pending.length
     ? `Para enviar, falta concluir o tempo e a revisão de ${pending.join(', ')}.`
     : 'Baixar o arquivo e abrir o formulário de envio do acervo';
@@ -925,18 +992,15 @@ ui.importButton.addEventListener('click', async () => {
   const worked = doc.songs.some((item) => item.timing);
   if (worked && !window.confirm('As músicas e os tempos do rascunho serão trocados pelos do acervo. Continuar?')) return;
   try {
-    const { songs, transcriber, version } = await loadFromAcervo(doc.videoId);
+    const document = await loadFromAcervo(doc.videoId);
+    const { songs, transcriber, version } = document;
     history.clear();
     doc = {
       ...doc,
       transcriber: doc.transcriber || transcriber,
       acervoVersion: version,
       current: 0,
-      songs: songs.map((item) => {
-        const timing = timingOf(item);
-        const { title, artist, key } = item;
-        return { ...blankSong({ from: item.start, to: item.end }), title, artist, key, timeSignature: timing.timeSignature, timing, cifra: cifraOf(item) };
-      }),
+      songs: songsFromDocument(document).map((item) => ({ ...blankSong(), ...item })),
     };
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
   } catch (error) {
@@ -1635,7 +1699,7 @@ function openSend() {
   ui.sError.hidden = true;
   ui.sAgree.checked = false;
   try {
-    sending = prepareSend(doc, lastExport(localStorage, doc.videoId));
+    sending = prepareSend(doc, lastExport(localStorage, draftKey(doc)));
   } catch (error) {
     sending = null;
     ui.sError.textContent = `O documento não está no formato do acervo: ${error.message}`;
@@ -1666,11 +1730,11 @@ function downloadDocument({ document, fileName }) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-ui.send.addEventListener('click', openSend);
+ui.send.addEventListener('click', () => (doc.envio ? downloadEnvio() : openSend()));
 ui.sAgree.addEventListener('change', renderSend);
 ui.sDownload.addEventListener('click', () => {
   downloadDocument(sending);
-  rememberExport(localStorage, doc.videoId, sending.record);
+  rememberExport(localStorage, draftKey(doc), sending.record);
   ui.sDownloadNote.textContent = `Baixado: ${sending.fileName}`;
 });
 ui.sOpen.addEventListener('click', () => {
@@ -1689,8 +1753,8 @@ ui.discard.addEventListener('click', () => {
     return;
   }
   disarmDiscard();
-  removeDraft(localStorage, doc.videoId);
-  open(doc.videoId);
+  removeDraft(localStorage, draftKey(doc));
+  open(doc.videoId, doc.envio);
 });
 
 function disarmDiscard() {
@@ -1700,8 +1764,10 @@ function disarmDiscard() {
   ui.discard.classList.remove('link--armed');
 }
 
-const initial = parseVideoId(new URLSearchParams(location.search).get('v') ?? '');
+const params = new URLSearchParams(location.search);
+const initial = parseVideoId(params.get('v') ?? '');
 if (initial) {
   ui.video.value = initial;
-  open(initial);
+  const envio = Number.parseInt(params.get('envio') ?? '', 10);
+  open(initial, Number.isInteger(envio) && envio > 0 ? envio : null);
 }

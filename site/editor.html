@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'" />
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="noindex" />
     <title>Editor do ChoroBook (prévia)</title>
@@ -24,6 +24,15 @@
           <a class="head__back" href="./">Voltar ao acervo</a>
         </form>
         <p id="open-error" class="error" role="alert" hidden></p>
+        <div id="envio-bar" class="envio-bar" role="status" hidden>
+          <span data-icon="eye"></span>
+          <div class="grow">
+            <strong id="envio-title"></strong>
+            <p class="small muted">Ouça e confira cada painel. Para publicar, faça o merge do PR no GitHub; para recusar, feche o PR. Para corrigir, reabra a etapa, ajuste e baixe o arquivo para pôr no PR.</p>
+          </div>
+          <a id="envio-issue" class="btn btn--small" target="_blank" rel="noopener">Ver a issue</a>
+          <button id="envio-leave" class="btn btn--small" type="button">Sair da avaliação</button>
+        </div>
       </header>
 
       <div id="work" class="work" hidden>
@@ -34,7 +43,7 @@
             <button id="add-song" class="tab-add" type="button" aria-label="Adicionar música" title="Adicionar música: no espaço livre depois da última ou no maior que sobrar"><span data-icon="plus" data-size="16"></span></button>
           </div>
           <div class="state" role="group" aria-label="Situação do vídeo">
-            <button id="send" class="btn send" type="button" aria-haspopup="dialog" disabled><span data-icon="upload"></span>Enviar ao acervo</button>
+            <button id="send" class="btn send" type="button" aria-haspopup="dialog" disabled><span id="send-icon" class="send__icon"></span><span id="send-text">Enviar ao acervo</span></button>
             <div class="state__line">
               <span id="state-text" class="state__text" aria-live="polite"></span>
               <button id="discard" class="link" type="button" hidden>Descartar o rascunho</button>
