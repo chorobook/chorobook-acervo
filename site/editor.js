@@ -26,6 +26,7 @@ import {
   withEnding,
   withMeasureText,
   withoutMeasures,
+  withMeasureAtStart as cifraWithMeasureAtStart,
 } from './editor/cifras.js';
 import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
@@ -56,6 +57,7 @@ import {
   selectionBpm,
   toEnd,
   withFree,
+  withMeasureAtStart,
   withMeasuresAtEnd,
   withMeterFrom,
   withoutSelection,
@@ -263,6 +265,7 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onMenu: (x, y) => tempoMenu(x, y),
   onTempo: (text) => applyBpm(text, view.sel),
   onAddEnd: () => addMeasureAtEnd(),
+  onAddStart: () => addMeasureAtStart(),
   onLocked: (index) => {
     view.selNote = `O compasso ${index + 1} está travado: tire o cadeado (L) para mudar o andamento.`;
     renderSelection();
@@ -597,6 +600,8 @@ function undo() {
     cview.note = 'Desfeito nas cifras.';
     updateSong({ cifra: previous.cifra });
   } else {
+    // O aviso da seleção falava da mudança desfeita.
+    view.selNote = '';
     const extra = { ...(previous.range && { range: previous.range }), ...('withCifra' in previous && { cifra: previous.withCifra }) };
     updateSong({ timing: previous.timing, model: previous.model, timeSignature: previous.timing.timeSignature, locks: previous.locks ?? [], ...extra }, 'Desfeito.');
   }
@@ -1221,7 +1226,7 @@ function addMeasureAtEnd() {
   const added = lastMeasure(result.timing);
   const longer = to > range.to;
   view.sel = { from: added, to: added };
-  view.selNote = `Compasso ${added + 1} acrescentado no fim.${longer ? ` A música agora termina em ${formatClock(to)}.` : ''}`;
+  view.selNote = `Compasso ${added + 1} acrescentado no fim.${longer ? ` A música agora termina em ${formatClock(to, 1)}.` : ''}`;
   const { model } = song();
   change({ timing: result.timing, model: model && { ...model, estimated: [] }, range: longer ? { ...range, to } : null });
 }
@@ -1245,6 +1250,41 @@ function toggleLock() {
   const on = next.length > locks.length;
   view.selNote = on ? `Cadeado em ${measuresText(from, to)}: ficam onde estão; mudanças antes se encaixam no compasso vizinho.` : `Cadeado tirado de ${measuresText(from, to)}.`;
   change({ timing, model, locks: next });
+}
+
+/**
+ * Um compasso antes do compasso 1, sem ouvir de novo: todos passam a contar de 2 (a cifra e os
+ * cadeados andam junto), e o começo da música recua se ele passar.
+ */
+function addMeasureAtStart() {
+  const { timing, range, model, cifra, locks } = song();
+  if (!timing || tempoDone() || job !== null) return;
+  const refuse = (text) => {
+    select({ from: 0, to: 0 });
+    editSelection({ error: text });
+  };
+  const result = withMeasureAtStart(timing);
+  if (result.error) {
+    refuse(result.error);
+    return;
+  }
+  // O começo da música vem até onde o compasso novo começa, arredondado para baixo em décimos.
+  const from = Math.min(range.from, Math.floor(result.start * 10) / 10);
+  const earlier = from < range.from;
+  if (earlier && !fitsBetween(doc.songs, doc.current, { ...range, from }, videoDuration())) {
+    refuse('Não cabe mais um compasso: o vídeo começa ou termina a música anterior logo antes.');
+    return;
+  }
+  const pickup = timing.pickupBeats > 0 ? ' A anacruse entrou nele.' : '';
+  view.sel = { from: 0, to: 0 };
+  view.selNote = `Compasso 1 acrescentado no início; os outros passam a contar de 2.${pickup}${earlier ? ` A música agora começa em ${formatClock(from, 1)}.` : ''}`;
+  change({
+    timing: result.timing,
+    model: model && { ...model, estimated: [] },
+    locks: locks.map((m) => m + 1),
+    range: earlier ? { ...range, from } : null,
+    ...(cifra && { cifra: cifraWithMeasureAtStart(cifra) }),
+  });
 }
 
 async function deleteSelection() {
@@ -1629,6 +1669,7 @@ function tempoMenu(x, y) {
       title: atEdge(sel) ? 'Tira os tempos destes compassos da grade' : 'Só no começo ou no fim da música: no meio o som continua',
     },
     ...(sel.to === lastMeasure() ? [{ label: '+ compasso no fim', run: addMeasureAtEnd, disabled: job !== null, title: 'No andamento e na fórmula do último, sem ouvir de novo' }] : []),
+    ...(sel.from === 0 ? [{ label: '+ compasso no início', run: addMeasureAtStart, disabled: job !== null, title: 'No andamento dos primeiros e na fórmula da música, sem ouvir de novo' }] : []),
     'sep',
     { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
     { label: 'Tirar a seleção', key: 'Esc', run: clearSelection },

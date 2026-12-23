@@ -15,6 +15,7 @@ import {
   placeSongPart,
   removePart,
   withoutMeasures,
+  withMeasureAtStart,
   textOfChords,
   withEnding,
   withMeasureText,
@@ -172,4 +173,9 @@ test('cifras: compassos que saem da grade levam os acordes, e os seguintes recua
   assert.deepEqual(one.parts.map((p) => [p.label, p.startMeasure]), [['Intro', 0], ['A', 1], ['B', 5]], 'a Intro fica, mais curta');
   const end = withoutMeasures(cifra, 8, 9);
   assert.deepEqual(end.parts.at(-1), { label: 'B', startMeasure: 6, length: 2 }, 'a B, com tamanho, encurta');
+});
+
+test('cifras: compasso vazio no início', () => {
+  const cifra = { parts: [{ label: 'A', startMeasure: 0, length: 4 }], chords: [chord(0, 0, 'C')], endings: [{ measure: 3, number: 1 }] };
+  assert.deepEqual(withMeasureAtStart(cifra), { parts: [{ label: 'A', startMeasure: 1, length: 4 }], chords: [chord(1, 0, 'C')], endings: [{ measure: 4, number: 1 }] });
 });

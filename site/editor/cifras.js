@@ -256,6 +256,12 @@ export function movePart(cifra, start, delta, withNext, count) {
   };
 }
 
+/** Um compasso vazio antes do compasso 1: os acordes, as partes e as casas andam um. */
+export function withMeasureAtStart(cifra) {
+  const next = (items) => items.map((x) => ({ ...x, measure: x.measure + 1 }));
+  return { parts: cifra.parts.map((p) => ({ ...p, startMeasure: p.startMeasure + 1 })), chords: next(cifra.chords), endings: next(cifra.endings) };
+}
+
 /**
  * Tira os compassos de `from` a `to` da cifra, quando eles saem da grade: os acordes e as casas
  * deles saem, e os seguintes recuam para continuar no mesmo ponto da música. Uma parte que começava
