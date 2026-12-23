@@ -41,4 +41,18 @@ python3 -m http.server -d dist   # vê a página em http://localhost:8000
 npm test
 ```
 
+### Branches
+
+O código (página, editor, scripts) vai por pull request para a `develop`; a `develop` vai para a `main` quando estiver pronta para publicar. As transcrições continuam entrando direto na `main`, como descrito acima.
+
+### Editor (prévia)
+
+`site/editor.html` é o editor de transcrições, em construção. Ele mostra o vídeo embutido (youtube-nocookie) e conversa com a extensão pela ponte, que ouve o vídeo e calcula os tempos. O protocolo está em `docs/PONTE.md`, no repositório da extensão. Para testar em casa, gere a extensão aceitando a página local e carregue `dist/` dela no Chrome:
+
+```sh
+EDITOR_ORIGINS=http://localhost:8000 npm run build   # no repositório da extensão
+```
+
+Depois abra http://localhost:8000/editor.html.
+
 `scripts/vendor/chart.mjs` é a validação da própria extensão. Quando o formato mudar, rode `npm run acervo:schema` no repositório dela.
