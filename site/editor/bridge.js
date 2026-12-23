@@ -1,12 +1,13 @@
 // Cliente da ponte da extensão do ChoroBook, que roda dentro do player embutido (veja
-// docs/PONTE.md no repositório da extensão). A extensão ouve o vídeo e calcula os tempos; a página
-// pede por postMessage e recebe os avisos.
+// docs/PONTE.md no repositório da extensão). A extensão ouve o vídeo e calcula os tempos, e guarda a
+// prévia que o vídeo no YouTube mostra; a página pede por postMessage e recebe os avisos.
 
 import { PLAYER_ORIGIN } from './player.js';
 
 const TARGET = 'chorobook-bridge';
 const SOURCE = 'chorobook-bridge';
-export const PROTOCOL = 1;
+/** A versão do protocolo a partir da qual a ponte guarda prévias. */
+const PREVIEW_PROTOCOL = 2;
 
 /** Textos para os códigos de erro da ponte. */
 export const ERROR_TEXT = {
@@ -17,7 +18,11 @@ export const ERROR_TEXT = {
   'needs-gesture': 'O navegador não liberou o som do vídeo. Clique de novo em Calcular.',
   cancelled: 'Cálculo cancelado.',
   failed: 'Não foi possível calcular os tempos.',
+  'bad-chart': 'A cifra não está no formato do acervo.',
 };
+
+/** Códigos cuja mensagem da ponte vai junto, entre parênteses. */
+const EXPLAINED = new Set(['failed', 'bad-chart']);
 
 export class BridgeError extends Error {
   constructor(code, message) {
@@ -39,6 +44,11 @@ export class Bridge {
 
   get connected() {
     return this.version !== null;
+  }
+
+  /** A extensão conectada sabe mostrar a prévia (versões antigas não). */
+  get canPreview() {
+    return this.connected && this.version >= PREVIEW_PROTOCOL;
   }
 
   send(message) {
@@ -65,6 +75,9 @@ export class Bridge {
       this.onReady(data);
     } else if (data.type === 'time') {
       this.onTime(data);
+    } else if (data.type === 'previewed') {
+      this.jobs.get(data.id)?.resolve();
+      this.jobs.delete(data.id);
     } else if (data.type === 'progress') {
       this.jobs.get(data.id)?.onProgress(data.heard);
     } else if (data.type === 'beats') {
@@ -74,7 +87,7 @@ export class Bridge {
     } else if (data.type === 'error') {
       const job = this.jobs.get(data.id);
       this.jobs.delete(data.id);
-      job?.reject(new BridgeError(data.code, data.code === 'failed' ? `${ERROR_TEXT.failed} (${data.message})` : ''));
+      job?.reject(new BridgeError(data.code, EXPLAINED.has(data.code) ? `${ERROR_TEXT[data.code]} (${data.message})` : ''));
     }
     return true;
   }
@@ -85,6 +98,17 @@ export class Bridge {
     const promise = new Promise((resolve, reject) => this.jobs.set(id, { resolve, reject, onProgress }));
     this.send({ type: 'listen', id, from, to });
     return { id, promise };
+  }
+
+  /**
+   * Guarda `chart` (o documento do vídeo) como prévia na extensão: o vídeo aberto no YouTube passa a
+   * mostrá-la, só neste computador. Resolve quando ela está guardada.
+   */
+  preview(chart) {
+    const id = `previa-${++this.next}`;
+    const promise = new Promise((resolve, reject) => this.jobs.set(id, { resolve, reject, onProgress: () => {} }));
+    this.send({ type: 'preview', id, chart });
+    return promise;
   }
 
   cancel(id) {
