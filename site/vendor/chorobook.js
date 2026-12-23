@@ -353,19 +353,19 @@ function emptySong(title = "", timeSignature = "2/4") {
 function emptyDocument(videoId, title = "", timeSignature = "2/4") {
   return { schemaVersion: CHART_SCHEMA_VERSION, videoId, transcriber: "", version: 0, songs: [emptySong(title, timeSignature)] };
 }
-function chartOf(document, index) {
-  const song = document.songs[index] ?? emptySong();
-  return { ...song, videoId: document.videoId, transcriber: document.transcriber, version: document.version };
+function chartOf(document2, index) {
+  const song = document2.songs[index] ?? emptySong();
+  return { ...song, videoId: document2.videoId, transcriber: document2.transcriber, version: document2.version };
 }
-function withChart(document, index, chart) {
+function withChart(document2, index, chart) {
   const { videoId: _videoId, transcriber, version, ...song } = chart;
-  const songs = document.songs.slice();
+  const songs = document2.songs.slice();
   songs[index] = song;
-  return { ...document, transcriber, version, songs };
+  return { ...document2, transcriber, version, songs };
 }
-function songAt(document, time) {
+function songAt(document2, time) {
   let found = 0;
-  document.songs.forEach((song, index) => {
+  document2.songs.forEach((song, index) => {
     if (song.start <= time) found = index;
   });
   return found;
@@ -743,14 +743,14 @@ function parseForm(text) {
 }
 
 // src/chart/export.ts
-function exportedContent(document) {
-  const { version: _version, ...rest } = document;
-  const songs = document.songs.map(({ completed: _completed, ...song }) => song);
+function exportedContent(document2) {
+  const { version: _version, ...rest } = document2;
+  const songs = document2.songs.map(({ completed: _completed, ...song }) => song);
   return JSON.stringify({ ...rest, songs });
 }
-function nextExport(document, last) {
-  if (last && last.content === exportedContent(document)) return { version: last.version, unchanged: true };
-  return { version: Math.max(document.version, last?.version ?? 0) + 1, unchanged: false };
+function nextExport(document2, last) {
+  if (last && last.content === exportedContent(document2)) return { version: last.version, unchanged: true };
+  return { version: Math.max(document2.version, last?.version ?? 0) + 1, unchanged: false };
 }
 function exportFileName({ songs, videoId, version }) {
   return `${slug(songs[0]?.title ?? "")}.${videoId}${version > 1 ? `.v${version}` : ""}.chart.json`;
@@ -896,8 +896,137 @@ function measureWidth(slotLists, slotPx = 0) {
   const needed = slotLists.map((slots) => slots.length * Math.max(SLOT_PX, ...slots.map(slotWidth)));
   return Math.min(Math.max(MAX_MEASURE_PX, slotPx * 2), Math.max(MIN_MEASURE_PX, ...needed));
 }
+
+// src/reading/dom.ts
+function el(tag, className, text, parent) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== void 0) node.textContent = text;
+  parent?.append(node);
+  return node;
+}
+var KNOWN_PARTS = /* @__PURE__ */ new Set(["A", "B", "C", "D", "E", "Intro", "Coda"]);
+function partKey(label) {
+  return label !== null && KNOWN_PARTS.has(label) ? label : "other";
+}
+function signature(meter, className, parent) {
+  const box = el("span", meter === "livre" ? `${className} ${className}--free` : className, void 0, parent);
+  if (meter === "livre") box.textContent = "livre";
+  else for (const number of meter.split("/")) el("span", "", number, box);
+}
+
+// src/reading/sheet.ts
+var REVEAL_MARGIN_PX = 40;
+var ReadingSheet = class {
+  /** `element`: onde desenhar (um novo, se não vier); ganha as classes da grade. */
+  constructor(onMeasure, element = document.createElement("div")) {
+    this.element = element;
+    element.classList.add("cby-reading", "cby-sheet");
+    this.element.addEventListener("click", (event) => {
+      const target = event.target.closest("[data-measures]");
+      if (!target) return;
+      const at = this.current ?? 0;
+      const measures = target.dataset.measures.split(" ").map(Number);
+      onMeasure(measures.reduce((best, m) => Math.abs(m - at) < Math.abs(best - at) ? m : best));
+    });
+  }
+  places = /* @__PURE__ */ new Map();
+  current = null;
+  draw(lines, compact) {
+    this.places = /* @__PURE__ */ new Map();
+    this.current = null;
+    const shown = compact ? compactLines(lines) : fullLines(lines);
+    const form = formOf(shown);
+    const rows = shown.map((line) => line.ref ? this.refRow(line) : this.barRow(line));
+    this.element.replaceChildren(...compact && form ? [el("p", "cby-sheet__form", `Forma: ${form}`)] : [], ...rows);
+  }
+  barRow(line) {
+    const row = el("div", "cby-row");
+    row.dataset.part = partKey(line.part);
+    el("span", "cby-row__label", line.label, row).title = line.label;
+    const bars = el("div", "cby-row__bars", void 0, row);
+    for (const bar of line.bars) {
+      const cell = barNode(bar);
+      bars.append(cell);
+      for (const m of bar.indices) this.places.set(m, { cell, row: null });
+    }
+    return row;
+  }
+  /** "A — como acima": a vez de uma parte já escrita; acende junto com os compassos de lá. */
+  refRow(line) {
+    const ref = line.ref;
+    const row = el("div", "cby-row cby-row--ref");
+    row.dataset.part = partKey(line.part);
+    el("span", "cby-row__label", line.label, row);
+    const first = ref.bars[0];
+    const until = ref.partial ? `, até o compasso ${ref.of.at(-1) + 1}` : "";
+    const link = el("button", "cby-row__ref", `como o ${ref.label} acima${until} · compassos ${first + 1}–${ref.bars.at(-1) + 1}`, row);
+    link.type = "button";
+    link.dataset.measures = String(first);
+    ref.bars.forEach((m, k) => this.places.set(m, { cell: this.places.get(ref.of[k])?.cell ?? null, row }));
+    return row;
+  }
+  /** A cada quadro, com o compasso da agulha (null fora dos compassos). */
+  follow(measure) {
+    if (measure === this.current) return;
+    this.light(this.current, false);
+    this.light(measure, true);
+    this.current = measure;
+    const place = measure === null ? void 0 : this.places.get(measure);
+    const shown = place?.cell ?? place?.row;
+    if (shown && this.element.offsetParent !== null) this.reveal(shown);
+  }
+  /** Acende ou apaga; aceso, o número embaixo é o do compasso de verdade. */
+  light(measure, on) {
+    const place = measure === null ? void 0 : this.places.get(measure);
+    if (!place) return;
+    place.row?.classList.toggle("cby-row--current", on);
+    const { cell } = place;
+    if (!cell) return;
+    cell.classList.toggle("cby-cell--current", on);
+    const number = cell.querySelector(".cby-cell__num");
+    if (number) number.textContent = String((on ? measure : Number(cell.dataset.measures.split(" ")[0])) + 1);
+  }
+  /** Rola a grade (só ela, não a página) para o compasso aceso não ficar escondido. */
+  reveal(node) {
+    const box = this.element.getBoundingClientRect();
+    const { top, bottom } = node.getBoundingClientRect();
+    if (top >= box.top && bottom <= box.bottom) return;
+    this.element.scrollTo({ top: this.element.scrollTop + top - box.top - REVEAL_MARGIN_PX, behavior: "smooth" });
+  }
+};
+function barNode(bar) {
+  const cell = el("button", "cby-cell");
+  cell.type = "button";
+  cell.dataset.measures = bar.indices.join(" ");
+  if (bar.ending) el("span", bar.endingStart ? "cby-cell__bracket cby-cell__bracket--start" : "cby-cell__bracket", void 0, cell);
+  if (bar.repeatStart) cell.classList.add("cby-cell--repeat-start");
+  if (bar.repeatEnd) cell.classList.add("cby-cell--repeat-end");
+  if (bar.barline && !bar.repeatEnd) cell.classList.add(`cby-cell--${bar.barline}`);
+  if (bar.meter) signature(bar.meter, "cby-cell__meter", cell);
+  const body = el("span", "cby-cell__body", void 0, cell);
+  el("strong", "cby-cell__ending", bar.endingStart ? `${bar.ending}.` : "", body);
+  const chords = el("span", bar.chords ? "cby-cell__chords" : "cby-cell__chords cby-cell__chords--empty", bar.chords ? "" : "·", body);
+  if (bar.repeat) {
+    chords.classList.add("cby-cell__chords--repeat");
+    chords.textContent = "%";
+  } else {
+    const slots = bar.chords ? slotsOf(bar.beats, bar.marks) : [];
+    for (const { name } of slots) el("span", "cby-cell__chord", name, chords);
+    if (slots.filter((slot) => slot.name).length > 1) chords.classList.add("cby-cell__chords--many");
+  }
+  const foot = el("span", "cby-cell__foot", void 0, body);
+  el("span", "cby-cell__bpm", bar.bpm ? `♩ ${bar.bpm}` : "", foot);
+  el("span", "cby-cell__num", String(bar.index + 1), foot);
+  const numbers = bar.indices.map((m) => m + 1).join(" e ");
+  const what = [`Compasso ${numbers}`, bar.meter, bar.ending ? `casa ${bar.ending}` : ""].filter(Boolean).join(", ");
+  cell.title = bar.chords ? `${what}: ${bar.chords}` : what;
+  cell.setAttribute("aria-label", `${cell.title}. Ir para este compasso.`);
+  return cell;
+}
 export {
   CHART_SCHEMA_VERSION,
+  ReadingSheet,
   TIME_SIGNATURES,
   beatKind,
   beatsInMeasure,
