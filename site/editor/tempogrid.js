@@ -2,9 +2,11 @@
 // ouvidas com o olho, Grade com o cadeado); à direita, rolando juntas, a régua de segundos, as
 // batidas que o modelo ouviu e os compassos, com a borda conforme a situação de cada um.
 // Clique num compasso para selecionar (e pôr a agulha); Shift+clique ou arrastar estende a seleção.
+// Clique duplo abre o andamento do compasso ali mesmo, com as setas; Ctrl+roda muda o zoom da régua.
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
+import { Stepper } from './stepper.js';
 
 /** Pixels por segundo com zoom 1×. */
 const BASE_PX_PER_SECOND = 60;
@@ -15,6 +17,8 @@ const MARGIN_SECONDS = 1;
 /** Onde a agulha fica enquanto toca (fração da largura visível). */
 const NEEDLE_AT = 0.3;
 const STATUS_TEXT = { ok: 'alinhado', near: 'perto', off: 'fora ou em dúvida', unknown: 'sem batidas ouvidas' };
+/** Quanto de roda (com Ctrl, ou a pinça do trackpad) vale um passo de zoom. */
+const WHEEL_PER_ZOOM = 60;
 /** Rótulo da régua a cada tantos segundos, conforme o zoom. */
 const LABEL_EVERY = (zoom) => (zoom >= 2 ? 1 : zoom >= 1 ? 2 : 5);
 
@@ -30,12 +34,18 @@ export class TempoGrid {
   /**
    * `onSeek(time)` num clique na régua ou num compasso; `onBeatsToggle(show)` no olho;
    * `onSelect(from, to)` quando a seleção de compassos muda; `onMenu(x, y)` no clique direito
-   * num compasso (que entra na seleção, se ainda não estava).
+   * num compasso (que entra na seleção, se ainda não estava); `onTempo(text)` quando o andamento
+   * escrito na célula (clique duplo) é aplicado aos compassos selecionados.
    */
-  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu }) {
+  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, limits }) {
     this.onSeek = onSeek;
     this.onSelect = onSelect;
     this.onMenu = onMenu;
+    this.onTempo = onTempo;
+    this.limits = limits;
+    /** O compasso com o andamento aberto para escrever, ou null. */
+    this.editing = null;
+    this.wheel = 0;
     this.selection = null;
     this.anchor = null;
     this.zoom = DEFAULT_ZOOM;
@@ -44,6 +54,18 @@ export class TempoGrid {
     this.current = -2;
     this.buildLabels(root, onBeatsToggle);
     this.buildTracks(root);
+    root.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
+  }
+
+  /** Ctrl+roda (ou a pinça do trackpad) sobre a grade: zoom da régua, não da página. */
+  onWheel(event) {
+    if (!event.ctrlKey) return;
+    event.preventDefault();
+    this.wheel += event.deltaY;
+    if (Math.abs(this.wheel) < WHEEL_PER_ZOOM) return;
+    const direction = this.wheel < 0 ? 1 : -1;
+    this.wheel = 0;
+    this.setZoom(direction, event.clientX);
   }
 
   buildLabels(root, onBeatsToggle) {
@@ -113,11 +135,65 @@ export class TempoGrid {
       if (!inside) this.pick(index);
       this.onMenu(event.clientX, event.clientY);
     });
-    // Pelo teclado (Enter ou espaço num compasso): seleciona só ele.
+    // Pelo teclado (Enter num compasso): seleciona só ele.
     this.cells.addEventListener('click', (event) => {
       const index = Number(event.target.closest('.cell')?.dataset.index);
       if (event.detail === 0 && Number.isInteger(index)) this.pick(index);
     });
+    // O ponteiro fica preso na faixa ao clicar: o compasso sai da posição, não do alvo.
+    this.cells.addEventListener('dblclick', (event) => {
+      if (event.target.closest('.cell-edit')) return;
+      const index = this.measureAt(event.clientX);
+      if (index !== null) this.startEdit(index);
+    });
+  }
+
+  /** Abre o andamento do compasso para escrever (nada com o tempo concluído ou num compasso livre). */
+  startEdit(index) {
+    const measure = this.measures.find((m) => m.index === index);
+    if (this.data?.locked || !measure || measure.free) return;
+    this.editing = index;
+    this.drawEditor();
+  }
+
+  stopEdit() {
+    if (this.drawing) return;
+    // Tirar da página o campo em foco dispara o fechamento de novo: ele já não acha nada.
+    const { editor } = this;
+    this.editing = null;
+    this.editor = null;
+    editor?.remove();
+  }
+
+  /** O campo sobre a célula, refeito depois de cada desenho enquanto estiver aberto. */
+  drawEditor() {
+    const typed = this.editor?.dataset.index === String(this.editing) ? this.editor.querySelector('input').value : null;
+    this.editor?.remove();
+    this.editor = null;
+    const cell = this.cells.querySelector(`.cell[data-index="${this.editing}"]`);
+    const measure = this.measures.find((m) => m.index === this.editing);
+    if (!cell || !measure) {
+      this.editing = null;
+      return;
+    }
+    cell.classList.add('cell--editing');
+    const box = node('div', 'cell-edit', this.cells);
+    box.dataset.index = String(this.editing);
+    Object.assign(box.style, { left: cell.style.left, width: cell.style.width });
+    const input = node('input', 'cell-edit__input');
+    input.type = 'text';
+    input.inputMode = 'decimal';
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', `Andamento do compasso ${this.editing + 1}`);
+    input.value = String(Math.round(measure.rawBpm ?? 0));
+    box.append(input);
+    const stepper = new Stepper(input, { ...this.limits, onCommit: (text) => this.onTempo(text), onClose: () => this.stopEdit() });
+    if (typed !== null && typed !== input.value) input.value = typed;
+    box.prepend(node('span', 'cell-edit__label', null, '♩'));
+    this.editor = box;
+    input.focus();
+    if (typed === null) input.select();
+    return stepper;
   }
 
   pressCell(event) {
@@ -178,11 +254,16 @@ export class TempoGrid {
     return this.view.from + (clientX - box.left) / this.pxPerSecond;
   }
 
-  setZoom(direction) {
+  /** Um passo de zoom; com `clientX`, o instante sob o ponteiro fica no mesmo lugar. */
+  setZoom(direction, clientX = null) {
     const index = ZOOMS.indexOf(this.zoom) + direction;
     if (index < 0 || index >= ZOOMS.length) return;
+    const box = this.scroll.getBoundingClientRect();
+    const anchorX = clientX === null ? box.width / 2 : clientX - box.left;
+    const time = this.timeAt(box.left + anchorX);
     this.zoom = ZOOMS[index];
     this.draw();
+    this.scroll.scrollLeft = this.x(time) - anchorX;
   }
 
   /**
@@ -190,7 +271,8 @@ export class TempoGrid {
    * `locked`: tempo concluído (o cadeado aparece). `selection`: { from, to } ou null.
    */
   render({ measures, statuses, pulses, showBeats, locked, selection }) {
-    this.data = { measures, statuses, pulses, showBeats, selection };
+    this.data = { measures, statuses, pulses, showBeats, selection, locked };
+    if (locked) this.editing = null;
     this.lock.style.display = locked ? '' : 'none';
     this.eye.setAttribute('aria-pressed', String(showBeats));
     this.eye.title = showBeats ? 'Esconder as batidas ouvidas' : 'Mostrar as batidas ouvidas';
@@ -211,8 +293,13 @@ export class TempoGrid {
     for (const part of [this.inner, this.scrub, this.cells]) part.style.width = width;
     this.drawRuler();
     this.drawPulses(showBeats ? pulses : []);
+    // Refazer as células tira o campo aberto da página: o fechamento que isso dispara não conta.
+    this.drawing = true;
     this.drawCells(measures, statuses);
+    this.drawing = false;
     this.select(this.data.selection ?? null);
+    if (this.editing !== null) this.drawEditor();
+    else this.editor = null;
   }
 
   drawRuler() {
