@@ -87,3 +87,30 @@ export function loadDraft(storage, videoId) {
 export function removeDraft(storage, videoId) {
   storage.removeItem(PREFIX + videoId);
 }
+
+/** A etapa em que a música parou: trechos, tempo, cifras ou revisao. */
+export function stepOf(song) {
+  if (!song.timing) return 'trechos';
+  if (!song.completed.includes('tempo')) return 'tempo';
+  if (!song.completed.includes('chart')) return 'cifras';
+  return 'revisao';
+}
+
+const VIDEO_ID = /^[\w-]{11}$/;
+
+/**
+ * Os rascunhos guardados ({ videoId, ...o que loadDraft devolve }), do mais recente ao mais antigo.
+ * Os de envios em avaliação ficam de fora: abrem pelo link da moderação.
+ */
+export function listDrafts(storage) {
+  const drafts = [];
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (!key?.startsWith(PREFIX)) continue;
+    const videoId = key.slice(PREFIX.length);
+    if (!VIDEO_ID.test(videoId)) continue;
+    const draft = loadDraft(storage, videoId);
+    if (draft) drafts.push({ videoId, ...draft });
+  }
+  return drafts.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
+}
