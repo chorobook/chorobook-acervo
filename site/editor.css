@@ -709,6 +709,11 @@ input:focus-visible,
   pointer-events: none;
 }
 
+/* Trechos concluídos: sem alças */
+.vtrack__grip[hidden] {
+  display: none;
+}
+
 .vtrack__grip {
   position: absolute;
   top: 0;

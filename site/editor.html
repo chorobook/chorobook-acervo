@@ -71,9 +71,14 @@
           </button>
           <div class="panel__body" hidden>
             <p class="intro">Marque onde a música começa e termina no vídeo e calcule: a extensão ouve o trecho em velocidade dobrada, sem som, e encontra os tempos.</p>
+            <div id="t-frozen" class="frozen" role="status" hidden>
+              <span data-icon="lock"></span>
+              <span class="frozen__text">Trechos concluídos: as músicas não mudam de lugar no vídeo. Para mudar, reabra.</span>
+              <button id="t-reopen" class="btn" type="button">Reabrir os trechos</button>
+            </div>
             <div class="track-head">
               <strong>Faixa do vídeo</strong>
-              <span class="muted small">Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.</span>
+              <span id="vtrack-hint" class="muted small">Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.</span>
             </div>
             <div id="video-track" class="vtrack" aria-hidden="true"></div>
             <div class="songs" role="list" aria-label="Músicas">
@@ -94,6 +99,10 @@
               </div>
             </div>
             <p id="result" class="result" role="status"></p>
+            <div id="t-conclude-row" class="conclude">
+              <span class="conclude__note muted small">Calcule todas as músicas do vídeo para concluir. Mudar o trecho de uma música calculada apaga os tempos e as cifras dela.</span>
+              <button id="t-conclude" class="btn btn--primary" type="button" title="Trava onde cada música começa e termina no vídeo">Concluir os trechos</button>
+            </div>
           </div>
         </section>
 

@@ -108,6 +108,7 @@ const ui = {
   ext: byId('ext'),
   tabs: byId('song-tabs'),
   addSong: byId('add-song'),
+  vtrackHint: byId('vtrack-hint'),
   send: byId('send'),
   wide: byId('wide'),
   preview: byId('preview'),
@@ -141,6 +142,10 @@ const ui = {
   noAcervo: byId('no-acervo'),
   removeSong: byId('remove-song'),
   result: byId('result'),
+  tFrozen: byId('t-frozen'),
+  tReopen: byId('t-reopen'),
+  tConcludeRow: byId('t-conclude-row'),
+  tConclude: byId('t-conclude'),
   noGrid: byId('no-grid'),
   frozen: byId('frozen'),
   reopen: byId('reopen'),
@@ -423,6 +428,8 @@ let discardArmed = null;
 const blankSong = (range = null) => ({ title: '', composers: [], artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
+/** Os trechos concluídos (do vídeo todo, não de uma música): as músicas não mudam de lugar. */
+const rangesDone = () => doc.rangesDone === true;
 const tempoDone = (item = song()) => item.completed.includes('tempo');
 const cifraDone = (item = song()) => item.completed.includes('chart');
 const reviewDone = (item = song()) => item.completed.includes('review');
@@ -467,6 +474,7 @@ function open(videoId, envio = null, { correct = false } = {}) {
     acervoVersion: draft?.acervoVersion ?? 0,
     revisers: draft?.revisers ?? [],
     reviser: draft?.reviser ?? '',
+    rangesDone: draft?.rangesDone ?? false,
   };
   rview.tried = false;
   view.mode = 'song';
@@ -493,7 +501,7 @@ function open(videoId, envio = null, { correct = false } = {}) {
 /** Abre só a etapa da música em edição que ainda não está concluída (ou a revisão, com todas). */
 function openCurrentStep() {
   const item = song();
-  const step = !item.timing ? 'trechos' : !tempoDone(item) ? 'tempo' : !cifraDone(item) ? 'cifras' : 'revisao';
+  const step = !item.timing || (!rangesDone() && !tempoDone(item)) ? 'trechos' : !tempoDone(item) ? 'tempo' : !cifraDone(item) ? 'cifras' : 'revisao';
   for (const name of ['trechos', 'tempo', 'cifras', 'revisao']) panels.open(name, name === step);
 }
 
@@ -505,7 +513,7 @@ async function fetchEnvio() {
     const document = await loadEnvio(envio, videoId);
     if (doc.videoId !== videoId || doc.envio !== envio) return;
     history.clear();
-    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
+    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, rangesDone: true, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
     panels.open('trechos', false);
     panels.open('revisao', true);
     save(`Envio nº ${envio} carregado: ${doc.songs.length > 1 ? `${doc.songs.length} músicas` : doc.songs[0].title}.`);
@@ -671,13 +679,28 @@ function selectSong(index) {
 }
 
 /** O trecho da música em edição, se couber entre as vizinhas. */
-function setRange(range) {
+/**
+ * O trecho novo da música em edição. Numa música já calculada, os tempos (e as cifras, que vão sobre
+ * eles) eram do trecho antigo: com confirmação, saem, e a música volta a ser calculada do zero.
+ */
+async function setRange(range) {
+  if (rangesDone()) return renderSong();
   if (!fitsBetween(doc.songs, doc.current, range, videoDuration())) {
     ui.result.textContent = `O trecho precisa de pelo menos ${MIN_SONG_SECONDS} s e não pode entrar noutra música.`;
     renderSong();
     return;
   }
-  updateSong({ range });
+  if (!song().timing) return updateSong({ range });
+  if (!(await ask.confirm('Mudar o trecho apaga os tempos e as cifras desta música; calcule de novo.', 'Mudar o trecho'))) {
+    renderSong();
+    return;
+  }
+  history.clear();
+  view.sel = null;
+  view.selNote = '';
+  resetCifraView();
+  updateSong({ range, timing: null, model: null, cifra: null, locks: [], completed: [] }, `Trecho de ${nameOf(doc.current)} mudado: calcule de novo.`);
+  openCurrentStep();
 }
 
 /** Uma música nova: no trecho dado ou no espaço livre que couber. */
@@ -795,7 +818,8 @@ function songTab(item, index) {
 function renderTop() {
   ui.tabs.replaceChildren(...doc.songs.map(songTab));
   const room = newSongRange(doc.songs, videoDuration()) !== null;
-  ui.addSong.disabled = job !== null || !room;
+  ui.addSong.disabled = job !== null || !room || rangesDone();
+  ui.addSong.title = rangesDone() ? 'Reabra os trechos para marcar outra música' : 'Adicionar música: no espaço livre depois da última ou no maior que sobrar';
   ui.addSong.title = room
     ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
     : 'Não há espaço livre no vídeo para outra música';
@@ -844,7 +868,11 @@ function renderSong() {
     duration: videoDuration(),
     songs: doc.songs.map((item, i) => ({ range: item.range, label: nameOf(i) })),
     current: doc.current,
+    locked: rangesDone(),
   });
+  ui.vtrackHint.textContent = rangesDone()
+    ? 'Clique numa música para editá-la; clique fora delas para levar o vídeo até lá.'
+    : 'Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.';
   ui.songNum.textContent = String(doc.current + 1);
   if (document.activeElement !== ui.title) ui.title.value = current.title;
   ui.title.placeholder = nameOf(doc.current);
@@ -852,8 +880,9 @@ function renderSong() {
   if (document.activeElement !== ui.to) ui.to.value = range ? formatClock(range.to) : '';
   songMeter.set(current.timeSignature);
   const locked = tempoDone();
+  const frozen = rangesDone();
   // O nome não mexe nos tempos: só trava com a revisão concluída (ele é um dos dados da música).
-  for (const input of [ui.from, ui.to]) input.disabled = locked;
+  for (const input of [ui.from, ui.to]) input.disabled = locked || frozen;
   ui.title.disabled = reviewDone();
   // Com compassos travados, nada que mexa na música toda (a fórmula reagrupa todos).
   songMeter.disabled = locked || current.locks.length > 0;
@@ -861,16 +890,19 @@ function renderSong() {
     ? 'não calculada'
     : `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos${locked ? ' · travada' : ''}`;
   ui.computeText.textContent = timing ? 'Calcular de novo' : 'Calcular';
-  ui.compute.disabled = !bridge.connected || job !== null || locked || !range;
-  ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : locked ? 'Reabra o tempo para calcular de novo' : '';
+  ui.compute.disabled = !bridge.connected || job !== null || locked || frozen || !range;
+  ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : frozen ? 'Reabra os trechos para calcular de novo' : locked ? 'Reabra o tempo para calcular de novo' : '';
   ui.importButton.hidden = !acervoEntry;
-  ui.importButton.disabled = job !== null;
+  ui.importButton.disabled = job !== null || frozen;
   ui.noAcervo.hidden = acervoEntry !== null;
   ui.removeSong.hidden = doc.songs.length < 2;
-  ui.removeSong.disabled = job !== null;
+  ui.removeSong.disabled = job !== null || frozen;
+  ui.tFrozen.hidden = !frozen;
+  ui.tConcludeRow.hidden = frozen;
+  ui.tConclude.disabled = job !== null || !doc.songs.every((item) => item.timing);
   const songs = doc.songs.length > 1 ? `${doc.songs.length} músicas · ` : '';
   panels.set('trechos', {
-    done: doc.songs.every((item) => item.timing),
+    done: frozen,
     summary: range ? `${songs}${nameOf(doc.current)}: ${spanText(current)} · ${current.timeSignature}` : 'marque a música no vídeo',
   });
 }
@@ -1239,6 +1271,7 @@ async function importFromAcervo() {
       current: 0,
       // As etapas vêm concluídas: só reabre uma etapa quem for mexer em tempo ou cifra.
       songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })),
+      rangesDone: true,
     };
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
     openCurrentStep();
@@ -1551,7 +1584,20 @@ ui.conclude.addEventListener('click', () => {
   history.clear();
   clearSelection();
   panels.advance('tempo', 'cifras');
+  // O tempo vai sobre o trecho: concluir o tempo conclui também os trechos.
+  doc = { ...doc, rangesDone: true };
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
+});
+
+// Painel 1: concluir e reabrir os trechos (do vídeo todo)
+ui.tConclude.addEventListener('click', () => {
+  doc = { ...doc, rangesDone: true };
+  panels.advance('trechos', 'tempo');
+  save('Trechos concluídos: as músicas não mudam mais de lugar no vídeo.');
+});
+ui.tReopen.addEventListener('click', () => {
+  doc = { ...doc, rangesDone: false };
+  save('Trechos reabertos. Mudar o trecho de uma música calculada apaga os tempos e as cifras dela.');
 });
 ui.reopen.addEventListener('click', async () => {
   const { cifra } = song();
