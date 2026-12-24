@@ -31,12 +31,13 @@ import {
 } from './editor/cifras.js';
 import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
-import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
+import { listDrafts, loadDraft, removeDraft, saveDraft, stepOf } from './editor/draft.js';
 import { Busy } from './editor/busy.js';
 import { markDevelopment } from './editor/devribbon.js';
 import { extStatus, STORE_URL } from './editor/extstatus.js';
 import { moveBorder, stretchMeasure } from './editor/stretch.js';
 import { History } from './editor/history.js';
+import { Home } from './editor/home.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
@@ -104,6 +105,8 @@ const ui = {
   video: byId('video'),
   openError: byId('open-error'),
   work: byId('work'),
+  home: byId('home'),
+  homeTitle: byId('home-title'),
   frame: byId('player'),
   ext: byId('ext'),
   tabs: byId('song-tabs'),
@@ -484,6 +487,7 @@ function open(videoId, envio = null, { correct = false } = {}) {
   view.resumedAt = draft?.savedAt ?? null;
   view.savedAt = draft?.savedAt ?? null;
   ui.result.textContent = '';
+  home.setVisible(false);
   ui.work.hidden = false;
   ui.frame.src = embedUrl(videoId, location.origin);
   const url = new URL(location.href);
@@ -500,9 +504,8 @@ function open(videoId, envio = null, { correct = false } = {}) {
 
 /** Abre só a etapa da música em edição que ainda não está concluída (ou a revisão, com todas). */
 function openCurrentStep() {
-  const item = song();
   // Com os tempos calculados, abre o Tempo mesmo com os trechos abertos: é onde o trabalho parou.
-  const step = !item.timing ? 'trechos' : !tempoDone(item) ? 'tempo' : !cifraDone(item) ? 'cifras' : 'revisao';
+  const step = stepOf(song());
   for (const name of ['trechos', 'tempo', 'cifras', 'revisao']) panels.open(name, name === step);
 }
 
@@ -582,6 +585,17 @@ ui.frame.addEventListener('load', () => {
     if ((!player.ready || !bridge.connected) && waited < HANDSHAKE_MS) setTimeout(retry, HANDSHAKE_RETRY_MS);
   };
   retry();
+});
+
+// A página inicial, antes de abrir um vídeo.
+const home = new Home({
+  root: ui.home,
+  title: ui.homeTitle,
+  onOpen: (videoId) => {
+    ui.video.value = videoId;
+    open(videoId);
+  },
+  onNew: () => ui.video.focus(),
 });
 
 ui.form.addEventListener('submit', (event) => {
@@ -2376,4 +2390,6 @@ if (initial) {
   ui.video.value = initial;
   const envio = Number.parseInt(params.get('envio') ?? '', 10);
   open(initial, Number.isInteger(envio) && envio > 0 ? envio : null, { correct: params.has('corrigir') });
+} else {
+  home.show(listDrafts(localStorage));
 }

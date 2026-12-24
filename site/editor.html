@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://i.ytimg.com; font-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'" />
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="noindex" />
     <title>Editor do ChoroBook (prévia)</title>
@@ -15,15 +15,22 @@
   <body>
     <div class="page">
       <header class="head">
-        <p class="eyebrow">Editor do ChoroBook · prévia</p>
+        <div class="head__top">
+          <div class="head__titles">
+            <p class="eyebrow">Editor do ChoroBook · prévia</p>
+            <h1 id="home-title" class="home__title" hidden>Transcreva um <em>choro</em>.</h1>
+          </div>
+          <nav class="head__links" aria-label="Ajuda e acervo">
+            <a class="head__back" href="guia.html" target="_blank" rel="noopener">Como transcrever</a>
+            <a class="head__back" href="./">Voltar ao acervo</a>
+          </nav>
+        </div>
         <form id="open" class="open" novalidate>
           <label class="open__field">
             <span class="sr-only">Vídeo do YouTube</span>
-            <input id="video" class="field" type="text" inputmode="url" placeholder="Endereço do vídeo no YouTube ou o id, como z6nA_gmZcSM" autocomplete="off" />
+            <input id="video" class="field" type="text" inputmode="url" placeholder="Cole o endereço do vídeo no YouTube ou o id, como z6nA_gmZcSM" autocomplete="off" />
           </label>
           <button class="btn btn--primary" type="submit">Abrir</button>
-          <a class="head__back" href="guia.html" target="_blank" rel="noopener">Como transcrever</a>
-          <a class="head__back" href="./">Voltar ao acervo</a>
         </form>
         <p id="open-error" class="error" role="alert" hidden></p>
         <div id="envio-bar" class="envio-bar" role="status" hidden>
@@ -36,6 +43,23 @@
           <button id="envio-leave" class="btn btn--small" type="button">Sair da avaliação</button>
         </div>
       </header>
+
+      <section id="home" class="home" aria-labelledby="home-title" hidden>
+        <p class="home__lede" data-home="lede">O editor ouve a gravação e encontra os tempos. Você confere os compassos, escreve a cifra e manda para o acervo, com o seu nome no crédito. Os rascunhos ficam neste navegador.</p>
+        <div class="home__drafts" data-home="drafts" hidden>
+          <div class="home__sub">
+            <h2>Seus rascunhos</h2>
+            <span class="small muted">Guardados neste navegador; nada sai do computador.</span>
+          </div>
+          <ul class="drafts" data-home="list"></ul>
+        </div>
+        <ol class="steps" data-home="steps">
+          <li><b>Trechos</b><span>Marque onde cada música do vídeo começa e termina. O editor ouve e acha os tempos.</span></li>
+          <li><b>Tempo</b><span>Confira os compassos, o ralentando e as mudanças de compasso.</span></li>
+          <li><b>Cifras</b><span>Escreva os acordes parte por parte, ouvindo cada trecho.</span></li>
+          <li><b>Revisão</b><span>Confira tudo com o vídeo e envie ao acervo. Toda transcrição é revisada antes de entrar.</span></li>
+        </ol>
+      </section>
 
       <div id="work" class="work" hidden>
         <div class="topbar">
