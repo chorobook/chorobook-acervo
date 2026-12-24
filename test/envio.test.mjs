@@ -97,3 +97,19 @@ test('envio: a issue é lida pelo número que quem modera deu', async () => {
   await assert.rejects(readIssue(api, '8'), /não há issue/);
   await assert.rejects(readIssue(api, '9'), /não há issue/);
 });
+
+test('envio que só muda dados: o PR e o comentário dizem "só dados"', async () => {
+  const sent = JSON.parse(CHART);
+  sent.songs[0].title = 'Ingênuo (título novo)';
+  const text = JSON.stringify(sent, null, 2);
+  const { api, calls } = fakeApi({
+    'GET /contents/charts/z6nA_gmZcSM.chart.json?ref=main': { content: Buffer.from(CHART).toString('base64') },
+    'GET /git/ref/heads/main': { object: { sha: 'abc' } },
+    'POST /pulls': { number: 42 },
+  });
+  assert.equal(await handle({ issue: 7, author: 'ana', body: BODY }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(text) }), 'ok');
+  const pull = calls.find(([m, p]) => m === 'POST' && p === '/pulls')[2];
+  assert.equal(pull.title, 'Envio #7 (só dados): Ingênuo (título novo)');
+  assert.match(pull.body, /nome: Ingênuo → Ingênuo \(título novo\)/);
+  assert.match(calls.find(([m, p]) => m === 'POST' && p === '/issues/7/comments')[2].body, /Só dados/);
+});
