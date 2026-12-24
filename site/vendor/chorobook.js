@@ -1097,38 +1097,53 @@ function barNode(bar) {
 var EASE = 0.2;
 var MAX_STEP = 0.04;
 var SNAP_PX = 1;
+var JUMP = 0.25;
 var NeedleFollow = class {
-  /** Se a rolagem já está presa à agulha (segue exatamente). */
   locked = true;
+  /** Ainda não seguiu desde o reset: o primeiro quadro decide se está no lugar. */
+  fresh = true;
+  /** Esperando a agulha (que estava atrás) chegar ao lugar. */
+  waiting = false;
+  lastX = null;
+  /** À frente: quanto falta tirar (px), que só diminui (a agulha andando não aumenta). */
+  left = null;
   /**
    * A rolagem do quadro. `scroll`: a de agora (px); `target`: a que põe a agulha no lugar dela;
    * `x`: onde está a agulha (px, no conteúdo); `view`: a largura à vista.
    */
   step(scroll, target, x, view) {
-    if (x < scroll || x > scroll + view) {
-      this.locked = true;
-      return target;
+    const jumped = this.lastX !== null && Math.abs(x - this.lastX) > view * JUMP;
+    this.lastX = x;
+    const offset = target - scroll;
+    if (x < scroll || x > scroll + view) return this.lock(target);
+    if (this.fresh || jumped) {
+      this.fresh = false;
+      this.locked = Math.abs(offset) <= SNAP_PX;
+      this.waiting = false;
+      this.left = null;
     }
-    if (this.locked) {
-      if (Math.abs(target - scroll) <= Math.max(SNAP_PX, view * 0.02)) return target;
-      this.locked = false;
+    if (this.locked) return target;
+    if (offset <= 0) {
+      this.waiting = true;
+      return scroll;
     }
-    if (target <= scroll) return scroll;
-    const gap = target - scroll;
-    if (gap <= Math.max(SNAP_PX, view * 0.02)) {
-      this.locked = true;
-      return target;
-    }
-    const next = scroll + Math.min(Math.max(gap * EASE, SNAP_PX), view * MAX_STEP);
-    if (target - next <= SNAP_PX) {
-      this.locked = true;
-      return target;
-    }
-    return next;
+    if (this.waiting || offset <= SNAP_PX) return this.lock(target);
+    const before = Math.min(this.left ?? offset, offset);
+    const left = Math.max(before * (1 - EASE), before - view * MAX_STEP);
+    this.left = left;
+    return left <= SNAP_PX ? this.lock(target) : target - left;
   }
-  /** Volta a seguir de vez (ao parar, ou ao redesenhar a faixa). */
-  reset() {
+  lock(target) {
     this.locked = true;
+    this.fresh = false;
+    this.waiting = false;
+    this.left = null;
+    return target;
+  }
+  /** Parou (ou a faixa foi redesenhada): o próximo quadro tocando decide de novo. */
+  reset() {
+    this.fresh = true;
+    this.lastX = null;
   }
 };
 
