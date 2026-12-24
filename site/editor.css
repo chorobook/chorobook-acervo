@@ -2839,3 +2839,12 @@ input:focus-visible,
 .tgrid__overview .cby-ov__m--loop:not([data-tone='free']) {
   background: color-mix(in srgb, var(--cby-part, var(--info)) 85%, transparent);
 }
+
+/* Importar a primeira cifra: a faixa só com os compassos, para clicar onde começa */
+#c-area.carea--preview > :not(#chord-strip):not(.cby-ov) {
+  display: none;
+}
+
+#c-area.carea--preview {
+  margin-top: 10px;
+}

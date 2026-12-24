@@ -1661,7 +1661,9 @@ function renderCifras() {
   const { timing, cifra } = song();
   const ready = !!timing && tempoDone();
   ui.cGate.hidden = ready;
-  ui.cArea.hidden = !ready || !cifra;
+  ui.cArea.hidden = !ready;
+  // Sem cifra, a faixa fica só com os compassos, para escolher onde a importação começa.
+  ui.cArea.classList.toggle('carea--preview', ready && !cifra);
   renderImporter();
   if (!ready) {
     ui.cGate.textContent = timing
@@ -1671,6 +1673,9 @@ function renderCifras() {
     return;
   }
   if (!cifra) {
+    const { count } = cifraGrid();
+    if (cview.sel && cview.sel.to >= count) cview.sel = null;
+    chordStrip.render({ lines: readingLines(song()), spans: [], count, selection: cview.sel, part: null });
     panels.set('cifras', { done: false, summary: `${nameOf(doc.current)}: sem cifra (opcional)` });
     return;
   }
@@ -1698,8 +1703,14 @@ function renderCifras() {
 /** As barras da parte e dos compassos selecionados e o aviso, sem redesenhar a faixa. */
 function renderCifraBars() {
   const { cifra } = song();
-  // Sem cifra começada não há faixa nem seleção (Reabrir o tempo passa por aqui).
-  if (!cifra) return;
+  // Sem cifra começada, a faixa só tem os compassos: a seleção diz onde a importação começa.
+  if (!cifra) {
+    if (tempoDone()) {
+      chordStrip.select(cview.sel);
+      renderImporter();
+    }
+    return;
+  }
   const { beatsOf, count } = cifraGrid();
   chordStrip.select(cview.sel);
   chordStrip.selectPart(cview.part);
@@ -1796,13 +1807,13 @@ function clearCifraSelection() {
 }
 
 function pickPart(start) {
-  if (cifraDone()) return;
+  if (cifraDone() || !song().cifra) return;
   Object.assign(cview, { sel: null, part: start, editing: false, note: '' });
   renderCifraBars();
 }
 
 function startEditing(measure) {
-  if (cifraDone()) return;
+  if (cifraDone() || !song().cifra) return;
   const { beatsOf } = cifraGrid();
   Object.assign(cview, { sel: { from: measure, to: measure }, part: null, editing: true, note: '' });
   renderCifraBars();
@@ -1816,7 +1827,7 @@ const chordNameAt = (measure, beat) => song().cifra.chords.find((c) => c.measure
 
 /** Escreve o acorde de um tempo na própria casa da faixa (duplo clique nele). */
 function editChordAt(measure, beat) {
-  if (cifraDone()) return;
+  if (cifraDone() || !song().cifra) return;
   if (cview.sel?.from !== measure || cview.sel?.to !== measure) selectCifra({ from: measure, to: measure });
   chordStrip.editChord(measure, beat, chordNameAt(measure, beat));
 }
@@ -1906,7 +1917,7 @@ function cifraKey(event) {
 /** Clique direito na faixa das cifras: as ações dos compassos selecionados. */
 function cifraMenu(x, y) {
   const sel = cview.sel;
-  if (!sel || cifraDone()) return;
+  if (!sel || cifraDone() || !song().cifra) return;
   const single = sel.from === sel.to;
   const { endings } = song().cifra;
   const has = (number) => endings.some((e) => e.measure === sel.from && e.number === number);
@@ -1986,6 +1997,11 @@ const importer = new Importer(localStorage, {
   onClose() {
     cview.importing = false;
     renderImporter();
+  },
+  // O compasso escrito no campo: marcado na faixa, que vai até ele.
+  onStart(measure) {
+    selectCifra({ from: measure, to: measure });
+    chordStrip.linear.scrollToMeasure(measure);
   },
 });
 ui.cReimport.addEventListener('click', () => {
