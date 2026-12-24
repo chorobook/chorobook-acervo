@@ -773,6 +773,62 @@ main > section:not([id]):not(.hero):not(.demo) h2 {
   margin-bottom: 12px;
 }
 
+/* --- Guia para quem transcreve ------------------------------------------- */
+
+.guide figure {
+  margin: 8px 0 20px;
+}
+
+.guide figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  background: #1d1a17;
+}
+
+.guide figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.guide li {
+  margin-bottom: 8px;
+}
+
+.guide__fixes {
+  width: 100%;
+  margin: 4px 0 16px;
+  border-collapse: collapse;
+}
+
+.guide__fixes th,
+.guide__fixes td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--band);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide__fixes th {
+  width: 42%;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .guide__fixes th,
+  .guide__fixes td {
+    display: block;
+    width: auto;
+  }
+
+  .guide__fixes td {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
 /* Celular: só música, tom e o botão; o compositor vai embaixo do nome, sem rolar para o lado. */
 @media (max-width: 640px) {
   .songs {
