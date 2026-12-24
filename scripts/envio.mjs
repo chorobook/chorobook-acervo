@@ -4,7 +4,8 @@
 // 1. acha o arquivo anexado (só anexos do próprio GitHub) e o valida como o acervo valida;
 // 2. se está certo, põe em charts/ num branch envio/<nº da issue> e abre um PR para a main (o
 //    workflow então roda os testes do acervo nesse branch, que aparecem no PR);
-// 3. comenta na issue (um comentário só, atualizado a cada edição) com o resultado e o link para
+// 3. comenta na issue (um comentário só, atualizado a cada edição) com o resultado, o que mudou em
+//    relação à versão publicada ("só dados" quando tempos e cifras são os mesmos) e o link para
 //    avaliar no editor. Envio inválido, ou de quem já tem envios demais abertos, é fechado.
 //    Para uma versão nova, quem enviou edita a issue e quem modera roda de novo.
 //
@@ -12,6 +13,7 @@
 // fazer o merge do PR, o que só quem mantém o acervo pode.
 
 import { appendFileSync } from 'node:fs';
+import { chartChanges, changesText } from './changes.mjs';
 import { checkChart } from './charts.mjs';
 import { creditText } from './vendor/chart.mjs';
 
@@ -49,9 +51,11 @@ const songsText = (document) => document.songs.map((song) => song.title).join(',
 export function commentFor(result) {
   const lines = [MARKER];
   if (result.kind === 'ok') {
-    const { document, issue, pull } = result;
+    const { document, issue, pull, changes = null } = result;
     lines.push(
       `Arquivo recebido e válido: **${songsText(document)}**, ${creditText(document)}, versão ${document.version}.`,
+      '',
+      ...changesText(changes),
       '',
       `Para quem modera: [avaliar no editor](${reviewUrl(document.videoId, issue)}) · PR #${pull}. Para publicar, faça o merge do PR; para recusar, feche o PR e esta issue.`,
       '',
@@ -111,7 +115,7 @@ async function upsertComment(api, issue, body) {
 }
 
 /** Põe o arquivo no branch do envio (refeito a partir da main) e abre o PR se ainda não houver. */
-async function publishBranch(api, repo, issue, document, text) {
+async function publishBranch(api, repo, issue, document, text, changes = null) {
   const branch = branchOf(issue);
   const main = await api('GET', '/git/ref/heads/main');
   const existing = await api('GET', `/git/ref/heads/${branch}`);
@@ -126,14 +130,23 @@ async function publishBranch(api, repo, issue, document, text) {
     ...(current?.sha && { sha: current.sha }),
   });
   const [owner] = repo.split('/');
+  const title = `Envio #${issue}${changes?.dataOnly ? ' (só dados)' : ''}: ${songsText(document)}`;
+  const body = [
+    `Transcrição enviada na issue #${issue} (${creditText(document)}).`,
+    '',
+    ...changesText(changes),
+    '',
+    `[Avaliar no editor](${reviewUrl(document.videoId, issue)}). Os testes do acervo rodam neste branch (verificação Acervo). O merge publica; fechar recusa.`,
+    '',
+    `Closes #${issue}`,
+  ].join('\n');
   const [open] = (await api('GET', `/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`)) ?? [];
-  if (open) return open.number;
-  const pull = await api('POST', '/pulls', {
-    title: `Envio #${issue}: ${songsText(document)}`,
-    head: branch,
-    base: 'main',
-    body: `Transcrição enviada na issue #${issue} (${creditText(document)}).\n\n[Avaliar no editor](${reviewUrl(document.videoId, issue)}). Os testes do acervo rodam neste branch (verificação Acervo). O merge publica; fechar recusa.\n\nCloses #${issue}`,
-  });
+  // Um envio trocado pode passar a ser (ou deixar de ser) só dados: o PR acompanha.
+  if (open) {
+    await api('PATCH', `/pulls/${open.number}`, { title, body });
+    return open.number;
+  }
+  const pull = await api('POST', '/pulls', { title, head: branch, base: 'main', body });
   return pull.number;
 }
 
@@ -159,8 +172,20 @@ export async function handle({ issue, author, body }, { api, repo, fetchImpl = f
   }
   const { document, errors } = checkUpload(text);
   if (errors.length > 0) return finish(api, issue, { kind: 'invalid', errors });
-  const pull = await publishBranch(api, repo, issue, document, text);
-  return finish(api, issue, { kind: 'ok', document, issue, pull });
+  const changes = chartChanges(await publishedChart(api, document.videoId), document);
+  const pull = await publishBranch(api, repo, issue, document, text, changes);
+  return finish(api, issue, { kind: 'ok', document, issue, pull, changes });
+}
+
+/** A transcrição publicada do vídeo (na main), ou null se não houver ou não der para ler. */
+async function publishedChart(api, videoId) {
+  const file = await api('GET', `/contents/charts/${videoId}.chart.json?ref=main`);
+  if (typeof file?.content !== 'string') return null;
+  try {
+    return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+  } catch {
+    return null;
+  }
 }
 
 /** Comenta e deixa a issue aberta (envio bom) ou fechada (o resto). */

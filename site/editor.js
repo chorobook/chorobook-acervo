@@ -759,11 +759,15 @@ function renderTop() {
     ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
     : 'Não há espaço livre no vídeo para outra música';
   const pending = doc.songs.flatMap((item, i) => (songReady(item) ? [] : [nameOf(i)]));
+  // Os dados continuam editáveis depois da revisão: o envio confere de novo o que falta.
+  const gaps = dataGaps();
   // Na moderação, baixar vale a qualquer momento depois que o envio chegou; enviar pede tudo concluído.
-  ui.send.disabled = job !== null || (doc.envio ? !doc.songs.every((item) => item.timing) : pending.length > 0);
+  ui.send.disabled = job !== null || (doc.envio ? !doc.songs.every((item) => item.timing) : pending.length > 0 || gaps.length > 0);
   ui.send.title = pending.length
     ? `Para enviar, falta concluir o tempo, as cifras e a revisão de ${pending.join(', ')}.`
-    : 'Baixar o arquivo e abrir o formulário de envio do acervo';
+    : gaps.length && !doc.envio
+      ? `Para enviar, falta preencher nos dados da música: ${gaps.join('; ')}.`
+      : 'Baixar o arquivo e abrir o formulário de envio do acervo';
   const computed = doc.songs.some((item) => item.timing && item.range);
   ui.preview.disabled = job !== null || !bridge.canPreview || !computed;
   ui.preview.title = !bridge.canPreview
@@ -1192,7 +1196,8 @@ async function importFromAcervo() {
       reviser: transcriber ? mine : doc.reviser,
       acervoVersion: version,
       current: 0,
-      songs: songsFromDocument(document).map((item) => ({ ...blankSong(), ...item })),
+      // As etapas vêm concluídas: só reabre uma etapa quem for mexer em tempo ou cifra.
+      songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })),
     };
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
     openCurrentStep();
@@ -1903,6 +1908,15 @@ const META_INPUTS = { artist: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscr
 /** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu e quem corrige, do vídeo. */
 const metaOf = () => ({ artist: song().artist, key: song().key, transcriber: doc.transcriber, reviser: doc.reviser });
 /** O que falta preencher: numa correção, também quem corrige. */
+/** O que falta nos dados de cada música, para o envio: "Ingênuo: o tom". */
+function dataGaps() {
+  const gaps = doc.songs.flatMap((item, i) => {
+    const missing = missingMeta({ artist: item.artist, key: item.key, transcriber: doc.transcriber });
+    return missing.length ? [`${nameOf(i)}: ${missing.map((field) => META_NAMES[field]).join(', ')}`] : [];
+  });
+  if (isCorrection(doc) && !doc.reviser.trim()) gaps.push('quem corrigiu');
+  return gaps;
+}
 const missingNow = () => [...missingMeta(metaOf()), ...(isCorrection(doc) && !doc.reviser.trim() ? ['reviser'] : [])];
 const META_NAMES = { ...Object.fromEntries(META_FIELDS), reviser: 'quem corrigiu' };
 
@@ -1919,20 +1933,23 @@ function renderReview() {
   const correction = isCorrection(doc);
   for (const [field, input] of Object.entries(META_INPUTS)) {
     if (document.activeElement !== input) input.value = meta[field] ?? '';
-    // Numa correção, o autor fica travado: o crédito de quem começou não sai.
-    input.disabled = done || (field === 'transcriber' && correction);
+    // Os dados ficam editáveis mesmo com a revisão concluída; numa correção, só o autor fica travado
+    // (o crédito de quem começou não sai).
+    input.disabled = field === 'transcriber' && correction;
     input.setAttribute('aria-invalid', String(rview.tried && missing.includes(field)));
   }
   if (document.activeElement !== ui.rTitle) ui.rTitle.value = song().title;
   ui.rTitle.placeholder = nameOf(doc.current);
-  ui.rTitle.disabled = done;
   ui.rReviserField.hidden = !correction;
   ui.rCreditNote.hidden = !correction;
-  composerField.render(current.composers, catalog, done);
-  renderSuggestions(current, done);
+  composerField.render(current.composers, catalog, false);
+  renderSuggestions(current);
   ui.rConcludeRow.hidden = done;
   ui.rDone.hidden = !done;
-  ui.rDoneText.textContent = `Revisão de ${nameOf(doc.current)} concluída. Os dados estão travados.`;
+  ui.rDoneText.textContent = missing.length
+    ? `Revisão de ${nameOf(doc.current)} concluída. Para enviar, falta preencher: ${missing.map((field) => META_NAMES[field]).join(', ')}.`
+    : `Revisão de ${nameOf(doc.current)} concluída. Os dados da música continuam editáveis aqui.`;
+  ui.rDone.classList.toggle('frozen--warn', missing.length > 0);
   ui.rConclude.textContent = `Concluir a revisão de ${nameOf(doc.current)}`;
   ui.rConclude.disabled = !tempoDone() || !cifraDone();
   if (!timing) {
@@ -2063,8 +2080,8 @@ function suggestionsFor(current) {
   ].filter(Boolean);
 }
 
-function renderSuggestions(current, done) {
-  const items = done ? [] : suggestionsFor(current);
+function renderSuggestions(current) {
+  const items = suggestionsFor(current);
   ui.rSuggest.hidden = items.length === 0;
   if (items.length === 0) return;
   const use = (list, text) => {
