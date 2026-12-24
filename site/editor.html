@@ -21,6 +21,7 @@
             <h1 id="home-title" class="home__title" hidden>Transcreva um <em>choro</em>.</h1>
           </div>
           <nav class="head__links" aria-label="Ajuda e acervo">
+            <a id="go-home" class="head__back" href="editor.html" hidden>Seus choros</a>
             <a class="head__back" href="guia.html" target="_blank" rel="noopener">Como transcrever</a>
             <a class="head__back" href="./">Voltar ao acervo</a>
           </nav>
@@ -48,9 +49,10 @@
         <p class="home__lede" data-home="lede">O editor ouve a gravação e encontra os tempos. Você confere os compassos, escreve a cifra e manda para o acervo, com o seu nome no crédito. Os rascunhos ficam neste navegador.</p>
         <div class="home__drafts" data-home="drafts" hidden>
           <div class="home__sub">
-            <h2>Seus rascunhos</h2>
-            <span class="small muted">Guardados neste navegador; nada sai do computador.</span>
+            <h2>Seus choros</h2>
+            <span class="small muted">Os rascunhos ficam neste navegador; os enviados e os do acervo levam o seu nome.</span>
           </div>
+          <div class="home__filters" data-home="filters" role="group" aria-label="Mostrar" hidden></div>
           <ul class="drafts" data-home="list"></ul>
         </div>
         <ol class="steps" data-home="steps">

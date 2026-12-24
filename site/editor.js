@@ -4,7 +4,7 @@
 //
 // O estado do vídeo aberto fica em `doc`. Mudanças nos tempos passam por `change`, que guarda o
 // estado anterior para desfazer; toda mudança salva o rascunho (`save`) e redesenha (`render`).
-import { findInAcervo, loadEnvio, loadFromAcervo, songsFromDocument } from './editor/acervo.js';
+import { findInAcervo, loadAcervoIndex, loadEnvio, loadFromAcervo, songsFromDocument } from './editor/acervo.js';
 import { Bridge, BridgeError } from './editor/bridge.js';
 import { ChordStrip } from './editor/chordstrip.js';
 import {
@@ -50,7 +50,7 @@ import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
 import { Ask } from './editor/ask.js';
 import { keepLocks, lockedIn, locksWithin, locksWithout, toggleLocks } from './editor/locks.js';
-import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
+import { issueUrl, lastExport, listExports, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
@@ -495,7 +495,9 @@ function open(videoId, envio = null, { correct = false } = {}) {
   if (envio) url.searchParams.set('envio', String(envio));
   else url.searchParams.delete('envio');
   url.searchParams.delete('corrigir');
-  window.history.replaceState(null, '', url);
+  // Da página inicial, uma entrada nova no histórico: o Voltar do navegador leva de volta a ela.
+  if (new URL(location.href).searchParams.has('v')) window.history.replaceState(null, '', url);
+  else window.history.pushState(null, '', url);
   if (envio && !draft) fetchEnvio();
   checkAcervo(videoId, { correct: correct && !envio });
   render();
@@ -587,16 +589,25 @@ ui.frame.addEventListener('load', () => {
   retry();
 });
 
-// A página inicial, antes de abrir um vídeo.
+// A página inicial, antes de abrir um vídeo: primeiro o que está neste navegador; o acervo chega depois.
+function showHome() {
+  home.show({ drafts: listDrafts(localStorage), exports: listExports(localStorage) });
+  loadAcervoIndex().then((acervo) => home.show({ acervo }), () => {});
+}
+
 const home = new Home({
   root: ui.home,
   title: ui.homeTitle,
+  back: byId('go-home'),
   onOpen: (videoId) => {
     ui.video.value = videoId;
     open(videoId);
   },
   onNew: () => ui.video.focus(),
 });
+
+// O rascunho já está salvo a cada mudança: voltar ou avançar no histórico só recarrega a página.
+window.addEventListener('popstate', () => location.reload());
 
 ui.form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -2408,5 +2419,5 @@ if (initial) {
   const envio = Number.parseInt(params.get('envio') ?? '', 10);
   open(initial, Number.isInteger(envio) && envio > 0 ? envio : null, { correct: params.has('corrigir') });
 } else {
-  home.show(listDrafts(localStorage));
+  showHome();
 }

@@ -5,6 +5,12 @@ import { parseChart } from '../vendor/chorobook.js';
 /** Os envios ficam em branches envio/<nº da issue> (scripts/envio.mjs); daqui dá para lê-los de outra página. */
 export const ENVIO_BASE = 'https://raw.githubusercontent.com/ricardo-kowalski/chorobook-acervo';
 
+/** As entradas do índice do acervo, uma por música. */
+export async function loadAcervoIndex(fetchJson = defaultFetch) {
+  const index = await fetchJson('index.json');
+  return Array.isArray(index?.charts) ? index.charts : [];
+}
+
 /** A entrada do índice para o vídeo, ou null. */
 export async function findInAcervo(videoId, fetchJson = defaultFetch) {
   const index = await fetchJson('index.json');

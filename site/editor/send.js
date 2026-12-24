@@ -20,6 +20,27 @@ export function lastExport(storage, videoId) {
   }
 }
 
+/**
+ * As exportações lembradas neste navegador ({ videoId, version, date, document }), sem as de envios
+ * em avaliação. É o que já saiu daqui para o acervo.
+ */
+export function listExports(storage) {
+  const exports = [];
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (!key?.startsWith(PREFIX) || key.includes('@')) continue;
+    const videoId = key.slice(PREFIX.length);
+    const record = lastExport(storage, videoId);
+    if (!record) continue;
+    try {
+      exports.push({ videoId, version: record.version, date: record.date, document: JSON.parse(record.content) });
+    } catch {
+      // Conteúdo estragado: fica de fora.
+    }
+  }
+  return exports;
+}
+
 export function rememberExport(storage, videoId, record) {
   try {
     storage.setItem(PREFIX + videoId, JSON.stringify(record));

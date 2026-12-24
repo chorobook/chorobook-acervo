@@ -334,6 +334,45 @@ input:focus-visible,
   color: var(--ok);
 }
 
+.home__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.home__count {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.draft__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.draft__status {
+  font-size: 12px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+
+.draft__status--draft {
+  color: var(--accent);
+}
+
+.draft__status--waiting {
+  color: var(--info);
+}
+
+.draft__status--published {
+  color: var(--ok);
+}
+
 .draft--new {
   border: 1.5px dashed var(--edge);
   background: transparent;

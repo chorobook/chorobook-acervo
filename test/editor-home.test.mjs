@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { listDrafts, saveDraft, stepOf } from '../site/editor/draft.js';
-import { draftProgress, draftTitle, savedAgo } from '../site/editor/home.js';
+import { collectWork, draftProgress, draftTitle, savedAgo } from '../site/editor/home.js';
+import { listExports, rememberExport } from '../site/editor/send.js';
 
 const memory = () => {
   const data = new Map();
@@ -59,4 +60,43 @@ test('há quanto tempo foi salvo', () => {
   assert.equal(savedAgo(new Date(2026, 11, 23, 22, 0), now), 'ontem');
   assert.match(savedAgo(new Date(2026, 11, 20, 10, 0), now), /20/);
   assert.equal(savedAgo('lixo', now), '');
+});
+
+test('seus choros: em andamento, aguardando aprovação e no acervo', () => {
+  const song = (title) => ({ title, composers: ['X'], completed: [] });
+  const drafts = [
+    { videoId: 'aaaaaaaaaaa', transcriber: 'kowas', savedAt: '2026-12-20T10:00:00Z', songs: [song('Novo')] },
+    { videoId: 'bbbbbbbbbbb', transcriber: 'kowas', savedAt: '2026-12-21T10:00:00Z', songs: [song('Enviado')] },
+    { videoId: 'ccccccccccc', transcriber: 'kowas', savedAt: '2026-12-24T10:00:00Z', songs: [song('Corrigindo')] },
+  ];
+  const doc = (videoId) => ({ videoId, transcriber: 'kowas', revisers: [], songs: [song('Enviado')] });
+  const exports = [
+    { videoId: 'bbbbbbbbbbb', version: 1, date: '2026-12-22T10:00:00Z', document: doc('bbbbbbbbbbb') },
+    { videoId: 'ddddddddddd', version: 1, date: '2026-12-10T10:00:00Z', document: doc('ddddddddddd') },
+  ];
+  const entry = (videoId, transcriber, updatedAt, revisers = []) => ({ videoId, song: 0, title: 'T', composers: [], transcriber, revisers, updatedAt });
+  const acervo = [
+    entry('ccccccccccc', 'kowas', '2026-12-23T10:00:00Z'),
+    entry('ddddddddddd', 'kowas', '2026-12-12T10:00:00Z'),
+    entry('eeeeeeeeeee', 'outra', '2026-12-01T10:00:00Z', ['kowas']),
+    entry('fffffffffff', 'outra', '2026-12-01T10:00:00Z'),
+  ];
+  const work = collectWork({ drafts, exports, acervo });
+  const status = Object.fromEntries(work.map((item) => [item.videoId, [item.status, item.inAcervo]]));
+  assert.deepEqual(status, {
+    aaaaaaaaaaa: ['draft', false],
+    bbbbbbbbbbb: ['waiting', false],
+    ccccccccccc: ['draft', true],
+    ddddddddddd: ['published', true],
+    eeeeeeeeeee: ['published', true],
+  });
+  assert.deepEqual(work.map((item) => item.status), ['draft', 'draft', 'waiting', 'published', 'published']);
+});
+
+test('exportações lembradas, sem as de envios em avaliação', () => {
+  const storage = memory();
+  const content = JSON.stringify({ videoId: 'aaaaaaaaaaa', songs: [] });
+  rememberExport(storage, 'aaaaaaaaaaa', { version: 2, date: '2026-12-22T10:00:00Z', content });
+  rememberExport(storage, 'bbbbbbbbbbb@envio-9', { version: 1, date: '2026-12-22T10:00:00Z', content });
+  assert.deepEqual(listExports(storage), [{ videoId: 'aaaaaaaaaaa', version: 2, date: '2026-12-22T10:00:00Z', document: { videoId: 'aaaaaaaaaaa', songs: [] } }]);
 });
