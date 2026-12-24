@@ -501,7 +501,8 @@ function open(videoId, envio = null, { correct = false } = {}) {
 /** Abre só a etapa da música em edição que ainda não está concluída (ou a revisão, com todas). */
 function openCurrentStep() {
   const item = song();
-  const step = !item.timing || (!rangesDone() && !tempoDone(item)) ? 'trechos' : !tempoDone(item) ? 'tempo' : !cifraDone(item) ? 'cifras' : 'revisao';
+  // Com os tempos calculados, abre o Tempo mesmo com os trechos abertos: é onde o trabalho parou.
+  const step = !item.timing ? 'trechos' : !tempoDone(item) ? 'tempo' : !cifraDone(item) ? 'cifras' : 'revisao';
   for (const name of ['trechos', 'tempo', 'cifras', 'revisao']) panels.open(name, name === step);
 }
 
