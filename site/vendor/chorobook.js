@@ -6196,6 +6196,25 @@ function measureInCell(cell, fraction) {
   const size = cell.to - cell.from + 1;
   return cell.from + Math.min(size - 1, Math.max(0, Math.floor(fraction * size)));
 }
+function cellTone(tones, cell, order = []) {
+  let best = null;
+  let rank = Infinity;
+  for (let m = cell.from; m <= cell.to; m++) {
+    const tone = tones[m] ?? null;
+    if (tone === null) continue;
+    const at = order.indexOf(tone);
+    const value = at < 0 ? order.length : at;
+    if (value < rank) {
+      best = tone;
+      rank = value;
+    }
+  }
+  return best;
+}
+function extendRange(current, measure) {
+  if (!current) return { from: measure, to: measure };
+  return measure < current.from ? { from: measure, to: current.to } : { from: current.from, to: Math.max(measure, current.from) };
+}
 
 // src/reading/handle.ts
 function loopHandle(edge, parent) {
@@ -6219,6 +6238,8 @@ var OverviewView = class {
   handles;
   tip;
   spans = [];
+  tones = { list: [], order: [] };
+  marks = /* @__PURE__ */ new Set();
   count = 0;
   group = 0;
   cells = [];
@@ -6244,6 +6265,30 @@ var OverviewView = class {
       if (!this.dragTip) this.tip.hidden = true;
     });
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.layout()).observe(this.element);
+  }
+  /**
+   * O tom de cada compasso (data-tone na caixinha; as cores ficam com o CSS de quem usa). Num grupo de
+   * compassos, vale o tom que vem primeiro em `order` (veja cellTone).
+   */
+  setTones(tones, order = []) {
+    this.tones = { list: tones, order };
+    this.paintTones();
+  }
+  /** Os compassos com uma marca (a classe cby-ov__m--mark na caixinha deles), como os travados. */
+  setMarks(measures) {
+    this.marks = new Set(measures);
+    this.paintTones();
+  }
+  paintTones() {
+    const { list, order } = this.tones;
+    for (const { cell, node: node2 } of this.cells) {
+      const tone = cellTone(list, cell, order);
+      if (tone === null) delete node2.dataset.tone;
+      else node2.dataset.tone = tone;
+      let marked = false;
+      for (let m = cell.from; m <= cell.to && !marked; m++) marked = this.marks.has(m);
+      node2.classList.toggle("cby-ov__m--mark", marked);
+    }
   }
   /** Desenha a música: as partes e o total de compassos. */
   draw(spans, count) {
@@ -6290,6 +6335,7 @@ var OverviewView = class {
     this.element.classList.toggle("cby-ov--grouped", group > 1);
     this.bars.replaceChildren(...this.segments.map((segment) => segment.node));
     this.paintCells();
+    this.paintTones();
   }
   /** O compasso sob a posição `clientX` da tela, preso à música; null sem compassos. */
   measureAtX(clientX) {
@@ -6471,11 +6517,83 @@ var OverviewBrowse = class {
     }, { passive: false });
   }
 };
+
+// src/reading/overviewselect.ts
+var OverviewSelect = class {
+  constructor(overview, handlers) {
+    this.overview = overview;
+    this.handlers = handlers;
+    overview.element.addEventListener("pointerdown", (event) => this.down(event));
+    document.addEventListener("pointermove", (event) => {
+      if (this.drag && (event.buttons & 1) !== 0) this.move(event.clientX);
+    });
+    document.addEventListener("pointerup", () => this.end(true), true);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.drag?.moved) {
+        event.stopPropagation();
+        this.end(false);
+      }
+    }, true);
+  }
+  drag = null;
+  down(event) {
+    if (event.button !== 0) return;
+    const target = event.target;
+    const edge = handleEdge(target);
+    const current = this.handlers.current();
+    if (edge && current) {
+      event.preventDefault();
+      this.drag = { anchor: edge === "from" ? current.to : current.from, to: current[edge], moved: true };
+      this.preview();
+      return;
+    }
+    if (!target.closest(".cby-ov__m")) return;
+    const index = this.overview.measureAtX(event.clientX);
+    if (index === null) return;
+    event.preventDefault();
+    if (event.shiftKey) {
+      const range = extendRange(current, index);
+      this.handlers.onRange(range.from, range.to);
+      return;
+    }
+    this.drag = { anchor: index, to: index, moved: false };
+  }
+  move(clientX) {
+    const drag = this.drag;
+    const index = this.overview.measureAtX(clientX);
+    if (index === null || !drag.moved && index === drag.anchor || drag.moved && index === drag.to) return;
+    drag.moved = true;
+    drag.to = index;
+    this.preview();
+  }
+  preview() {
+    const range = rangeOf(this.drag);
+    this.overview.setRange(range, true, this.drag.to);
+    this.handlers.onPreview?.(range);
+  }
+  end(apply) {
+    const done = this.drag;
+    this.drag = null;
+    if (!done) return;
+    if (!done.moved) {
+      if (apply) this.handlers.onGoTo(done.anchor);
+      return;
+    }
+    this.handlers.onPreview?.(null);
+    const current = this.handlers.current();
+    this.overview.setRange(current, false);
+    if (!apply) return;
+    const range = rangeOf(done);
+    this.handlers.onRange(range.from, range.to);
+  }
+};
+var rangeOf = (d) => ({ from: Math.min(d.anchor, d.to), to: Math.max(d.anchor, d.to) });
 export {
   CHART_SCHEMA_VERSION,
   INSTRUMENTS,
   LinearView,
   OverviewBrowse,
+  OverviewSelect,
   OverviewView,
   RangeOutline,
   ReadingSheet,
