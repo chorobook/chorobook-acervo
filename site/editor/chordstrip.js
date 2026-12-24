@@ -1,6 +1,6 @@
 // Faixa das cifras (painel 3): os mesmos componentes da extensão (do vendor, com o CSS em
-// vendor/reading.css): em cima a visão geral (OverviewView: as partes, onde a agulha está e o que a
-// faixa tem à vista, com a pegada para olhar outro trecho), embaixo a linear (LinearView): a linha das
+// vendor/reading.css): em cima a visão geral (OverviewView: as partes e onde a agulha está; arrastar
+// nela seleciona compassos), embaixo a linear (LinearView): a linha das
 // partes com a etiqueta e os compassos com os acordes em casas, todos da mesma largura. Enquanto
 // toca, a agulha fica a 30% da largura e a faixa rola por baixo; parado, dá para rolar à mão (ou com a
 // roda de lado). Aqui fica a edição por cima:
@@ -13,7 +13,7 @@
 // na faixa ou na visão geral) seleciona a parte; clique num compasso da visão geral rola a faixa até
 // ele.
 
-import { handleEdge, LinearView, OverviewBrowse, OverviewView, RangeOutline } from '../vendor/chorobook.js';
+import { handleEdge, LinearView, OverviewBrowse, OverviewSelect, OverviewView, RangeOutline } from '../vendor/chorobook.js';
 import { Reclick } from './reclick.js';
 
 /** O nome da marca da seleção nos compassos (LinearView.markRange). */
@@ -28,7 +28,7 @@ export class ChordStrip {
    */
   constructor(root, { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onSeek }) {
     this.callbacks = { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onSeek };
-    this.overview = new OverviewView((start) => onPickPart(start));
+    this.overview = new OverviewView((start) => this.pickPart(start));
     // As cores (e as das partes) vêm da classe cby-reading, que a faixa já tem.
     this.overview.element.classList.add('cby-reading');
     root.before(this.overview.element);
@@ -39,6 +39,23 @@ export class ChordStrip {
     this.measureRow = this.strip.measures;
     this.outline = new RangeOutline('cby-outline--sel', 3);
     new OverviewBrowse(this.linear, this.overview);
+    // Visão geral: arrastar seleciona vários compassos (como no Tempo), Shift+clique estende, as
+    // alças mudam as pontas; um clique leva a agulha ao compasso (como no Tempo) e a faixa até ele.
+    new OverviewSelect(this.overview, {
+      current: () => this.selection,
+      onRange: (from, to) => {
+        this.anchor = from;
+        onSelect(from, to);
+        const seen = this.linear.visibleRange();
+        if (!seen || from > seen.to || to < seen.from) this.linear.scrollToMeasure(from);
+      },
+      onGoTo: (measure) => {
+        this.linear.hold(false);
+        this.linear.scrollToMeasure(measure);
+        const bar = this.strip.shown[measure];
+        if (bar) onSeek(bar.start);
+      },
+    });
     this.playing = false;
     this.pickedPart = null;
     this.selection = null;
@@ -86,12 +103,6 @@ export class ChordStrip {
     this.measureRow.addEventListener('pointerup', () => {
       this.dragging = false;
     });
-    // Visão geral: um compasso rola a faixa até ele (a pegada e as partes têm o seu).
-    this.overview.element.addEventListener('click', (event) => {
-      if (event.target.closest('.cby-ov__label, .cby-ov__grip')) return;
-      const at = this.overview.measureAtX(event.clientX);
-      if (at !== null) this.linear.scrollToMeasure(at);
-    });
     this.measureRow.addEventListener('click', (event) => {
       this.reclick.click();
       const index = indexOf(event);
@@ -124,7 +135,7 @@ export class ChordStrip {
     });
     this.partRow.addEventListener('click', (event) => {
       const start = Number(event.target.closest('[data-start]')?.dataset.start);
-      if (Number.isInteger(start)) onPickPart(start);
+      if (Number.isInteger(start)) this.pickPart(start);
     });
   }
 
@@ -171,6 +182,14 @@ export class ChordStrip {
     return all[at + step] ?? null;
   }
 
+  /** A etiqueta de uma parte (na visão geral ou na linear): escolhe a parte e leva a agulha ao começo dela. */
+  pickPart(start) {
+    this.callbacks.onPickPart(start);
+    this.linear.hold(false);
+    const bar = this.strip.shown[start];
+    if (bar) this.callbacks.onSeek(bar.start);
+  }
+
   pick(index) {
     this.anchor = index;
     // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).
@@ -207,6 +226,7 @@ export class ChordStrip {
     if (box) this.outline.show(this.measureRow, [box], false);
     else this.outline.hide();
     for (const bar of this.measureRow.querySelectorAll('.cby-m')) bar.setAttribute('aria-pressed', String(bar.classList.contains(SELECTED)));
+    this.overview.setRange(selection, false);
   }
 
   /** Marca a parte selecionada (pelo compasso onde começa), sem redesenhar. */
@@ -228,6 +248,5 @@ export class ChordStrip {
     this.linear.follow(offset, playing && !this.dragging);
     const measure = offset === null ? null : Math.floor(offset);
     this.overview.setMeasure(measure !== null && measure >= 0 ? measure : null);
-    this.overview.setWindow(this.linear.visibleRange());
   }
 }

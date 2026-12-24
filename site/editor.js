@@ -1688,7 +1688,6 @@ function renderCifras() {
   if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
   chordStrip.render({ lines: readingLines(song()), spans: parts, count, selection: cview.sel, part: cview.part });
   ui.cFrozen.hidden = !done;
-  ui.cReimport.hidden = done;
   ui.cConclude.hidden = done;
   ui.cConclude.disabled = cifra.chords.length === 0;
   const filled = new Set(cifra.chords.map((c) => c.measure)).size;
@@ -1726,6 +1725,8 @@ function renderImporter() {
   const available = !!timing && tempoDone() && !cifraDone();
   if (!available) cview.importing = false;
   ui.cReimport.setAttribute('aria-expanded', String(cview.importing));
+  // Fechado, o importar é uma linha no topo das Cifras; aberto, o importador toma o lugar dela.
+  ui.cReimport.hidden = !available || !cifra || cview.importing;
   importer.render({
     available,
     open: cview.importing,

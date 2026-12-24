@@ -2881,3 +2881,39 @@ input:focus-visible,
   transform: translate(-50%, -50%);
   z-index: 4;
 }
+
+/* Cifras: a seleção também na visão geral (arrastar nela seleciona), no azul da seleção */
+[data-panel="cifras"] .cby-ov {
+  --cby-loop: var(--info);
+  --cby-loop-soft: color-mix(in srgb, var(--info) 55%, transparent);
+}
+
+/* Importar, com a cifra começada: uma linha que abre o importador no mesmo lugar, no topo das Cifras */
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.disclosure:hover,
+.disclosure:focus-visible {
+  border-color: var(--accent);
+}
+
+.disclosure svg {
+  color: var(--accent);
+}
+
+.disclosure[hidden] {
+  display: none;
+}

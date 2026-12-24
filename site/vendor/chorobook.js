@@ -931,6 +931,16 @@ var KNOWN_PARTS = /* @__PURE__ */ new Set(["A", "B", "C", "D", "E", "Intro", "Co
 function partKey(label) {
   return label !== null && KNOWN_PARTS.has(label) ? label : "other";
 }
+function fillTag(tag, fill) {
+  const state = fill >= 1 ? "played" : fill > 0 ? "now" : "";
+  if (tag.dataset.fill !== state) {
+    tag.dataset.fill = state;
+    tag.classList.toggle("cby-part-tag--played", state === "played");
+    tag.classList.toggle("cby-part-tag--now", state === "now");
+  }
+  const percent = state === "now" ? `${Math.round(fill * 100)}%` : "";
+  if (tag.style.getPropertyValue("--cby-fill") !== percent) tag.style.setProperty("--cby-fill", percent);
+}
 function signature(meter, className, parent) {
   const box = el("span", meter === "livre" ? `${className} ${className}--free` : className, void 0, parent);
   if (meter === "livre") box.textContent = "livre";
@@ -6253,6 +6263,11 @@ function measureInCell(cell, fraction) {
   const size = cell.to - cell.from + 1;
   return cell.from + Math.min(size - 1, Math.max(0, Math.floor(fraction * size)));
 }
+function tagFill(offset, start, end) {
+  if (offset === null || offset < start) return 0;
+  if (offset >= end) return 1;
+  return Math.min(1, Math.max(0, (offset - start) / Math.max(1, end - start)));
+}
 function cellTone(tones, cell, order = []) {
   let best = null;
   let rank = Infinity;
@@ -6380,6 +6395,7 @@ var OverviewView = class {
       } else {
         el("span", "cby-ov__label cby-ov__label--none", "", node2);
       }
+      const tag = node2.querySelector(".cby-ov__label:not(.cby-ov__label--none)");
       const row = el("div", "cby-ov__bars", void 0, node2);
       for (const cell of segment.cells) {
         const box = el("span", "cby-ov__m", void 0, row);
@@ -6387,7 +6403,7 @@ var OverviewView = class {
         if (cell.from > segment.start && (cell.from - segment.start) % 4 === 0 && group === 1) box.classList.add("cby-ov__m--group");
         this.cells.push({ cell, node: box, part: segment.label });
       }
-      return { node: node2, start: segment.start, end: segment.end };
+      return { node: node2, start: segment.start, end: segment.end, tag };
     });
     this.element.classList.toggle("cby-ov--grouped", group > 1);
     this.bars.replaceChildren(...this.segments.map((segment) => segment.node));
@@ -6457,8 +6473,9 @@ var OverviewView = class {
       node2.classList.toggle("cby-ov__m--loop", inside);
       node2.classList.toggle("cby-ov__m--drag", inside && dragging);
     }
-    for (const { node: node2, start, end } of this.segments) {
+    for (const { node: node2, start, end, tag } of this.segments) {
       node2.classList.toggle("cby-ov__segment--active", measure !== null && measure >= start && measure < end);
+      if (tag) fillTag(tag, tagFill(measure === null ? null : measure + 1, start, end));
     }
     this.element.classList.toggle("cby-ov--loop", range !== null);
     this.element.classList.toggle("cby-ov--drag", dragging);
