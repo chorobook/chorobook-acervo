@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keepLocks, lockedIn, locksWithin, toggleLocks } from '../site/editor/locks.js';
+import { keepLocks, lockedIn, locksWithin, locksWithout, toggleLocks } from '../site/editor/locks.js';
 import { withTempo } from '../site/editor/selection.js';
 import { measuresOf } from '../site/editor/timing.js';
 
@@ -85,4 +85,15 @@ test('cadeado: a anacruse anda junto ao esticar para a esquerda', () => {
   assert.equal(starts(next)[2], 12, 'o travado fica');
   assert.equal(starts(next)[0], 8, 'os compassos 1 e 2 a ♩ 60 (2 s cada) terminam nele');
   assert.equal(next.beats[0], 7.5, 'e a anacruse vem junto, com a duração que tinha');
+});
+
+test('apagar do começo renumera os travados; do fim, ficam como estão', () => {
+  assert.deepEqual(locksWithout([2, 9], 0, 0), { locks: [1, 8] }, 'o 3º travado passa a ser o 2º');
+  assert.deepEqual(locksWithout([2, 9], 0, 1), { locks: [0, 7] });
+  assert.deepEqual(locksWithout([2, 9], 10, 12), { locks: [2, 9] });
+});
+
+test('um travado na seleção não se apaga', () => {
+  assert.match(locksWithout([2, 9], 0, 2).error, /compasso 3 está travado/);
+  assert.match(locksWithout([2, 9], 9, 12).error, /compasso 10/);
 });
