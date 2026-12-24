@@ -1544,7 +1544,7 @@ function renderCifras() {
   if (done) Object.assign(cview, { sel: null, part: null, editing: false });
   if (cview.sel && cview.sel.to >= count) cview.sel = null;
   if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
-  chordStrip.render({ lines: readingLines(song()), selection: cview.sel, part: cview.part });
+  chordStrip.render({ lines: readingLines(song()), spans: parts, count, selection: cview.sel, part: cview.part });
   ui.cFrozen.hidden = !done;
   ui.cReimport.hidden = done;
   ui.cConclude.hidden = done;
