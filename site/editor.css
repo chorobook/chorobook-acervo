@@ -1626,21 +1626,36 @@ input:focus-visible,
 .part-Coda { --part: #d98fb0; }
 .part-other { --part: #d9cfc0; }
 
-/* Faixa das cifras: o desenho vem do vendor (reading.css), o mesmo da extensão; aqui, a edição.
-   Parado, dá para rolar à mão. */
+/* Faixa das cifras: o desenho vem do vendor (reading.css), o mesmo da extensão, com a visão geral em
+   cima; aqui, a edição. Parado, dá para rolar à mão. */
 #chord-strip {
   overflow-x: auto;
   border: 1px solid var(--line);
 }
 
-#chord-strip .cby-band[aria-pressed='true'] {
-  border-width: 2px;
-  background: rgb(255 255 255 / 0.12);
+[data-panel="cifras"] .cby-ov {
+  margin: 0 0 6px;
+  padding: 0 2px 7px;
+  background: transparent;
 }
 
-#chord-strip .cby-m--sel {
-  background: color-mix(in srgb, var(--info) 22%, var(--raised));
-  box-shadow: inset 0 0 0 2px var(--info);
+/* A parte selecionada: a etiqueta com um anel */
+#chord-strip .cby-lin__tag {
+  cursor: pointer;
+}
+
+#chord-strip .cby-lin__tag--picked {
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
+}
+
+/* A seleção: o contorno da extensão (RangeOutline) com as alças, na cor da seleção do editor (o
+   branco fica para o loop) */
+#chord-strip .cby-m--sel:not(.cby-m--current) {
+  background: color-mix(in srgb, var(--info) 16%, var(--raised));
+}
+
+#chord-strip .cby-outline--sel {
+  --cby-loop: var(--info);
 }
 
 #chord-strip .cby-m__slot--editing {
