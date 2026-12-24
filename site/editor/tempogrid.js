@@ -12,7 +12,7 @@ import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { Reclick } from './reclick.js';
-import { OverviewBrowse, OverviewSelect, OverviewView } from '../vendor/chorobook.js';
+import { NeedleFollow, OverviewBrowse, OverviewSelect, OverviewView } from '../vendor/chorobook.js';
 
 /** Pixels por segundo com zoom 1×. */
 const BASE_PX_PER_SECOND = 60;
@@ -82,6 +82,8 @@ export class TempoGrid {
     this.buildLabels(root, onBeatsToggle);
     this.buildTracks(root);
     this.buildOverview(root);
+    /** Tocando, a grade vai atrás da agulha sem pulos (a mesma regra da linear). */
+    this.follower = new NeedleFollow();
     root.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
   }
 
@@ -606,7 +608,14 @@ export class TempoGrid {
     // Parada, a grade só vai atrás da agulha quando ela muda de lugar: dá para rolar até outros compassos.
     const moved = time !== this.needleTime;
     this.needleTime = time;
-    if ((playing && !this.scrubbing) || (moved && (x < left || x > left + width))) this.scroll.scrollLeft = x - width * NEEDLE_AT;
+    const target = x - width * NEEDLE_AT;
+    if (playing && !this.scrubbing) {
+      const next = Math.round(this.follower.step(left, target, x, width));
+      if (next !== Math.round(left)) this.scroll.scrollLeft = next;
+    } else {
+      this.follower.reset();
+      if (moved && (x < left || x > left + width)) this.scroll.scrollLeft = target;
+    }
     const current = this.measures.find((m) => m.index >= 0 && time >= m.start && time < m.end)?.index ?? -1;
     if (current === this.current) return;
     this.cells.querySelector('.cell--current')?.classList.remove('cell--current');
