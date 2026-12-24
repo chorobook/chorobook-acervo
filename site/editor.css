@@ -2439,3 +2439,30 @@ input:focus-visible,
 .choices .markbtn:hover {
   background: color-mix(in srgb, var(--part) 18%, transparent);
 }
+
+/* Fora do site publicado (devribbon.js): uma fita "DEV" na diagonal, no canto de cima à direita,
+   como a de debug do Flutter. Não pega cliques. */
+.dev-ribbon {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 1000;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dev-ribbon__band {
+  position: absolute;
+  top: 20px;
+  right: -34px;
+  width: 130px;
+  background: #c62828;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font: 700 11px/20px system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-align: center;
+  transform: rotate(45deg);
+}
