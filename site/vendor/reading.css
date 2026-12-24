@@ -815,6 +815,12 @@
   background: var(--cby-loop-soft);
 }
 
+/* Tom por compasso (OverviewView.setTones): quem usa dá a cor pondo --cby-part no data-tone, e as
+   regras de cima (tocado, parte ativa) valem com ela. Marca (setMarks): um traço claro em cima. */
+.cby-ov .cby-ov__m--mark {
+  box-shadow: inset 0 3px 0 var(--cby-text);
+}
+
 .cby-ov__needle {
   position: absolute;
   bottom: 4px;

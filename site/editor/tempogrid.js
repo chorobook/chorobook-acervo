@@ -12,6 +12,7 @@ import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { Reclick } from './reclick.js';
+import { OverviewBrowse, OverviewSelect, OverviewView } from '../vendor/chorobook.js';
 
 /** Pixels por segundo com zoom 1×. */
 const BASE_PX_PER_SECOND = 60;
@@ -80,7 +81,68 @@ export class TempoGrid {
     this.current = -2;
     this.buildLabels(root, onBeatsToggle);
     this.buildTracks(root);
+    this.buildOverview(root);
     root.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
+  }
+
+  /**
+   * A visão geral em cima da grade (a mesma das Cifras e da extensão, sem partes): uma caixinha por
+   * compasso na cor do alinhamento, os livres hachurados, um ponto nos travados. Arrastar nela
+   * seleciona um lote de compassos; um clique leva a agulha; a pegada do retângulo (o que a grade
+   * tem à vista) rola a grade.
+   */
+  buildOverview(root) {
+    this.overview = new OverviewView(() => {});
+    this.overview.element.classList.add('cby-reading', 'tgrid__overview');
+    root.before(this.overview.element);
+    new OverviewBrowse(this, this.overview);
+    new OverviewSelect(this.overview, {
+      current: () => this.selection,
+      onRange: (from, to) => {
+        this.anchor = from;
+        this.onSelect(from, to);
+        // A grade vai até o lote, se ele não está à vista.
+        const seen = this.visibleRange();
+        if (!seen || from > seen.to || to < seen.from) this.scrollToMeasure(from);
+      },
+      onGoTo: (index) => {
+        const measure = this.measures.find((m) => m.index === index);
+        if (measure) this.onSeek(measure.start);
+      },
+    });
+    this.scroll.addEventListener('scroll', () => this.overview.setWindow(this.visibleRange()));
+  }
+
+  /** O que rola a grade (para o OverviewBrowse, como a linear). */
+  get element() {
+    return this.scroll;
+  }
+
+  /** Os compassos que a grade tem à vista ({ from, to }), ou null. */
+  visibleRange() {
+    const left = this.scroll.scrollLeft;
+    const right = left + this.scroll.clientWidth;
+    const seen = this.measures.filter((m) => m.index >= 0 && this.x(m.end) > left && this.x(m.start) < right);
+    return seen.length > 0 ? { from: seen[0].index, to: seen.at(-1).index } : null;
+  }
+
+  scrollToMeasure(index) {
+    const measure = this.measures.find((m) => m.index === index);
+    if (measure) this.scroll.scrollLeft = this.x(measure.start);
+  }
+
+  scrollBy(dx) {
+    this.scroll.scrollLeft += dx;
+  }
+
+  /** A visão geral com os compassos de agora: tons, travados, seleção e o que está à vista. */
+  drawOverview(measures, statuses) {
+    const real = measures.filter((m) => m.index >= 0);
+    this.overview.draw([], real.length);
+    this.overview.setTones(real.map((m) => (m.free ? 'free' : statuses[m.index] ?? 'unknown')), ['off', 'near', 'unknown', 'free', 'ok']);
+    this.overview.setMarks(this.data.locks ?? []);
+    this.overview.setRange(this.selection, false);
+    this.overview.setWindow(this.visibleRange());
   }
 
   /** Ctrl+roda (ou a pinça do trackpad) sobre a grade: zoom da régua, não da página. */
@@ -391,6 +453,7 @@ export class TempoGrid {
       cell.classList.toggle('cell--sel', chosen);
       cell.setAttribute('aria-pressed', String(chosen));
     }
+    this.overview?.setRange(selection, false);
   }
 
   get pxPerSecond() {
@@ -453,6 +516,7 @@ export class TempoGrid {
     this.drawCells(measures, statuses);
     this.drawing = false;
     this.select(this.data.selection ?? null);
+    this.drawOverview(measures, statuses);
     if (this.editing !== null) this.drawEditor();
     else this.editor = null;
   }
@@ -548,5 +612,6 @@ export class TempoGrid {
     this.cells.querySelector('.cell--current')?.classList.remove('cell--current');
     this.cells.querySelector(`[data-index="${current}"]`)?.classList.add('cell--current');
     this.current = current;
+    this.overview.setMeasure(current >= 0 ? current : null);
   }
 }
