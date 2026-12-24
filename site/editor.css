@@ -464,19 +464,82 @@ input:focus-visible,
   border: 0;
 }
 
+/* A situação da extensão: uma faixa embaixo do vídeo, verde quando conectada e vermelha quando não
+   respondeu (sem ela não dá para calcular os tempos). */
 .ext {
-  margin-top: -16px;
-  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: -8px;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ext__title {
+  color: var(--text);
+}
+
+.ext__body {
+  display: flex;
+  flex: 1 1 300px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.ext--missing .ext__body {
+  flex-direction: column;
+}
+
+.ext__note {
+  color: var(--muted);
   font-size: 13px;
+}
+
+.ext__actions a.btn {
+  text-decoration: none;
+}
+
+.ext__actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+/* Procurando: a mesma faixa, neutra */
+.ext--searching > svg {
   color: var(--muted);
 }
 
-.ext--ok::before {
-  content: '● ';
+.ext--ok {
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
+  background: color-mix(in srgb, var(--ok) 12%, var(--panel));
+}
+
+.ext--ok > svg,
+.ext--ok .ext__title {
   color: var(--ok);
 }
 
 .ext--missing {
+  border: 2px solid var(--off);
+  background: color-mix(in srgb, var(--off) 18%, var(--panel));
+  color: var(--text);
+  font-size: 15px;
+}
+
+.ext--missing > svg {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.ext--missing > svg,
+.ext--missing .ext__title {
   color: var(--off);
 }
 
@@ -1020,6 +1083,38 @@ input:focus-visible,
   position: relative;
   height: 88px;
   user-select: none;
+}
+
+/* A borda de um compasso pega para puxar (stretch.js): o cursor avisa; puxando, a dica mostra o
+   andamento que vai ficar, ou por que não dá. */
+.tgrid__cells--edge,
+.tgrid__cells--edge .cell,
+.tgrid__cells--pulling,
+.tgrid__cells--pulling .cell {
+  cursor: col-resize;
+}
+
+.tgrid__tip {
+  position: absolute;
+  bottom: 96px;
+  z-index: 5;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #f1f1f1;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.4);
+  color: #111;
+  font: 600 12px/1.4 Inter, system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.tgrid__tip--error {
+  background: var(--off);
+}
+
+.tgrid__tip[hidden] {
+  display: none;
 }
 
 .cell {

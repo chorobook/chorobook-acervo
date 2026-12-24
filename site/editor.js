@@ -34,6 +34,8 @@ import { chartDocument, documentFileName } from './editor/document.js';
 import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
 import { Busy } from './editor/busy.js';
 import { markDevelopment } from './editor/devribbon.js';
+import { extStatus, STORE_URL } from './editor/extstatus.js';
+import { moveBorder, stretchMeasure } from './editor/stretch.js';
 import { History } from './editor/history.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
@@ -284,6 +286,7 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
     view.selNote = `O compasso ${index + 1} está travado: tire o cadeado (L) para mudar o andamento.`;
     renderSelection();
   },
+  onBorder: (pull) => pullBorder(pull),
   limits: { min: MIN_BPM, max: MAX_BPM },
 });
 /**
@@ -720,14 +723,48 @@ function render() {
   renderPlayer();
 }
 
+/** A situação da extensão, em destaque embaixo do vídeo (extstatus.js): procurando, conectada ou sem resposta. */
 function renderExt(missing = false) {
-  ui.ext.classList.toggle('ext--ok', bridge.connected);
-  ui.ext.classList.toggle('ext--missing', !bridge.connected && missing);
-  ui.ext.textContent = bridge.connected
-    ? 'Extensão conectada'
-    : missing
-      ? 'A extensão ChoroBook Play não respondeu: instale ou atualize, e recarregue a página.'
-      : 'Procurando a extensão…';
+  const status = extStatus({ connected: bridge.connected, missing, userAgent: navigator.userAgent });
+  ui.ext.className = `ext ext--${status.state}`;
+  const title = document.createElement('strong');
+  title.className = 'ext__title';
+  title.textContent = status.title;
+  const text = document.createElement('span');
+  text.className = 'ext__text';
+  text.textContent = status.text;
+  const symbol = { ok: 'check', missing: 'alert', searching: 'search' }[status.state];
+  // Sem resposta: título, o que fazer e a compatibilidade um embaixo do outro.
+  const body = document.createElement('span');
+  body.className = 'ext__body';
+  body.append(title, text);
+  if (status.note) {
+    const note = document.createElement('span');
+    note.className = 'ext__note';
+    note.textContent = status.note;
+    body.append(note);
+  }
+  ui.ext.replaceChildren(icon(symbol, 18, 2.4), body);
+  const actions = document.createElement('span');
+  actions.className = 'ext__actions';
+  if (status.store) {
+    const store = document.createElement('a');
+    store.className = 'btn btn--small btn--primary';
+    store.href = STORE_URL;
+    store.target = '_blank';
+    store.rel = 'noopener';
+    store.textContent = 'Baixar na Chrome Web Store';
+    actions.append(store);
+  }
+  if (status.reload) {
+    const reload = document.createElement('button');
+    reload.type = 'button';
+    reload.className = 'btn btn--small';
+    reload.textContent = 'Recarregar a página';
+    reload.addEventListener('click', () => location.reload());
+    actions.append(reload);
+  }
+  if (actions.childElementCount > 0) ui.ext.append(actions);
   render();
 }
 
@@ -1047,7 +1084,7 @@ function frame() {
     videoTrack.follow(time);
     tempoGrid.follow(time, playing);
     playerBar.follow({ time, playing, where: whereText(time) });
-    ui.needleText.textContent = formatClock(time, 2);
+    ui.needleText.textContent = formatClock(time, tempoGrid.decimals);
     holdInSong(time, playing);
     const { timing } = song();
     if (timing) {
@@ -1259,6 +1296,13 @@ document.addEventListener('keydown', (event) => {
     toggleMute();
     return;
   }
+  // Shift+← e Shift+→: a agulha anda um passo pequeno, que acompanha o zoom da grade de tempo.
+  const fine = (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+  if (fine && !event.target.closest?.('input, textarea, [role="slider"]') && !document.querySelector('dialog[open]') && song()?.timing) {
+    event.preventDefault();
+    player.seek(Math.max(0, currentTime() + (event.key === 'ArrowLeft' ? -1 : 1) * tempoGrid.fineStep));
+    return;
+  }
   // ← e →: 5 s para trás e para a frente, como no YouTube (a trilha do player, em foco, já trata).
   const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
   if (arrow && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.target.closest?.('[role="slider"]') && !document.querySelector('dialog[open]')) {
@@ -1319,6 +1363,37 @@ function applyBpm(text, target) {
   const bpm = Number(String(text).replace(',', '.'));
   const { from, to } = target;
   editSelection(keepLocks(timing, withTempo(timing, from, to, bpm), song().locks, target), `${measuresText(from, to)} agora a ♩ ${Math.round(bpm)}.`);
+}
+
+/**
+ * A borda de um compasso puxada na grade de tempo (stretch.js): empurra (o compasso estica ou encolhe
+ * e os outros andam) ou, com Alt, aperta o vizinho. Durante o arraste devolve a prévia e o andamento;
+ * ao soltar, aplica (e seleciona o compasso puxado, para a barra mostrar o resultado).
+ */
+function pullBorder({ measure, side, border, time, squeeze, done }) {
+  const { timing, locks } = song();
+  if (!timing || tempoDone()) return null;
+  const before = measuresOf(timing).find((m) => m.index === measure);
+  if (!before) return null;
+  const result = squeeze
+    ? moveBorder(timing, border, time, locks)
+    : stretchMeasure(timing, measure, side === 'end' ? time - before.start : before.end - time, side, locks);
+  if (done) {
+    if (!result) return null;
+    const changed = squeeze ? `${measuresText(border - 1, border)} apertados` : `${measuresText(measure, measure)} esticado`;
+    view.sel = { from: measure, to: measure };
+    editSelection(result, `${changed}.`);
+    return null;
+  }
+  if (!result) return { measures: null };
+  if (result.error) return { error: result.error };
+  const after = measuresOf(result);
+  const bpm = (index) => {
+    const m = after.find((x) => x.index === index);
+    return m?.free ? 'livre' : `♩ ${Math.round(m?.rawBpm ?? 0)}`;
+  };
+  const tip = squeeze ? `${border}: ${bpm(border - 1)} · ${border + 1}: ${bpm(border)}` : `${measure + 1}: ${bpm(measure)}`;
+  return { measures: after, tip };
 }
 
 /** Um compasso depois do último, sem ouvir de novo; estica o fim da música se ele passar. */
