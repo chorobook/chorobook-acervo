@@ -33,6 +33,7 @@ import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
 import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
 import { Busy } from './editor/busy.js';
+import { markDevelopment } from './editor/devribbon.js';
 import { History } from './editor/history.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
@@ -90,6 +91,9 @@ import {
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
 import { creditText, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+
+// Fora do site publicado (localhost...): a fita "DEV" no canto, para não confundir com a produção.
+markDevelopment();
 
 placeIcons();
 const byId = (id) => document.getElementById(id);
