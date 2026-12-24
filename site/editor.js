@@ -48,7 +48,7 @@ import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
 import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
 import { Ask } from './editor/ask.js';
-import { keepLocks, lockedIn, locksWithin, toggleLocks } from './editor/locks.js';
+import { keepLocks, lockedIn, locksWithin, locksWithout, toggleLocks } from './editor/locks.js';
 import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
@@ -1350,7 +1350,7 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'Escape' && view.sel) {
     event.preventDefault();
     clearSelection();
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && canDelete()) {
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && job === null && atEdge(view.sel)) {
     event.preventDefault();
     deleteSelection();
   } else if (event.key.toLowerCase() === 'l' && view.sel && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -1460,13 +1460,13 @@ function addMeasureAtEnd() {
 
 /** Se a seleção encosta numa ponta da música só (no começo ou no fim, não nas duas). */
 const atEdge = ({ from, to }) => (from === 0) !== (to === lastMeasure());
-/** Apagar só nas pontas, e não enquanto a extensão ouve. */
-const canDelete = () => {
-  const { locks } = song();
-  // Apagar do começo renumera os compassos: com cadeados, não.
-  const renumbers = view.sel.from === 0 && locks.length > 0;
-  return job === null && atEdge(view.sel) && !renumbers && lockedIn(locks, view.sel.from, view.sel.to) === null;
+/** Por que a seleção não pode ser apagada agora, ou null: só nas pontas, sem travados nela, e não enquanto a extensão ouve. */
+const deleteBlock = () => {
+  if (job !== null) return 'Espere a extensão terminar de ouvir.';
+  if (!atEdge(view.sel)) return 'Só no começo ou no fim da música: no meio o som continua.';
+  return locksWithout(song().locks, view.sel.from, view.sel.to).error ?? null;
 };
+const canDelete = () => deleteBlock() === null;
 
 /** Põe ou tira o cadeado dos compassos selecionados (L). */
 function toggleLock() {
@@ -1516,10 +1516,11 @@ function addMeasureAtStart() {
 
 async function deleteSelection() {
   const { from, to, timing } = selected();
-  const { model, cifra } = song();
+  const { model, cifra, locks } = song();
   const result = withoutSelection(timing, from, to);
-  if (result.error) {
-    editSelection(result);
+  const kept = locksWithout(locks, from, to);
+  if (result.error || kept.error) {
+    editSelection(result.error ? result : kept);
     return;
   }
   // Os acordes dos compassos apagados saem; os seguintes recuam junto com a grade.
@@ -1531,7 +1532,7 @@ async function deleteSelection() {
   }
   view.sel = null;
   view.selNote = `${measuresText(from, to)}: os tempos saíram da grade.`;
-  change({ timing: result, model: model && { ...model, estimated: [] }, ...(cifra && { cifra: withoutMeasures(cifra, from, to) }) });
+  change({ timing: result, model: model && { ...model, estimated: [] }, locks: kept.locks, ...(cifra && { cifra: withoutMeasures(cifra, from, to) }) });
 }
 
 async function recalcSelection() {
@@ -1928,7 +1929,7 @@ function tempoMenu(x, y) {
       key: 'Delete',
       run: deleteSelection,
       disabled: !canDelete(),
-      title: atEdge(sel) ? 'Tira os tempos destes compassos da grade' : 'Só no começo ou no fim da música: no meio o som continua',
+      title: deleteBlock() ?? 'Tira os tempos destes compassos da grade',
     },
     ...(sel.to === lastMeasure() ? [{ label: '+ compasso no fim', run: addMeasureAtEnd, disabled: job !== null, title: 'No andamento e na fórmula do último, sem ouvir de novo' }] : []),
     ...(sel.from === 0 ? [{ label: '+ compasso no início', run: addMeasureAtStart, disabled: job !== null, title: 'No andamento dos primeiros e na fórmula da música, sem ouvir de novo' }] : []),
