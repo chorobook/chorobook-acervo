@@ -92,8 +92,8 @@ export class TempoGrid {
   /**
    * A visão geral em cima da grade (a mesma das Cifras e da extensão, sem partes): uma caixinha por
    * compasso na cor do alinhamento, os livres hachurados, um ponto nos travados. Arrastar nela
-   * seleciona um lote de compassos; um clique leva a agulha; a pegada do retângulo (o que a grade
-   * tem à vista) rola a grade.
+   * seleciona um lote de compassos; um clique leva a agulha. Sem o retângulo do que está à vista
+   * (ficava por cima das caixinhas e atrapalhava o clique).
    */
   buildOverview(root) {
     this.overview = new OverviewView(() => {});
@@ -114,7 +114,6 @@ export class TempoGrid {
         if (measure) this.onSeek(measure.start);
       },
     });
-    this.scroll.addEventListener('scroll', () => this.overview.setWindow(this.visibleRange()));
   }
 
   /** O que rola a grade (para o OverviewBrowse, como a linear). */
@@ -146,7 +145,6 @@ export class TempoGrid {
     this.overview.setTones(real.map((m) => (m.free ? 'free' : statuses[m.index] ?? 'unknown')), ['off', 'near', 'unknown', 'free', 'ok']);
     this.overview.setMarks(this.data.locks ?? []);
     this.overview.setRange(this.selection, false);
-    this.overview.setWindow(this.visibleRange());
   }
 
   /** Ctrl+roda (ou a pinça do trackpad) sobre a grade: zoom da régua, não da página. */

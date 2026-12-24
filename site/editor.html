@@ -216,6 +216,11 @@
           </button>
           <div class="panel__body" hidden>
             <p id="c-gate" class="intro"></p>
+            <button id="c-reimport" class="disclosure" type="button" aria-expanded="false" aria-controls="c-importer" hidden>
+              <span data-icon="chevron" data-size="16"></span>
+              <strong class="disclosure__title">Importar uma cifra</strong>
+              <span class="disclosure__note small muted">inteira ou uma parte, a partir do compasso selecionado</span>
+            </button>
             <div id="c-importer" class="importer" role="group" aria-labelledby="c-imp-title" hidden>
               <div class="importer__head">
                 <strong id="c-imp-title" class="cimport__title"></strong>
@@ -326,7 +331,6 @@
               </div>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">
-                <button id="c-reimport" class="btn btn--small" type="button" aria-expanded="false" title="Importar a cifra inteira ou uma parte, a partir do compasso selecionado">Importar</button>
                 <span id="c-info" class="conclude__note muted small"></span>
                 <button id="c-conclude" class="btn btn--primary" type="button" title="Trava as cifras e guarda neste computador. Nada vai para o acervo ainda.">Concluir as cifras</button>
               </div>

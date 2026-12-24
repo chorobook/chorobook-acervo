@@ -731,8 +731,9 @@
   min-width: 0;
 }
 
-/* A etiqueta de uma parte: a mesma na visão geral (acesa na parte que está tocando) e na linha das
-   partes da linear (sempre acesa) */
+/* A etiqueta de uma parte: a mesma na visão geral e na linha das partes da linear (sempre cheia).
+   Na visão geral, só a linha nas partes que vêm, cheia nas que já tocaram, e na que está tocando
+   enche da esquerda para a direita com a agulha (--cby-fill, de dom.ts/fillTag) */
 .cby-part-tag {
   padding: 0 7px;
   overflow: hidden;
@@ -746,9 +747,15 @@
 }
 
 .cby-part-tag--on,
-.cby-ov__segment--active .cby-part-tag {
+.cby-part-tag--played {
   background: var(--cby-part, var(--cby-muted));
   color: var(--cby-ground);
+}
+
+.cby-part-tag--now {
+  background: linear-gradient(90deg, var(--cby-part, var(--cby-muted)) var(--cby-fill, 0%), transparent var(--cby-fill, 0%));
+  color: var(--cby-text);
+  text-shadow: 0 0 2px var(--cby-ground), 0 0 2px var(--cby-ground);
 }
 
 .cby-ov__label {
