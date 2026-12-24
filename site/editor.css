@@ -1309,7 +1309,7 @@ input:focus-visible,
 
 .tgrid__tip {
   position: absolute;
-  bottom: 96px;
+  top: 4px;
   z-index: 5;
   padding: 3px 8px;
   border-radius: 5px;
@@ -1319,7 +1319,27 @@ input:focus-visible,
   font: 600 12px/1.4 Inter, system-ui, sans-serif;
   white-space: nowrap;
   pointer-events: none;
-  transform: translateX(-50%);
+  transform: translateX(8px);
+}
+
+.tgrid__tip--left {
+  transform: translateX(calc(-100% - 8px));
+}
+
+/* A linha da borda puxada, da régua até o fim da grade */
+.tgrid__guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 1px;
+  margin-left: -0.5px;
+  background: #f1f1f1;
+  pointer-events: none;
+}
+
+.tgrid__guide[hidden] {
+  display: none;
 }
 
 .tgrid__tip--error {
@@ -2847,4 +2867,17 @@ input:focus-visible,
 
 #c-area.carea--preview {
   margin-top: 10px;
+}
+
+/* As alças da seleção na grade (as da linear): no meio da borda da ponta, em azul; só elas puxam a
+   borda (sem o contorno nem o achatamento da linear: aqui a largura é a duração do compasso) */
+.tgrid__cells {
+  --cby-loop: var(--info);
+  --cby-ground: var(--ground);
+}
+
+.tgrid__cells .cby-handle {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
 }
