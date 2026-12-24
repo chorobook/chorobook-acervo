@@ -59,7 +59,7 @@
         </div>
 
         <div class="frame"><iframe id="player" title="Vídeo do YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-        <p id="ext" class="ext" role="status">Procurando a extensão…</p>
+        <div id="ext" class="ext ext--searching" role="status"><span data-icon="search" data-stroke="2.4"></span><span class="ext__body"><strong class="ext__title">Procurando a extensão ChoroBook Play…</strong><span class="ext__text">Ela calcula os tempos e ouve de novo os trechos.</span></span></div>
 
         <!-- 1. Trechos do vídeo -->
         <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos">
@@ -114,7 +114,7 @@
             </div>
             <div id="grid-area" hidden>
               <div class="grid-info">
-                <p class="small"><strong id="aligned" class="strong"></strong> · clique num compasso para selecionar (Shift+clique ou arraste para vários), duplo no ♩ para mudar o andamento, ou na régua para pôr a agulha<span id="undo-hint">; Ctrl+Z desfaz</span>.</p>
+                <p class="small"><strong id="aligned" class="strong"></strong> · clique num compasso para selecionar (Shift+clique ou arraste para vários), duplo no ♩ para mudar o andamento, puxe a borda de um compasso para esticá-lo (com Alt, aperta o vizinho), ou na régua para pôr a agulha (Shift+← → move de pouquinho)<span id="undo-hint">; Ctrl+Z desfaz</span>.</p>
                 <p class="small muted">Agulha em <strong id="needle-text" class="strong"></strong></p>
               </div>
               <div id="toolbar" class="toolbar" role="group" aria-label="Ferramentas da música toda">

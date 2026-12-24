@@ -3,6 +3,10 @@
 // batidas que o modelo ouviu e os compassos, com a borda conforme a situação de cada um.
 // Clique num compasso para selecionar (e pôr a agulha); Shift+clique ou arrastar estende a seleção.
 // Clique duplo abre o andamento do compasso ali mesmo, com as setas; Ctrl+roda muda o zoom da régua.
+// Puxar a borda de um compasso estica ou encolhe ele e empurra os outros; com Alt, aperta o vizinho
+// (stretch.js). A borda gruda nas batidas ouvidas por perto (Shift solta); Esc desiste.
+
+import { snapToPulse } from './stretch.js';
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
@@ -11,7 +15,7 @@ import { Reclick } from './reclick.js';
 
 /** Pixels por segundo com zoom 1×. */
 const BASE_PX_PER_SECOND = 60;
-const ZOOMS = [0.5, 1, 1.5, 2, 3, 4];
+const ZOOMS = [0.5, 1, 1.5, 2, 3, 4, 8, 16];
 const DEFAULT_ZOOM = 1;
 /** Margem antes do primeiro e depois do último compasso (segundos). */
 const MARGIN_SECONDS = 1;
@@ -20,8 +24,12 @@ const NEEDLE_AT = 0.3;
 const STATUS_TEXT = { ok: 'alinhado', near: 'perto', off: 'fora ou em dúvida', unknown: 'sem batidas ouvidas' };
 /** Quanto de roda (com Ctrl, ou a pinça do trackpad) vale um passo de zoom. */
 const WHEEL_PER_ZOOM = 60;
-/** Rótulo da régua a cada tantos segundos, conforme o zoom. */
-const LABEL_EVERY = (zoom) => (zoom >= 2 ? 1 : zoom >= 1 ? 2 : 5);
+/** A régua, em décimos de segundo, conforme o zoom: uma marca a cada `mark` e um rótulo a cada `label`. */
+const RULER = (zoom) => (zoom >= 8 ? { mark: 1, label: 5 } : zoom >= 2 ? { mark: 5, label: 10 } : zoom >= 1 ? { mark: 10, label: 20 } : { mark: 10, label: 50 });
+/** Quantos px da borda de um compasso ainda pegam a borda para puxar. */
+const EDGE_PX = 6;
+/** Até quantos px a borda puxada gruda numa batida ouvida. */
+const SNAP_PX = 8;
 
 function node(tag, className, parent, text = '') {
   const element = document.createElement(tag);
@@ -41,9 +49,11 @@ export class TempoGrid {
    * num compasso (que entra na seleção, se ainda não estava); `onTempo(text)` quando o andamento
    * escrito na célula (clique duplo) é aplicado aos compassos selecionados; `onAddEnd()` no
    * compasso tracejado depois do último, `onAddStart()` no de antes do primeiro; `onLocked(index)`
-   * no clique duplo num compasso travado.
+   * no clique duplo num compasso travado. `onBorder({ measure, side, border, time, squeeze, done })`
+   * enquanto uma borda é puxada (side: 'start' ou 'end'; border: o compasso depois da divisa; time: onde
+   * ela está; squeeze: com Alt): devolve { measures, tip } para a prévia, ou { error }; com done, aplica.
    */
-  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, onAddStart, onLocked, limits }) {
+  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, onAddStart, onLocked, onBorder, limits }) {
     this.onSeek = onSeek;
     this.onSelect = onSelect;
     this.onMenu = onMenu;
@@ -62,6 +72,9 @@ export class TempoGrid {
     this.selection = null;
     this.anchor = null;
     this.zoom = DEFAULT_ZOOM;
+    /** A borda sendo puxada: { measure, side, border }, ou null. */
+    this.pull = null;
+    this.onBorder = onBorder;
     this.view = { from: 0, to: 0 };
     this.measures = [];
     this.current = -2;
@@ -133,13 +146,29 @@ export class TempoGrid {
     this.scrub.addEventListener('pointerup', () => {
       this.scrubbing = false;
     });
-    this.cells.addEventListener('pointerdown', (event) => this.pressCell(event));
+    this.tip = node('span', 'tgrid__tip', this.inner);
+    this.tip.hidden = true;
+    this.cells.addEventListener('pointerdown', (event) => {
+      const edge = this.edgeAt(event);
+      if (edge && event.button === 0) this.startPull(edge, event);
+      else this.pressCell(event);
+    });
     this.cells.addEventListener('pointermove', (event) => {
-      if (this.selecting) this.extendTo(this.measureAt(event.clientX));
+      if (this.pull) this.movePull(event);
+      else if (this.selecting) this.extendTo(this.measureAt(event.clientX));
+      else this.cells.classList.toggle('tgrid__cells--edge', this.edgeAt(event) !== null);
     });
-    this.cells.addEventListener('pointerup', () => {
+    this.cells.addEventListener('pointerup', (event) => {
       this.selecting = false;
+      if (this.pull) this.endPull(event, true);
     });
+    this.cells.addEventListener('pointerleave', () => this.cells.classList.remove('tgrid__cells--edge'));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && this.pull) {
+        event.stopPropagation();
+        this.endPull(event, false);
+      }
+    }, true);
     this.cells.addEventListener('contextmenu', (event) => {
       const index = Number(event.target.closest('.cell')?.dataset.index);
       if (!Number.isInteger(index)) return;
@@ -222,6 +251,69 @@ export class TempoGrid {
     input.focus();
     if (typed === null) input.select();
     return stepper;
+  }
+
+  /**
+   * A borda de compasso sob o ponteiro (a menos de EDGE_PX dela): { measure, side, border }, ou null.
+   * Nada com o tempo concluído ou com o andamento aberto.
+   */
+  edgeAt(event) {
+    if (this.data?.locked || this.editing !== null) return null;
+    const cell = event.target.closest?.('.cell');
+    const measure = Number(cell?.dataset.index);
+    if (!Number.isInteger(measure)) return null;
+    const box = cell.getBoundingClientRect();
+    if (event.clientX >= box.right - EDGE_PX) return { measure, side: 'end', border: measure + 1 };
+    if (event.clientX <= box.left + EDGE_PX) return { measure, side: 'start', border: measure };
+    return null;
+  }
+
+  startPull(edge, event) {
+    event.preventDefault();
+    this.pull = edge;
+    this.cells.setPointerCapture?.(event.pointerId);
+    this.cells.classList.add('tgrid__cells--pulling');
+    this.movePull(event);
+  }
+
+  /** Onde a borda puxada está: o ponteiro, grudado numa batida ouvida por perto (Shift solta). */
+  pullAt(event) {
+    const time = this.timeAt(event.clientX);
+    const pulses = this.data?.showBeats ? this.data.pulses : [];
+    return event.shiftKey ? time : snapToPulse(time, pulses, SNAP_PX / this.pxPerSecond);
+  }
+
+  movePull(event) {
+    const time = this.pullAt(event);
+    const answer = this.onBorder({ ...this.pull, time, squeeze: event.altKey, done: false });
+    if (answer?.measures) {
+      this.drawCells(answer.measures, this.data.statuses);
+      this.select(this.data.selection ?? null);
+    }
+    this.tip.hidden = !answer || (!answer.tip && !answer.error);
+    this.tip.textContent = answer?.error ?? answer?.tip ?? '';
+    this.tip.classList.toggle('tgrid__tip--error', !!answer?.error);
+    this.tip.style.left = `${this.x(time)}px`;
+  }
+
+  /** Solta a borda: `apply` aplica (no lugar de agora), senão desiste e volta como estava. */
+  endPull(event, apply) {
+    const pull = this.pull;
+    this.pull = null;
+    this.tip.hidden = true;
+    this.cells.classList.remove('tgrid__cells--pulling');
+    if (apply) this.onBorder({ ...pull, time: this.pullAt(event), squeeze: event.altKey, done: true });
+    else this.draw();
+  }
+
+  /** O passo de Shift+seta na agulha (s): uns 8 px no zoom de agora, em milésimos. */
+  get fineStep() {
+    return Math.max(0.005, Math.round((8 / this.pxPerSecond) * 1000) / 1000);
+  }
+
+  /** Quantas casas decimais o tempo da agulha merece no zoom de agora (milésimos de 4× em diante). */
+  get decimals() {
+    return this.zoom >= 4 ? 3 : 2;
   }
 
   pressCell(event) {
@@ -367,15 +459,18 @@ export class TempoGrid {
 
   drawRuler() {
     const marks = [];
-    const every = LABEL_EVERY(this.zoom);
-    for (let t = Math.ceil(this.view.from); t <= this.view.to; t++) {
-      const labeled = t % every === 0;
+    // Em décimos de segundo, contados em inteiros (somar 0,1 acumularia erro).
+    const { mark: step, label: every } = RULER(this.zoom);
+    const decimals = every % 10 === 0 ? 0 : 1;
+    for (let d = Math.ceil((this.view.from * 10) / step) * step; d <= this.view.to * 10; d += step) {
+      const t = d / 10;
+      const labeled = d % every === 0;
       const mark = node('span', 'tgrid__mark');
       mark.style.left = `${this.x(t)}px`;
-      mark.style.height = `${labeled ? 12 : 6}px`;
+      mark.style.height = `${labeled ? 12 : d % 10 === 0 ? 8 : 4}px`;
       marks.push(mark);
       if (labeled) {
-        const label = node('span', 'tgrid__label', null, formatClock(t));
+        const label = node('span', 'tgrid__label', null, formatClock(t, decimals));
         label.style.left = `${this.x(t)}px`;
         marks.push(label);
       }
