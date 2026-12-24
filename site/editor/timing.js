@@ -30,6 +30,7 @@ import {
   fitMeter,
   irregularBeats,
   measureCount,
+  meterAt,
   regionsOf,
   repairRange,
   positionInGrid,
@@ -218,7 +219,9 @@ export function measuresOf(timing, doubts = []) {
       rawBpm: bpms[m],
       doubtful: doubtSet.has(m),
       free: free.has(m),
-      meter: changes.get(m) ?? (m === 0 ? timing.timeSignature : null),
+      // Como na leitura da extensão: um livre não tem fórmula; ela vai no primeiro compasso medido
+      // da música e de novo onde muda ou depois de um livre.
+      meter: free.has(m) ? null : changes.get(m) ?? (m === 0 || free.has(m - 1) ? meterAt({ timeSignature: timing.timeSignature, meterChanges }, m) : null),
     });
   }
   return measures;

@@ -215,6 +215,8 @@ test('compasso variável: fórmula onde muda, compassos livres e sem conferênci
   assert.equal(measures[2].beats.length, 3);
   assert.equal(measures[1].beats.length, 2);
   assert.equal(measures[4].free, true);
+  assert.equal(measures[4].meter, null, 'o livre não tem fórmula');
+  assert.equal(measures[5].meter, '3/4', 'ela volta depois do livre');
   assert.equal(measures[4].rawBpm, null);
   assert.equal(measures.length, 1 + 1 + Math.ceil((BEATS.length - 1 - 4) / 3));
   assert.deepEqual(doubtful(variable, model), []);
@@ -247,4 +249,10 @@ test('documento no formato do acervo', () => {
   const later = { title: 'Outra', range: { from: 50, to: 60 }, timing: { ...timing, beats: [51, 52], pickupBeats: 0 } };
   assert.equal(chartDocument('z6nA_gmZcSM', [{ title: 'Ingênuo', range, timing }, later]).songs.length, 2);
   assert.throws(() => chartDocument('z6nA_gmZcSM', [later, { title: 'Ingênuo', range, timing }]), /sobrepõem/);
+});
+
+test('música que começa num compasso livre: a fórmula vai no primeiro compasso medido', () => {
+  const { timing } = placeAndRepair(newModel(bridgeResult()), '2/4');
+  const measures = measuresOf({ ...timing, freeMeasures: [0] }).filter((m) => m.index >= 0);
+  assert.deepEqual(measures.slice(0, 3).map((m) => m.meter), [null, '2/4', null]);
 });

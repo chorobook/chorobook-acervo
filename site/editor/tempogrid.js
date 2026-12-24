@@ -490,6 +490,8 @@ export class TempoGrid {
 
   drawCells(measures, statuses) {
     const cells = [];
+    // A primeira fórmula da música (no compasso 1, ou no primeiro medido se ela começa livre).
+    const firstMeter = measures.find((m) => m.meter)?.index;
     for (const measure of measures) {
       const left = this.x(measure.start);
       const width = (measure.end - measure.start) * this.pxPerSecond - 1;
@@ -518,7 +520,7 @@ export class TempoGrid {
       node('span', 'cell__num', cell, String(measure.index + 1));
       node('span', 'cell__bpm', cell, measure.free ? 'livre' : bpm ? `♩${bpm}` : '');
       const tempo = measure.free ? 'livre' : `♩ ${bpm}`;
-      const meter = measure.meter ? `, ${measure.index === 0 ? 'em' : 'passa a'} ${measure.meter}` : '';
+      const meter = measure.meter ? `, ${measure.index === firstMeter ? 'em' : 'passa a'} ${measure.meter}` : '';
       cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}${pinned ? ', travado' : ''}`);
       cells.push(cell);
     }
