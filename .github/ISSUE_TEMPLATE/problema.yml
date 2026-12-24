@@ -1,0 +1,44 @@
+name: Sugerir ou relatar um problema
+description: Algo não funcionou na extensão, no editor ou no site, ou uma ideia para melhorar.
+title: "Problema: "
+body:
+  - type: markdown
+    attributes:
+      value: Este pedido é público. Não inclua dados pessoais. Se preferir, escreva para chorobook.contact@gmail.com.
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: O que é
+      options:
+        - Um problema
+        - Uma sugestão
+    validations:
+      required: true
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde
+      options:
+        - Na extensão, no YouTube
+        - No editor do acervo
+        - Na página do acervo
+        - Outro lugar
+    validations:
+      required: true
+  - type: textarea
+    id: detalhes
+    attributes:
+      label: Detalhes
+      description: Para um problema, conte o que você fez, o que esperava e o que aconteceu. Uma captura de tela ajuda.
+    validations:
+      required: true
+  - type: input
+    id: video
+    attributes:
+      label: Vídeo (opcional)
+      description: O link do vídeo do YouTube, se o problema foi num vídeo.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão (opcional)
+      description: A versão da extensão e do navegador. O link da extensão já preenche.

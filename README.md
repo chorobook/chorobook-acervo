@@ -6,7 +6,7 @@ Transcrições de choro sincronizadas com vídeos do YouTube, feitas no editor d
 
 ## Enviar ou corrigir
 
-No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml). Quem usa git pode abrir um pull request direto. Sem conta no GitHub, o arquivo pode ir por e-mail para chorobook.contact@gmail.com.
+No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml). Problemas e sugestões sobre a extensão, o editor ou o site vão pelo formulário [sugerir ou relatar um problema](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=problema.yml), que a extensão abre já com a versão preenchida. Quem usa git pode abrir um pull request direto. Sem conta no GitHub, o arquivo pode ir por e-mail para chorobook.contact@gmail.com.
 
 ## Para quem mantém
 
