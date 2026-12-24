@@ -1093,6 +1093,45 @@ function barNode(bar) {
   return cell;
 }
 
+// src/chart/follow.ts
+var EASE = 0.2;
+var MAX_STEP = 0.04;
+var SNAP_PX = 1;
+var NeedleFollow = class {
+  /** Se a rolagem já está presa à agulha (segue exatamente). */
+  locked = true;
+  /**
+   * A rolagem do quadro. `scroll`: a de agora (px); `target`: a que põe a agulha no lugar dela;
+   * `x`: onde está a agulha (px, no conteúdo); `view`: a largura à vista.
+   */
+  step(scroll, target, x, view) {
+    if (x < scroll || x > scroll + view) {
+      this.locked = true;
+      return target;
+    }
+    if (this.locked) {
+      if (Math.abs(target - scroll) <= Math.max(SNAP_PX, view * 0.02)) return target;
+      this.locked = false;
+    }
+    if (target <= scroll) return scroll;
+    const gap = target - scroll;
+    if (gap <= Math.max(SNAP_PX, view * 0.02)) {
+      this.locked = true;
+      return target;
+    }
+    const next = scroll + Math.min(Math.max(gap * EASE, SNAP_PX), view * MAX_STEP);
+    if (target - next <= SNAP_PX) {
+      this.locked = true;
+      return target;
+    }
+    return next;
+  }
+  /** Volta a seguir de vez (ao parar, ou ao redesenhar a faixa). */
+  reset() {
+    this.locked = true;
+  }
+};
+
 // src/reading/strip.ts
 var NEEDLE_AT = 0.3;
 var MIN_LEAD_PX = 120;
@@ -1128,6 +1167,8 @@ var ReadingStrip = class {
   scroll = 0;
   /** Quanto a faixa está deslocada (transform) além da rolagem de verdade, enquanto segue o vídeo. */
   shift = 0;
+  /** Tocando, a faixa vai atrás da agulha sem pulos (veja NeedleFollow). */
+  follower = new NeedleFollow();
   offset = null;
   lit = { measure: null, slot: null };
   /** Os compassos desenhados, na ordem (o índice é o do compasso). */
@@ -1287,8 +1328,9 @@ var ReadingStrip = class {
     if (hold) {
       if (this.shift !== 0) this.scrollTo(Math.round(this.scroll + this.shift));
     } else if (keepInView) {
-      this.shiftBy(target - this.scroll);
+      this.shiftBy(Math.round(this.follower.step(this.scroll + this.shift, target, x, view)) - this.scroll);
     } else {
+      this.follower.reset();
       if (this.shift !== 0) this.scrollTo(Math.round(this.scroll + this.shift));
       if (moved && (x < this.scroll || x > this.scroll + view)) this.scrollTo(Math.round(target));
     }
@@ -6592,6 +6634,7 @@ export {
   CHART_SCHEMA_VERSION,
   INSTRUMENTS,
   LinearView,
+  NeedleFollow,
   OverviewBrowse,
   OverviewSelect,
   OverviewView,
