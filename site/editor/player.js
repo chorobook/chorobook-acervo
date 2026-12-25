@@ -16,6 +16,9 @@ export function embedUrl(videoId, pageOrigin) {
   return `${PLAYER_ORIGIN}/embed/${encodeURIComponent(videoId)}?${params}`;
 }
 
+/** Quanto a posição estimada pode passar do último aviso do player (eles vêm a cada ~250 ms). */
+const MAX_AHEAD_S = 1;
+
 export class Player {
   /**
    * `frameWindow()` devolve o contentWindow do iframe; `onChange` recebe cada mudança de estado.
@@ -32,6 +35,8 @@ export class Player {
     this.ready = false;
     this.state = -1;
     this.time = 0;
+    /** Quando chegou o último `time` (performance.now()), para estimar a posição entre avisos. */
+    this.timeAt = null;
     this.duration = null;
     this.author = '';
     this.title = '';
@@ -63,6 +68,9 @@ export class Player {
   /** Leva a agulha a `seconds`. Num vídeo que ainda não tocou, seekTo dá play: pausa de novo. */
   seek(seconds) {
     this.command('seekTo', [seconds, true]);
+    // A agulha já vai para lá; o aviso do player confirma depois.
+    this.time = seconds;
+    this.timeAt = performance.now();
     if (NOT_STARTED.has(this.state)) this.pause();
   }
 
@@ -74,6 +82,17 @@ export class Player {
   setMuted(muted) {
     this.command(muted ? 'mute' : 'unMute');
     this.muted = muted;
+  }
+
+  /**
+   * A posição agora. O player só avisa a posição a cada ~250 ms; tocando, soma o que o vídeo andou
+   * desde o último aviso (sem isso, a agulha e o metrônomo ficam até um quarto de segundo atrás do
+   * som). Sem aviso há mais de MAX_AHEAD_S, para de somar.
+   */
+  position(now = performance.now()) {
+    if (!this.playing || this.timeAt === null) return this.time;
+    const ahead = Math.min(Math.max(0, (now - this.timeAt) / 1000) * this.rate, MAX_AHEAD_S);
+    return this.duration ? Math.min(this.time + ahead, this.duration) : this.time + ahead;
   }
 
   get playing() {
@@ -93,7 +112,10 @@ export class Player {
     const info = data?.info;
     if ((data?.event === 'infoDelivery' || data?.event === 'initialDelivery') && info && typeof info === 'object') {
       this.ready = true;
-      if (typeof info.currentTime === 'number') this.time = info.currentTime;
+      if (typeof info.currentTime === 'number') {
+        this.time = info.currentTime;
+        this.timeAt = performance.now();
+      }
       if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
       if (typeof info.playbackRate === 'number') this.rate = info.playbackRate;
       if (typeof info.muted === 'boolean') this.muted = info.muted;

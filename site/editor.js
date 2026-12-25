@@ -4,7 +4,7 @@
 //
 // O estado do vídeo aberto fica em `doc`. Mudanças nos tempos passam por `change`, que guarda o
 // estado anterior para desfazer; toda mudança salva o rascunho (`save`) e redesenha (`render`).
-import { findInAcervo, loadAcervoIndex, loadEnvio, loadFromAcervo, songsFromDocument } from './editor/acervo.js';
+import { findInAcervo, loadAcervoIndex, loadEnvio, loadFromAcervo, resumeText, songsFromDocument } from './editor/acervo.js';
 import { Bridge, BridgeError } from './editor/bridge.js';
 import { ChordStrip } from './editor/chordstrip.js';
 import {
@@ -279,7 +279,10 @@ const bridge = new Bridge(frameWindow, {
   onTime: (data) => {
     bridgeTime = { ...data, at: performance.now() };
   },
-  onReady: () => renderExt(),
+  onReady: () => {
+    bridgeLost = false;
+    renderExt();
+  },
 });
 /** Estados anteriores dos tempos, cada um com a música a que pertence: { index, timing, model }. */
 const history = new History();
@@ -594,8 +597,16 @@ async function checkAcervo(videoId, { correct = false } = {}) {
   if (!correct) return;
   if (!acervoEntry) ui.result.textContent = 'Este vídeo ainda não está no acervo: dá para transcrever do zero.';
   // Uma correção já em andamento neste rascunho continua de onde parou.
-  else if (doc.acervoVersion > 0) ui.result.textContent = 'Continuando a correção guardada neste computador. Para recomeçar da versão publicada, use o botão Acervo.';
-  else importFromAcervo();
+  else if (doc.acervoVersion > 0) {
+    const started = doc.acervoVersion;
+    ui.result.textContent = resumeText(started);
+    // A publicada pode ter mudado depois: aí o rascunho fica atrás do que a extensão mostra.
+    loadFromAcervo(videoId)
+      .then((published) => {
+        if (doc?.videoId === videoId && doc.acervoVersion === started) ui.result.textContent = resumeText(started, published.version);
+      })
+      .catch(() => {});
+  } else importFromAcervo();
 }
 
 // A cada carga do iframe: pedir os avisos ao player e procurar a ponte, até responderem.
@@ -805,7 +816,7 @@ function render() {
 
 /** A situação da extensão, em destaque embaixo do vídeo (extstatus.js): procurando, conectada ou sem resposta. */
 function renderExt(missing = false) {
-  const status = extStatus({ connected: bridge.connected, missing, userAgent: navigator.userAgent });
+  const status = extStatus({ connected: bridge.connected, missing, lost: bridgeLost, userAgent: navigator.userAgent });
   ui.ext.className = `ext ext--${status.state}`;
   const title = document.createElement('strong');
   title.className = 'ext__title';
@@ -1136,9 +1147,32 @@ function playerParts() {
 // ---------------------------------------------------------------------------
 // A cada quadro
 
-/** Posição atual do vídeo: a da ponte, interpolada entre avisos; senão, a do player. */
+/**
+ * A ponte avisa a posição a cada 50 ms com o vídeo tocando. Sem aviso por mais que isto, com o vídeo
+ * tocando, ela caiu (a extensão foi atualizada ou recarregada com o editor aberto).
+ */
+const BRIDGE_SILENCE_MS = 1500;
+/** Quando a aba voltou a aparecer: em segundo plano, a ponte para de avisar sem ter caído. */
+let visibleSince = performance.now();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) visibleSince = performance.now();
+});
+let bridgeLost = false;
+
+/** A ponte parou de avisar com o vídeo tocando: volta para o player e avisa que a conexão caiu. */
+function checkBridge(now) {
+  if (!bridgeTime || now - visibleSince < BRIDGE_SILENCE_MS || now - bridgeTime.at < BRIDGE_SILENCE_MS) return;
+  if (bridgeTime.paused && !player.playing) return;
+  bridgeTime = null;
+  bridgeLost = true;
+  bridge.reset();
+  renderExt(true);
+}
+
+/** Posição atual do vídeo: a da ponte, interpolada entre avisos; senão, a do player, também interpolada. */
 function currentTime() {
-  if (!bridgeTime) return player.time;
+  checkBridge(performance.now());
+  if (!bridgeTime) return player.position();
   const { time, paused, rate, at } = bridgeTime;
   return paused ? time : time + ((performance.now() - at) / 1000) * rate;
 }

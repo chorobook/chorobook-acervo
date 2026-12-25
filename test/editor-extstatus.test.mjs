@@ -26,3 +26,11 @@ test('situação: procurando, conectada e sem resposta (com a loja ou com o nave
   assert.match(firefox.text, /Firefox/);
   assert.equal(firefox.store, undefined);
 });
+
+test('conexão caída: pede para recarregar, com o rascunho guardado', () => {
+  const status = extStatus({ connected: false, missing: true, lost: true, userAgent: CHROME });
+  assert.equal(status.title, 'A conexão com a extensão caiu');
+  assert.match(status.text, /Recarregue/);
+  assert.equal(status.reload, true);
+  assert.equal(extStatus({ connected: true, lost: true, userAgent: CHROME }).state, 'ok', 'reconectada, volta ao normal');
+});
