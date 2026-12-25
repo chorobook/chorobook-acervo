@@ -1,9 +1,9 @@
 // O menu do site, o mesmo em todas as páginas: a marca e Acervo, Transcreva, Guia e Relatar um
-// problema. Cada página põe só o lugar dele, <header data-menu="acervo|transcreva|guia|privacidade">,
+// problema. Cada página põe só o lugar dele, <header data-menu="acervo|transcreva|guia|problema|privacidade">,
 // e este módulo preenche. `data-compact`: a versão baixa do editor, onde o que sai da página abre
 // numa aba nova para não perder o vídeo.
 
-export const PROBLEM_URL = 'https://github.com/chorobook/chorobook-acervo/issues/new?template=problema.yml';
+export const PROBLEM_URL = 'problema.html';
 
 /** Os links do menu: { id, label, href, current }. */
 export function menuLinks(current) {
@@ -39,11 +39,11 @@ export function renderMenu(header) {
   const nav = make('nav', 'menu__links');
   nav.setAttribute('aria-label', 'Menu do site');
   for (const link of menuLinks(current)) {
-    const a = make('a', `menu__link${link.id === 'problema' ? ' menu__link--quiet' : ''}`, link.label);
+    const a = make('a', `menu__link${link.id === 'problema' && !link.current ? ' menu__link--quiet' : ''}`, link.label);
     a.href = link.href;
     if (link.current) a.setAttribute('aria-current', 'page');
     // No editor, sair da página perde o vídeo tocando: o resto abre numa aba nova.
-    if ((compact && link.id !== 'transcreva') || link.id === 'problema') Object.assign(a, { target: '_blank', rel: 'noopener' });
+    if (compact && link.id !== 'transcreva') Object.assign(a, { target: '_blank', rel: 'noopener' });
     nav.append(a);
   }
   inner.append(brand, nav);
