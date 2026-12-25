@@ -47,6 +47,8 @@ import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf
 import { listText, namesFromText, performersFromText, performersText } from './editor/performers.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { loadModeration, pendingFor, pendingNote } from './moderation.js';
+import { NewComposerForm } from './editor/newcomposerform.js';
+import { proposalsFor, proposalsText, unlistedNames } from './editor/newcomposers.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
 import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
@@ -371,6 +373,12 @@ const composerField = new ComposerField(
   { chips: byId('r-composers'), input: byId('r-composer'), list: byId('r-composer-list'), ask: byId('r-composer-ask') },
   { onChange: (composers) => updateSong({ composers }) },
 );
+const newComposerForm = new NewComposerForm(byId('r-new-composers'), {
+  onChange: (name, record) => {
+    doc = { ...doc, newComposers: { ...doc.newComposers, [name]: record } };
+    save();
+  },
+});
 /** A lista de compositores do acervo; vazia até chegar (ou se não chegar: os nomes ficam como escritos). */
 let catalog = EMPTY_CATALOG;
 /** O nome e os compositores que o editor tirou do título do vídeo, enquanto ninguém os mudou. */
@@ -512,6 +520,7 @@ function open(videoId, envio = null, { correct = false } = {}) {
     revisers: draft?.revisers ?? [],
     reviser: draft?.reviser ?? '',
     rangesDone: draft?.rangesDone ?? false,
+    newComposers: draft?.newComposers ?? {},
   };
   rview.tried = false;
   view.mode = 'song';
@@ -2227,6 +2236,7 @@ function renderReview() {
   ui.rReviserField.hidden = !correction;
   ui.rCreditNote.hidden = !correction;
   composerField.render(current.composers, catalog, false);
+  newComposerForm.render(unlistedNames([current], catalog), doc.newComposers ?? {});
   renderSuggestions(current);
   ui.rConcludeRow.hidden = done;
   ui.rDone.hidden = !done;
@@ -2556,7 +2566,8 @@ ui.sDownload.addEventListener('click', () => {
   ui.sDownloadNote.textContent = `Baixado: ${sending.fileName}`;
 });
 ui.sOpen.addEventListener('click', () => {
-  const url = issueUrl(sending.document, { notes: [ui.sNotes.value.trim(), checkedNote()].filter(Boolean).join('\n\n'), correction: doc.acervoVersion > 0 });
+  const registered = proposalsText(proposalsFor(unlistedNames(doc.songs, catalog), doc.newComposers ?? {}));
+  const url = issueUrl(sending.document, { notes: [ui.sNotes.value.trim(), checkedNote(), registered].filter(Boolean).join('\n\n'), correction: doc.acervoVersion > 0 });
   window.open(url, '_blank', 'noopener');
 });
 

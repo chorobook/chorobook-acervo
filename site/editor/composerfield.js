@@ -43,6 +43,11 @@ export class ComposerField {
 
   chip(name, disabled) {
     const chip = node('span', 'rcomposer', null, name);
+    // Fora da lista (com a lista carregada): nome novo, cadastrado embaixo do campo.
+    if (this.catalog?.names.length && !resolveName(this.catalog, name).name) {
+      chip.classList.add('rcomposer--new');
+      chip.title = 'Não está na lista do acervo: cadastre embaixo';
+    }
     if (disabled) return chip;
     const remove = node('button', 'rcomposer__remove', chip, '×');
     remove.type = 'button';

@@ -1,6 +1,6 @@
 // A lista de compositores (compositores.json): lê e confere. Usada pelo validador e pelo build.
 import { readFileSync } from 'node:fs';
-import { catalogErrors } from '../site/editor/composers.js';
+import { catalogErrors, normalizeName } from '../site/editor/composers.js';
 
 export const COMPOSERS_FILE = 'compositores.json';
 
@@ -16,4 +16,44 @@ export function readComposers(path = COMPOSERS_FILE) {
   const errors = catalogErrors(data);
   for (const error of errors) console.error(`${path}: ${error}`);
   return errors.length ? null : data;
+}
+
+/** Uma linha da lista, no formato do arquivo: {"name": "X", "aliases": ["Y"]}. */
+const composerLine = ({ name, aliases }) =>
+  `    {"name": ${JSON.stringify(name)}${aliases.length ? `, "aliases": [${aliases.map((alias) => JSON.stringify(alias)).join(', ')}]` : ''}}`;
+
+/**
+ * O texto de compositores.json com os compositores novos de um envio ({ name, aliases }), cada um
+ * na sua linha, na ordem do arquivo. Um nome (ou apelido) que já está na lista fica de fora:
+ * devolve { text, added, skipped: [{ name, as }] }.
+ */
+export function withProposals(text, proposals) {
+  const data = JSON.parse(text);
+  const owner = new Map();
+  for (const { name, aliases = [], fullName } of data.composers) for (const item of [name, ...aliases, fullName].filter(Boolean)) owner.set(normalizeName(item), name);
+  const added = [];
+  const skipped = [];
+  for (const proposal of proposals) {
+    const taken = [proposal.name, ...proposal.aliases].map((item) => owner.get(normalizeName(item))).find(Boolean);
+    if (taken) {
+      skipped.push({ name: proposal.name, as: taken });
+      continue;
+    }
+    for (const item of [proposal.name, ...proposal.aliases]) owner.set(normalizeName(item), proposal.name);
+    added.push({ name: proposal.name, aliases: proposal.aliases });
+  }
+  if (added.length === 0) return { text, added, skipped };
+  const lines = text.split('\n');
+  const open = lines.findIndex((line) => line.trim() === '"composers": [');
+  const close = lines.findIndex((line, index) => index > open && line.trim().startsWith(']'));
+  if (open < 0 || close < 0) throw new Error(`${COMPOSERS_FILE}: não achei a lista "composers".`);
+  const entries = lines.slice(open + 1, close).map((line) => line.replace(/,\s*$/, ''));
+  for (const composer of added) {
+    const line = composerLine(composer);
+    // A mesma ordem do arquivo (a dos códigos das letras: os acentuados no fim).
+    const at = entries.findIndex((entry) => JSON.parse(entry).name > composer.name);
+    entries.splice(at < 0 ? entries.length : at, 0, line);
+  }
+  const body = entries.map((entry, index) => (index < entries.length - 1 ? `${entry},` : entry));
+  return { text: [...lines.slice(0, open + 1), ...body, ...lines.slice(close)].join('\n'), added, skipped };
 }

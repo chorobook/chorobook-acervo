@@ -17,6 +17,8 @@
 import { appendFileSync } from 'node:fs';
 import { chartChanges, changesText } from './changes.mjs';
 import { checkChart } from './charts.mjs';
+import { COMPOSERS_FILE, withProposals } from './composers.mjs';
+import { parseProposals } from '../site/editor/newcomposers.js';
 import { checkCredit, creditNote, EMPTY_PEOPLE, peopleErrors, PEOPLE_FILE } from './people.mjs';
 import { creditText } from './vendor/chart.mjs';
 
@@ -63,15 +65,34 @@ export function versionWarning(published, document) {
   ];
 }
 
+/**
+ * O que o envio cadastrou de compositores novos ({ added, skipped } de withProposals, com o link de
+ * referência), em linhas para o comentário e o PR; [] sem cadastro.
+ */
+export function composersText(composers) {
+  if (!composers || (composers.added.length === 0 && composers.skipped.length === 0)) return [];
+  const added = composers.added.map(({ name, aliases, link }) =>
+    [`- ${name}`, aliases.length ? ` (outras grafias: ${aliases.join('; ')})` : '', link ? ` · referência: ${link}` : ' · sem link de referência'].join(''),
+  );
+  const skipped = composers.skipped.map(({ name, as }) => `- ${name}: já está na lista${as === name ? '' : ` como ${as}`}; ficou de fora.`);
+  return [
+    `**Compositores novos:** ${composers.added.length ? `entram em \`${COMPOSERS_FILE}\` neste PR. Confira o nome e a referência antes do merge.` : 'nenhum entrou.'}`,
+    ...added,
+    ...skipped,
+  ];
+}
+
 /** O comentário do robô: o que aconteceu e o que fazer. */
 export function commentFor(result) {
   const lines = [MARKER];
   if (result.kind === 'ok') {
-    const { document, issue, pull, changes = null, credit = null, warning = [] } = result;
+    const { document, issue, pull, changes = null, credit = null, warning = [], composers = null } = result;
+    const registered = composersText(composers);
     lines.push(
       `Arquivo recebido e válido: **${songsText(document)}**, ${creditText(document)}, versão ${document.version}.`,
       '',
       ...warning.flatMap((line) => [line, '']),
+      ...(registered.length ? [...registered, ''] : []),
       ...creditNote(credit).flatMap((line) => [line, '']),
       ...changesText(changes),
       '',
@@ -147,13 +168,14 @@ async function putFile(api, branch, path, text, message) {
  * Põe o arquivo no branch do envio (refeito a partir da main), com a lista de quem transcreve quando
  * o envio registra alguém, e abre o PR se ainda não houver.
  */
-async function publishBranch(api, repo, issue, document, text, changes = null, people = null, warning = []) {
+async function publishBranch(api, repo, issue, document, text, { changes = null, people = null, warning = [], composers = null, composersFile = null } = {}) {
   const branch = branchOf(issue);
   const main = await api('GET', '/git/ref/heads/main');
   const existing = await api('GET', `/git/ref/heads/${branch}`);
   if (existing) await api('PATCH', `/git/refs/heads/${branch}`, { sha: main.object.sha, force: true });
   else await api('POST', '/git/refs', { ref: `refs/heads/${branch}`, sha: main.object.sha });
   await putFile(api, branch, `charts/${document.videoId}.chart.json`, text, `Envio #${issue}: ${songsText(document)}`);
+  if (composersFile) await putFile(api, branch, COMPOSERS_FILE, composersFile, `Envio #${issue}: compositores novos`);
   if (people) await putFile(api, branch, PEOPLE_FILE, `${JSON.stringify({ ...EMPTY_PEOPLE, people }, null, 2)}\n`, `Envio #${issue}: crédito fixo de quem enviou`);
   const [owner] = repo.split('/');
   const title = `Envio #${issue}${changes?.dataOnly ? ' (só dados)' : ''}: ${songsText(document)}`;
@@ -161,6 +183,7 @@ async function publishBranch(api, repo, issue, document, text, changes = null, p
     `Transcrição enviada na issue #${issue} (${creditText(document)}).`,
     '',
     ...warning.flatMap((line) => [line, '']),
+    ...(composersText(composers).length ? [...composersText(composers), ''] : []),
     ...changesText(changes),
     '',
     `[Avaliar no editor](${reviewUrl(document.videoId, issue)}). Os testes do acervo rodam neste branch (verificação Acervo). O merge publica; fechar recusa.`,
@@ -208,8 +231,26 @@ export async function handle({ issue, author, body }, { api, repo, fetchImpl = f
   }
   const changes = chartChanges(published, document);
   const warning = versionWarning(published, document);
-  const pull = await publishBranch(api, repo, issue, document, text, changes, people, warning);
-  return finish(api, issue, { kind: 'ok', document, issue, pull, changes, credit, warning });
+  const { composers, composersFile } = await newComposers(api, body);
+  const pull = await publishBranch(api, repo, issue, document, text, { changes, people, warning, composers, composersFile });
+  return finish(api, issue, { kind: 'ok', document, issue, pull, changes, credit, warning, composers });
+}
+
+/**
+ * Os compositores que o envio cadastrou (o bloco das Observações): o texto novo de compositores.json
+ * (null se nada entra) e o resumo para o comentário. Sem cadastro, ou sem a lista na main, nada muda.
+ */
+async function newComposers(api, body) {
+  const proposals = parseProposals(body);
+  if (proposals.length === 0) return { composers: null, composersFile: null };
+  const current = await readText(api, COMPOSERS_FILE);
+  if (current === null) return { composers: null, composersFile: null };
+  const { text, added, skipped } = withProposals(current, proposals);
+  const linkOf = (name) => proposals.find((item) => item.name === name)?.link ?? '';
+  return {
+    composers: { added: added.map((item) => ({ ...item, link: linkOf(item.name) })), skipped },
+    composersFile: added.length ? text : null,
+  };
 }
 
 /** A lista de quem transcreve na main ([] se não houver ou não der para ler). */
@@ -221,6 +262,12 @@ async function readPeopleFrom(api) {
 /** A transcrição publicada do vídeo (na main), ou null se não houver ou não der para ler. */
 async function publishedChart(api, videoId) {
   return readJson(api, `charts/${videoId}.chart.json`);
+}
+
+/** Um arquivo de texto da main, ou null. */
+async function readText(api, path) {
+  const file = await api('GET', `/contents/${path}?ref=main`);
+  return typeof file?.content === 'string' ? Buffer.from(file.content, 'base64').toString('utf8') : null;
 }
 
 /** Um JSON da main, ou null. */
