@@ -160,7 +160,6 @@ async function showFeatured() {
   const featured = buildFeatured(charts, items);
   byId('featured').replaceChildren(...featured.map((item, i) => card(item, i === 0)));
   byId('destaques').hidden = featured.length === 0;
-  byId('nav-featured').hidden = featured.length === 0;
 }
 
 // --- Novidades -----------------------------------------------------------------
