@@ -50,14 +50,28 @@ export const branchOf = (issue) => `envio/${issue}`;
 export const reviewUrl = (videoId, issue) => `${SITE}/editor.html?v=${encodeURIComponent(videoId)}&envio=${issue}`;
 const songsText = (document) => document.songs.map((song) => song.title).join(', ');
 
+/**
+ * O aviso de versão: o editor numera o envio como a versão publicada de onde partiu mais um. Se o
+ * acervo já tem essa versão ou uma mais nova, a publicada mudou depois que o envio começou (ou o
+ * envio partiu do zero num vídeo que já estava no acervo): o merge desfaria o que entrou depois.
+ * Devolve as linhas do aviso, ou [] se está em dia.
+ */
+export function versionWarning(published, document) {
+  if (!published || document.version > published.version) return [];
+  return [
+    `⚠️ **Versão desatualizada:** este envio é a versão ${document.version}, mas o acervo já publicou a versão ${published.version}. Ele partiu de uma versão anterior (ou do zero) e pode desfazer o que entrou depois. Antes do merge, compare as mudanças abaixo com a versão publicada; se preciso, peça um novo envio feito a partir dela.`,
+  ];
+}
+
 /** O comentário do robô: o que aconteceu e o que fazer. */
 export function commentFor(result) {
   const lines = [MARKER];
   if (result.kind === 'ok') {
-    const { document, issue, pull, changes = null, credit = null } = result;
+    const { document, issue, pull, changes = null, credit = null, warning = [] } = result;
     lines.push(
       `Arquivo recebido e válido: **${songsText(document)}**, ${creditText(document)}, versão ${document.version}.`,
       '',
+      ...warning.flatMap((line) => [line, '']),
       ...creditNote(credit).flatMap((line) => [line, '']),
       ...changesText(changes),
       '',
@@ -133,7 +147,7 @@ async function putFile(api, branch, path, text, message) {
  * Põe o arquivo no branch do envio (refeito a partir da main), com a lista de quem transcreve quando
  * o envio registra alguém, e abre o PR se ainda não houver.
  */
-async function publishBranch(api, repo, issue, document, text, changes = null, people = null) {
+async function publishBranch(api, repo, issue, document, text, changes = null, people = null, warning = []) {
   const branch = branchOf(issue);
   const main = await api('GET', '/git/ref/heads/main');
   const existing = await api('GET', `/git/ref/heads/${branch}`);
@@ -146,6 +160,7 @@ async function publishBranch(api, repo, issue, document, text, changes = null, p
   const body = [
     `Transcrição enviada na issue #${issue} (${creditText(document)}).`,
     '',
+    ...warning.flatMap((line) => [line, '']),
     ...changesText(changes),
     '',
     `[Avaliar no editor](${reviewUrl(document.videoId, issue)}). Os testes do acervo rodam neste branch (verificação Acervo). O merge publica; fechar recusa.`,
@@ -192,8 +207,9 @@ export async function handle({ issue, author, body }, { api, repo, fetchImpl = f
     text = `${JSON.stringify({ ...JSON.parse(text), transcriber, ...(revisers && { revisers }) }, null, 2)}\n`;
   }
   const changes = chartChanges(published, document);
-  const pull = await publishBranch(api, repo, issue, document, text, changes, people);
-  return finish(api, issue, { kind: 'ok', document, issue, pull, changes, credit });
+  const warning = versionWarning(published, document);
+  const pull = await publishBranch(api, repo, issue, document, text, changes, people, warning);
+  return finish(api, issue, { kind: 'ok', document, issue, pull, changes, credit, warning });
 }
 
 /** A lista de quem transcreve na main ([] se não houver ou não der para ler). */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { attachmentUrls, checkUpload, commentFor, handle, MAX_OPEN, readIssue, reviewUrl } from '../scripts/envio.mjs';
+import { attachmentUrls, checkUpload, commentFor, handle, MAX_OPEN, readIssue, reviewUrl, versionWarning } from '../scripts/envio.mjs';
 
 const CHART = readFileSync('charts/z6nA_gmZcSM.chart.json', 'utf8');
 const FILE = 'https://github.com/user-attachments/files/123/ingenuo.z6nA_gmZcSM.chart.json';
@@ -138,3 +138,24 @@ test('envio de conta registrada: o arquivo vai com o nome registrado', async () 
   assert.deepEqual(sent.songs, JSON.parse(CHART).songs);
   assert.match(calls.find(([m, p]) => m === 'POST' && p === '/issues/7/comments')[2].body, /veio como "chorobook" e ficou \*\*Ana Souza\*\*/);
 });
+
+test('envio de versão desatualizada: o PR e o comentário avisam que a publicada mudou', async () => {
+  const published = JSON.parse(CHART);
+  assert.deepEqual(versionWarning(null, { version: 1 }), [], 'vídeo novo');
+  assert.deepEqual(versionWarning(published, { version: published.version + 1 }), [], 'partiu da publicada');
+  assert.equal(versionWarning(published, { version: published.version }).length, 1);
+
+  // Partiu de uma versão anterior: o número dele não passa o da publicada.
+  const sent = { ...published, version: published.version };
+  sent.songs = published.songs.map((song) => ({ ...song, key: 'G' }));
+  const { api, calls } = fakeApi({
+    'GET /contents/charts/z6nA_gmZcSM.chart.json?ref=main': { content: Buffer.from(CHART).toString('base64') },
+    'GET /git/ref/heads/main': { object: { sha: 'abc' } },
+    'POST /pulls': { number: 43 },
+  });
+  assert.equal(await handle({ issue: 8, author: 'ana', body: BODY }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(JSON.stringify(sent, null, 2)) }), 'ok');
+  const warning = new RegExp(`Versão desatualizada:\\*\\* este envio é a versão ${sent.version}, mas o acervo já publicou a versão ${published.version}`);
+  assert.match(calls.find(([m, p]) => m === 'POST' && p === '/pulls')[2].body, warning);
+  assert.match(calls.find(([m, p]) => m === 'POST' && p === '/issues/8/comments')[2].body, warning);
+});
+
