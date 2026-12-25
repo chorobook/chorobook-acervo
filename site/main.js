@@ -33,9 +33,12 @@ function videoHref(chart) {
   return `https://www.youtube.com/watch?v=${encodeURIComponent(chart.videoId)}${at}`;
 }
 
+/** Link para o vídeo, numa aba nova: o acervo fica aberto para escolher a próxima música. */
 function videoLink(chart, className, text) {
   const link = el('a', className, text);
   link.href = videoHref(chart);
+  link.target = '_blank';
+  link.rel = 'noopener';
   return link;
 }
 
