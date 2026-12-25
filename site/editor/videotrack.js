@@ -2,22 +2,16 @@
 // bordas para ajustar o trecho; clicar noutra passa a editar ela; arrastar num espaço vazio marca uma
 // música nova; clicar no resto põe a agulha.
 //
-// Com régua e zoom, para acertar as pontas: a escala é uma janela do vídeo (1×: o vídeo todo), que se
-// aproxima pelos botões ou com Ctrl+roda (no ponteiro) e anda de lado com Shift+roda ou o trackpad. A
-// onda do som de cada música calculada (a mesma da régua do player) aparece dentro dela.
+// Com régua e zoom, para acertar as pontas: a escala é uma janela do vídeo, a do zoom da régua de
+// tempo (RulerZoom, da extensão: botões, Ctrl+roda no ponteiro, Shift+roda de lado). A onda do som de
+// cada música calculada (a mesma da régua do player) aparece dentro dela.
 
-import { paintWave } from '../vendor/chorobook.js';
+import { paintWave, RulerZoom } from '../vendor/chorobook.js';
 import { formatClock } from './clock.js';
-import { icon } from './icons.js';
 import { gapsOf, limitsOf, MIN_SONG_SECONDS } from './songs.js';
 
 /** Passos possíveis entre as marcas de tempo da régua (segundos). */
 const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
-/** Os zooms possíveis e a menor janela (s): perto disso, um pixel vale uns 5 ms. */
-const ZOOMS = [1, 2, 4, 8, 16, 32, 64];
-const MIN_VIEW_SECONDS = 6;
-/** Quanto de roda (com Ctrl) vale um passo de zoom, como na régua de Tempo. */
-const WHEEL_PER_ZOOM = 60;
 /** Marcas que cabem, no máximo, na largura da faixa. */
 const MAX_TICKS = 12;
 /** Quanto o ponteiro precisa andar para um clique virar arraste (px). */
@@ -48,11 +42,9 @@ export class VideoTrack {
     this.songs = [];
     this.segments = [];
     this.current = 0;
-    this.zoom = 1;
-    this.view = { from: 0, to: 0 };
     this.waves = [];
     this.time = 0;
-    this.wheel = 0;
+    this.zoom = new RulerZoom({ label: 'Régua', onChange: () => this.redraw(), anchor: () => this.time });
     el('vtrack__gap', root);
     this.layer = el('vtrack__songs', root);
     this.wave = document.createElement('canvas');
@@ -73,8 +65,8 @@ export class VideoTrack {
     root.addEventListener('pointermove', (event) => this.move(event));
     root.addEventListener('pointerup', (event) => this.up(event));
     root.addEventListener('pointercancel', () => this.cancel());
-    root.addEventListener('wheel', (event) => this.onWheel(event), { passive: false });
-    if (controls) this.buildZoom(controls);
+    this.zoom.attach(root, (clientX) => this.timeAt(clientX));
+    controls?.append(this.zoom.element);
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.paintWave()).observe(root);
   }
 
@@ -83,79 +75,9 @@ export class VideoTrack {
     return length > 0 ? ((time - this.view.from) / length) * 100 : 0;
   }
 
-  buildZoom(parent) {
-    const box = el('vtrack__zoom', parent);
-    const button = (name, label, step) => {
-      const node = document.createElement('button');
-      node.type = 'button';
-      node.className = 'sq sq--small';
-      node.setAttribute('aria-label', label);
-      node.title = `${label} (Ctrl+roda sobre a faixa; Shift+roda anda de lado)`;
-      node.append(icon(name, 16));
-      node.addEventListener('click', () => this.setZoom(step));
-      box.append(node);
-      return node;
-    };
-    el('vtrack__zoom-label', box).textContent = 'Régua';
-    this.zoomOut = button('minus', 'Menos zoom', -1);
-    this.zoomText = el('vtrack__zoom-text', box);
-    this.zoomText.setAttribute('aria-live', 'polite');
-    this.zoomIn = button('plus', 'Mais zoom', 1);
-    this.showZoom();
-  }
-
-  /** Os zooms que cabem neste vídeo (a janela não fica menor que MIN_VIEW_SECONDS). */
-  get zooms() {
-    return ZOOMS.filter((z) => z === 1 || this.duration / z >= MIN_VIEW_SECONDS);
-  }
-
-  showZoom() {
-    if (!this.zoomText) return;
-    this.zoomText.textContent = `${this.zoom}×`;
-    this.zoomOut.disabled = this.zoom === 1;
-    this.zoomIn.disabled = this.zoom === this.zooms.at(-1) || this.duration <= 0;
-  }
-
-  /**
-   * Um passo de zoom (`direction`: 1 aproxima, −1 afasta), mantendo parado o instante sob `clientX`;
-   * pelos botões, a agulha (se estiver à vista) ou o meio da janela.
-   */
-  setZoom(direction, clientX = null) {
-    const zooms = this.zooms;
-    const next = zooms[Math.max(0, Math.min(zooms.length - 1, zooms.indexOf(this.zoom) + direction))];
-    if (next === this.zoom || this.duration <= 0) return;
-    const { from, to } = this.view;
-    const anchor = clientX !== null ? this.timeAt(clientX) : this.time >= from && this.time <= to ? this.time : (from + to) / 2;
-    const share = (anchor - from) / (to - from || 1);
-    this.zoom = next;
-    const length = this.duration / next;
-    this.moveView(anchor - share * length, length);
-  }
-
-  /** A janela de `length` segundos a partir de `from`, sem sair do vídeo. */
-  moveView(from, length = this.view.to - this.view.from) {
-    const start = Math.max(0, Math.min(this.duration - length, from));
-    this.view = { from: start, to: start + length };
-    this.redraw();
-  }
-
-  onWheel(event) {
-    if (this.duration <= 0) return;
-    if (event.ctrlKey) {
-      event.preventDefault();
-      this.wheel += event.deltaY;
-      if (Math.abs(this.wheel) < WHEEL_PER_ZOOM) return;
-      const direction = this.wheel < 0 ? 1 : -1;
-      this.wheel = 0;
-      this.setZoom(direction, event.clientX);
-      return;
-    }
-    // De lado: o trackpad (deltaX) ou Shift+roda, só com zoom (a 1× não há para onde andar).
-    const sideways = event.shiftKey ? event.deltaY || event.deltaX : event.deltaX;
-    if (this.zoom === 1 || !sideways || Math.abs(sideways) < Math.abs(event.shiftKey ? 0 : event.deltaY)) return;
-    event.preventDefault();
-    const length = this.view.to - this.view.from;
-    this.moveView(this.view.from + (sideways / (this.root.clientWidth || 1)) * length);
+  /** A parte do vídeo à vista (a janela do zoom). */
+  get view() {
+    return this.zoom.view;
   }
 
   /** Tudo o que depende da escala, de novo. */
@@ -166,7 +88,6 @@ export class VideoTrack {
     if (this.loop) this.setLoop(this.loop, this.loopLine.classList.contains('vtrack__loop--on'));
     this.follow(this.time);
     this.paintWave();
-    this.showZoom();
   }
 
   paintWave() {
@@ -193,13 +114,9 @@ export class VideoTrack {
     this.locked = locked;
     this.root.classList.toggle('vtrack--locked', locked);
     this.waves = waves;
-    const resized = duration !== this.duration;
-    if (resized) {
-      // Outro vídeo (ou a duração chegou): volta ao vídeo todo.
-      this.duration = duration;
-      this.zoom = 1;
-      this.view = { from: 0, to: duration };
-    }
+    this.duration = duration;
+    // Outro vídeo (ou a duração chegou): o zoom volta ao vídeo todo.
+    const resized = this.zoom.setSpan({ from: 0, to: duration });
     this.songs = songs;
     this.current = current;
     this.segments = songs.map(({ range, label }, index) => {

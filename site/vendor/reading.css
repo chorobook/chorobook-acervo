@@ -1320,6 +1320,45 @@
   transform: translate(-50%, -50%);
 }
 
+.cby-ruler__loop--cut-from .cby-handle--from,
+.cby-ruler__loop--cut-to .cby-handle--to {
+  display: none;
+}
+
+/* O zoom da régua (RulerZoom): − N× +, onde quem usa puser */
+.cby-zoom {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.cby-zoom__label {
+  font-weight: 700;
+}
+
+.cby-zoom__text {
+  min-width: 30px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cby-zoom__button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cby-zoom__button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .cby-ruler--dragging,
 .cby-ruler--dragging * {
   cursor: ew-resize;

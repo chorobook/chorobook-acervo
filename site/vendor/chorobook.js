@@ -6826,6 +6826,113 @@ function loopLabel(loop, spans, grid) {
   return `${clockText(loop.from)}–${clockText(loop.to)}`;
 }
 
+// src/reading/rulerzoom.ts
+var ZOOMS = [1, 2, 4, 8, 16, 32, 64];
+var MIN_VIEW_SECONDS = 6;
+var WHEEL_PER_ZOOM = 60;
+var RulerZoom = class {
+  constructor(options) {
+    this.options = options;
+    if (options.label) el("span", "cby-zoom__label", options.label, this.element);
+    this.out = this.button("−", "Menos zoom", -1);
+    this.text = el("span", "cby-zoom__text", "1×", this.element);
+    this.text.setAttribute("aria-live", "polite");
+    this.in = this.button("+", "Mais zoom", 1);
+    this.show();
+  }
+  /** Os botões − N× +, para pôr onde couber (o cabeçalho da faixa, o player). */
+  element = el("span", "cby-zoom");
+  out;
+  text;
+  in;
+  span = { from: 0, to: 0 };
+  window = { from: 0, to: 0 };
+  zoom = 1;
+  wheelSum = 0;
+  button(glyph, label, direction) {
+    const node2 = el("button", "cby-zoom__button", glyph, this.element);
+    node2.type = "button";
+    node2.setAttribute("aria-label", label);
+    node2.title = `${label} (Ctrl+roda sobre a régua; Shift+roda anda de lado)`;
+    node2.addEventListener("click", () => this.step(direction));
+    return node2;
+  }
+  /** A parte de `span` à vista. */
+  get view() {
+    return this.window;
+  }
+  get level() {
+    return this.zoom;
+  }
+  /** A escala inteira; se mudou, volta a 1×. Devolve se mudou. */
+  setSpan(span) {
+    if (span.from === this.span.from && span.to === this.span.to) return false;
+    this.span = { from: span.from, to: span.to };
+    this.window = { ...this.span };
+    this.zoom = 1;
+    this.show();
+    return true;
+  }
+  get length() {
+    return this.span.to - this.span.from;
+  }
+  /** Os zooms que cabem nesta escala. */
+  get zooms() {
+    return ZOOMS.filter((z) => z === 1 || this.length / z >= MIN_VIEW_SECONDS);
+  }
+  /** Um passo (1 aproxima, −1 afasta), com o instante `anchor` parado no mesmo lugar da tela. */
+  step(direction, anchor = null) {
+    const zooms = this.zooms;
+    const next = zooms[Math.max(0, Math.min(zooms.length - 1, zooms.indexOf(this.zoom) + direction))];
+    if (next === this.zoom || this.length <= 0) return;
+    const { from, to } = this.window;
+    const kept = this.options.anchor?.() ?? null;
+    const at = anchor ?? (kept !== null && kept >= from && kept <= to ? kept : (from + to) / 2);
+    const share = (at - from) / (to - from || 1);
+    this.zoom = next;
+    const length = this.length / next;
+    this.move(at - share * length, length);
+  }
+  /** Anda `seconds` de lado (só com zoom). */
+  pan(seconds) {
+    if (this.zoom === 1) return;
+    this.move(this.window.from + seconds);
+  }
+  move(from, length = this.window.to - this.window.from) {
+    const start = Math.max(this.span.from, Math.min(this.span.to - length, from));
+    this.window = { from: start, to: start + length };
+    this.show();
+    this.options.onChange();
+  }
+  /**
+   * A roda sobre a régua (`target`): Ctrl aproxima no ponteiro; Shift+roda ou o trackpad de lado anda.
+   * `timeAt` converte o x da tela no instante da régua.
+   */
+  attach(target, timeAt) {
+    target.addEventListener("wheel", (event) => {
+      if (this.length <= 0) return;
+      if (event.ctrlKey) {
+        event.preventDefault();
+        this.wheelSum += event.deltaY;
+        if (Math.abs(this.wheelSum) < WHEEL_PER_ZOOM) return;
+        const direction = this.wheelSum < 0 ? 1 : -1;
+        this.wheelSum = 0;
+        this.step(direction, timeAt(event.clientX));
+        return;
+      }
+      const sideways = event.shiftKey ? event.deltaY || event.deltaX : event.deltaX;
+      if (this.zoom === 1 || !sideways || !event.shiftKey && Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
+      event.preventDefault();
+      this.pan(sideways / (target.clientWidth || 1) * (this.window.to - this.window.from));
+    }, { passive: false });
+  }
+  show() {
+    this.text.textContent = `${this.zoom}×`;
+    this.out.disabled = this.zoom === 1;
+    this.in.disabled = this.length <= 0 || this.zoom === this.zooms.at(-1);
+  }
+};
+
 // src/reading/timeruler.ts
 var TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
 var TICK_MIN_PX = 64;
@@ -6836,6 +6943,8 @@ var TimeRuler = class {
   constructor(handlers, options = {}) {
     this.handlers = handlers;
     this.element.classList.toggle("cby-ruler--lens-below", options.lens === "below");
+    this.zoom = options.zoom ? new RulerZoom({ label: "Régua", onChange: () => this.redraw(), anchor: () => this.time }) : null;
+    this.zoom?.attach(this.track, (x) => this.timeAt(x));
     this.lens.hidden = true;
     this.loop.hidden = true;
     this.badge.hidden = true;
@@ -6882,23 +6991,36 @@ var TimeRuler = class {
   shownParts = "";
   shownLayers = "";
   shownWave = "";
+  time = 0;
+  /** O zoom, se a régua tem (os botões em `zoom.element`, para pôr onde couber). */
+  zoom;
   render(view) {
     this.view = view;
+    this.zoom?.setSpan(view.span);
     this.element.classList.toggle("cby-ruler--edit", view.editable);
+    this.redraw();
+  }
+  /** Tudo o que depende da escala (cada desenho se pula se nada dele mudou). */
+  redraw() {
     this.drawTicks();
     this.drawParts();
     this.drawLayers();
     this.drawWave();
-    if (!this.drag?.moved) this.drawLoop(view.loop);
+    this.drawLoop(this.drag?.moved ? this.drag.range : this.view.loop);
+    this.follow(this.time, this.badge.hidden ? null : this.badge.textContent);
   }
   /** A agulha (a cada quadro) e, se houver, a etiqueta junto dela (o acorde da vez). */
   follow(time, badge = null) {
+    this.time = time;
+    const { from, to } = this.scale;
+    const out = time < from || time > to;
+    if (this.needle.hidden !== out) this.needle.hidden = out;
     const left = `${this.percent(time)}%`;
     if (this.needle.style.left !== left) {
       this.needle.style.left = left;
       this.badge.style.left = left;
     }
-    const hide = !badge;
+    const hide = !badge || out;
     if (this.badge.hidden !== hide) this.badge.hidden = hide;
     if (badge && this.badge.textContent !== badge) this.badge.textContent = badge;
   }
@@ -6907,15 +7029,19 @@ var TimeRuler = class {
     return this.drag?.moved ?? false;
   }
   // --- desenho
+  /** A parte da escala à vista: a janela do zoom, ou `span` todo. */
+  get scale() {
+    return this.zoom ? this.zoom.view : this.view.span;
+  }
   get length() {
-    return this.view.span.to - this.view.span.from;
+    return this.scale.to - this.scale.from;
   }
   percent(time) {
     const length = this.length;
-    return length > 0 ? Math.min(100, Math.max(0, (time - this.view.span.from) / length * 100)) : 0;
+    return length > 0 ? Math.min(100, Math.max(0, (time - this.scale.from) / length * 100)) : 0;
   }
   drawTicks() {
-    const { span } = this.view;
+    const span = this.scale;
     const length = this.length;
     const width = this.track.clientWidth;
     const key = `${span.from}|${span.to}|${width}`;
@@ -6925,7 +7051,7 @@ var TimeRuler = class {
     this.ticks.replaceChildren(...tickNodes(span.from, span.to, step, step / 5, (t) => this.percent(t)));
   }
   drawParts() {
-    const key = this.view.parts.map((p) => `${p.label}:${p.from.toFixed(2)}-${p.to.toFixed(2)}`).join() + `|${this.view.span.from}|${this.view.span.to}`;
+    const key = this.view.parts.map((p) => `${p.label}:${p.from.toFixed(2)}-${p.to.toFixed(2)}`).join() + `|${this.scale.from}|${this.scale.to}`;
     if (key === this.shownParts) return;
     this.shownParts = key;
     this.parts.replaceChildren(...this.view.parts.map((part) => {
@@ -6938,7 +7064,8 @@ var TimeRuler = class {
   }
   /** Os intervalos com nome, as marcas e a folga apagada: refeitos só quando mudam. */
   drawLayers() {
-    const { ranges = [], marks = [], dim = null, span } = this.view;
+    const { ranges = [], marks = [], dim = null } = this.view;
+    const span = this.scale;
     const key = JSON.stringify([ranges, marks.length, marks[0], marks.at(-1), dim, span]);
     if (key === this.shownLayers) return;
     this.shownLayers = key;
@@ -6965,7 +7092,8 @@ var TimeRuler = class {
   }
   /** A onda na escala da régua: refeita quando muda a escala, a largura ou a onda. */
   drawWave() {
-    const { waves = [], span } = this.view;
+    const { waves = [] } = this.view;
+    const span = this.scale;
     const key = `${span.from}|${span.to}|${this.track.clientWidth}|${waves.map((w) => `${w.start}:${w.peaks.length}`).join()}`;
     if (key === this.shownWave) return;
     this.shownWave = key;
@@ -6977,6 +7105,8 @@ var TimeRuler = class {
     if (!range) return;
     this.loop.style.left = `${this.percent(range.from)}%`;
     this.loop.style.width = `${this.percent(range.to) - this.percent(range.from)}%`;
+    this.loop.classList.toggle("cby-ruler__loop--cut-from", range.from < this.scale.from);
+    this.loop.classList.toggle("cby-ruler__loop--cut-to", range.to > this.scale.to);
     this.loop.classList.toggle("cby-ruler__loop--on", this.view.loopOn || this.dragging);
     this.loop.classList.toggle("cby-ruler__loop--drag", this.dragging);
     this.loop.title = this.view.editable ? `${clockText(range.from)}–${clockText(range.to)}: duplo clique apaga` : "";
@@ -7010,7 +7140,7 @@ var TimeRuler = class {
   // --- gestos
   timeAt(clientX) {
     const box = this.track.getBoundingClientRect();
-    const { span } = this.view;
+    const span = this.scale;
     if (box.width <= 0) return span.from;
     return Math.min(Math.max(span.from, span.from + (clientX - box.left) / box.width * this.length), span.to);
   }
@@ -7120,6 +7250,7 @@ export {
   RangeOutline,
   ReadingSheet,
   ReadingStrip,
+  RulerZoom,
   TIME_SIGNATURES,
   TRACK_INSTRUMENTS,
   TimeRuler,

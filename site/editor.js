@@ -964,7 +964,7 @@ function renderSong() {
   });
   ui.vtrackHint.textContent = rangesDone()
     ? 'Clique numa música para editá-la; clique fora delas para levar o vídeo até lá.'
-    : 'Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la. Ctrl + roda aproxima; Shift + roda anda pela faixa.';
+    : 'Alças ajustam a música; arrastar no vazio marca outra; clique noutra para editá-la. Ctrl + roda: zoom.';
   ui.songNum.textContent = String(doc.current + 1);
   if (document.activeElement !== ui.title) ui.title.value = current.title;
   ui.title.placeholder = nameOf(doc.current);

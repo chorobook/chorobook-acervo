@@ -1139,23 +1139,18 @@ input:focus-visible,
   display: none;
 }
 
-/* O zoom da faixa, no cabeçalho dela, como o da régua de Tempo */
-.vtrack__zoom {
+/* O zoom da régua (RulerZoom, da extensão) no cabeçalho da faixa: à direita, com os botões do editor */
+.track-head .cby-zoom {
   margin-left: auto;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 13px;
+  align-self: center;
 }
 
-.vtrack__zoom-label {
-  font-weight: 700;
-}
-
-.vtrack__zoom-text {
-  min-width: 30px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.cby-zoom__button {
+  width: 32px;
+  height: 30px;
+  border-color: var(--edge);
+  background: var(--raised);
+  font-size: 16px;
 }
 
 .vtrack__tick {
