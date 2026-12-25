@@ -4,7 +4,8 @@
 //
 // O estado do vídeo aberto fica em `doc`. Mudanças nos tempos passam por `change`, que guarda o
 // estado anterior para desfazer; toda mudança salva o rascunho (`save`) e redesenha (`render`).
-import { findInAcervo, loadAcervoIndex, loadEnvio, loadFromAcervo, resumeText, songsFromDocument } from './editor/acervo.js';
+import { findInAcervo, loadAcervoIndex, loadEnvio, loadFromAcervo, loadWaves, resumeText, songsFromDocument } from './editor/acervo.js';
+import { exportText } from './editor/waves.js';
 import { Bridge, BridgeError } from './editor/bridge.js';
 import { ChordStrip } from './editor/chordstrip.js';
 import {
@@ -101,7 +102,7 @@ import {
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
-import { creditText, decodeWave, inLoop, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+import { creditText, decodeWave, encodeWave, inLoop, lightWave, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
 import { FALLBACK_MEASURES, loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
 
 // Fora do site publicado (localhost...): a fita "DEV" no canto, para não confundir com a produção.
@@ -460,7 +461,7 @@ let playerSeen = '';
 let acervoEntry = null;
 let discardArmed = null;
 
-const blankSong = (range = null) => ({ title: '', composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
+const blankSong = (range = null) => ({ title: '', composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [], wave: null });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
 /** Os trechos concluídos (do vídeo todo, não de uma música): as músicas não mudam de lugar. */
@@ -552,9 +553,10 @@ async function fetchEnvio() {
   ui.result.textContent = `Trazendo o envio nº ${envio}…`;
   try {
     const document = await loadEnvio(envio, videoId);
+    const waves = await loadWaves(videoId, document.songs.length, { issue: envio });
     if (doc.videoId !== videoId || doc.envio !== envio) return;
     history.clear();
-    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, rangesDone: true, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
+    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, rangesDone: true, songs: songsFromDocument(document, { keepCompleted: true, waves }).map((item) => ({ ...blankSong(), ...item })) };
     panels.open('trechos', false);
     panels.open('revisao', true);
     save(`Envio nº ${envio} carregado: ${doc.songs.length > 1 ? `${doc.songs.length} músicas` : doc.songs[0].title}.`);
@@ -1148,17 +1150,25 @@ function span() {
 }
 
 /**
- * A onda do som de uma música, que a extensão manda ao calcular (fica no rascunho, junto da resposta
- * do modelo). Decodificada uma vez por resposta; sem cálculo, ou de uma versão antiga da extensão,
- * não há onda.
+ * A onda do som de uma música: a que a extensão manda ao calcular (completa, no rascunho, junto da
+ * resposta do modelo) ou, numa correção, a publicada no acervo (leve, site/editor/waves.js).
+ * Decodificada uma vez; sem cálculo nem onda publicada, não há onda. Na moderação, o arquivo baixado
+ * leva só a transcrição: a onda já está no branch do envio.
  */
-const waves = new WeakMap();
+const decodedWaves = new WeakMap();
 function waveOf(item) {
-  const result = item.model?.result;
-  if (!result?.wave) return null;
-  if (!waves.has(result)) waves.set(result, decodeWave(result.wave));
-  return waves.get(result);
+  // A do cálculo (completa) vale mais que a publicada no acervo (leve, numa correção).
+  const encoded = item.model?.result?.wave ?? item.wave;
+  if (!encoded) return null;
+  if (!decodedWaves.has(encoded)) decodedWaves.set(encoded, decodeWave(encoded));
+  return decodedWaves.get(encoded);
 }
+
+/** As ondas que vão com o envio: a leve de cada música (site/editor/waves.js), ou null. */
+const sentWaves = () => doc.songs.map((item) => {
+  const wave = waveOf(item);
+  return wave ? encodeWave(lightWave(wave)) : null;
+});
 
 /** O loop que vale agora: o trecho marcado, se ainda cabe na escala do player. */
 function shownLoop() {
@@ -1464,6 +1474,7 @@ async function importFromAcervo() {
   if (lost && !(await ask.confirm(...question))) return;
   try {
     const document = await loadFromAcervo(doc.videoId);
+    const waves = await loadWaves(doc.videoId, document.songs.length);
     const { songs, transcriber, revisers, version } = document;
     history.clear();
     // O autor da transcrição fica; quem estava no rascunho passa a quem corrige (se não for o próprio autor).
@@ -1476,7 +1487,7 @@ async function importFromAcervo() {
       acervoVersion: version,
       current: 0,
       // As etapas vêm concluídas: só reabre uma etapa quem for mexer em tempo ou cifra.
-      songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })),
+      songs: songsFromDocument(document, { keepCompleted: true, waves }).map((item) => ({ ...blankSong(), ...item })),
       rangesDone: true,
     };
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
@@ -2589,8 +2600,9 @@ function renderSend() {
   ui.sOpen.disabled = !ready || !ui.sAgree.checked;
 }
 
-function downloadDocument({ document, fileName }) {
-  downloadText(fileName, `${JSON.stringify(document, null, 2)}\n`);
+/** O arquivo para o acervo; o do envio leva também a onda do som de cada música (`waves`). */
+function downloadDocument({ document, fileName }, waves = null) {
+  downloadText(fileName, exportText(document, waves));
 }
 
 function downloadText(fileName, content) {
@@ -2619,7 +2631,7 @@ function checkedNote() {
 ui.send.addEventListener('click', () => (doc.envio ? downloadEnvio() : openSend()));
 ui.sAgree.addEventListener('change', renderSend);
 ui.sDownload.addEventListener('click', () => {
-  downloadDocument(sending);
+  downloadDocument(sending, sentWaves());
   rememberExport(localStorage, draftKey(doc), sending.record);
   ui.sDownloadNote.textContent = `Baixado: ${sending.fileName}`;
 });

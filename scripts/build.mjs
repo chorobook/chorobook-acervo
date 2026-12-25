@@ -3,7 +3,7 @@
 // Uso: npm run build
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { readCharts, report } from './charts.mjs';
+import { readCharts, readWaves, report } from './charts.mjs';
 import { COMPOSERS_FILE, readComposers } from './composers.mjs';
 import { publications } from './history.mjs';
 import { buildIndex } from './index.mjs';
@@ -12,6 +12,9 @@ import { fetchPending, MODERATION_FILE } from './moderation.mjs';
 const entries = readCharts('charts');
 const composers = readComposers();
 if (!report(entries) || !composers) process.exit(1);
+// As ondas do som (só o editor as carrega): uma onda errada não impede publicar, só fica de fora.
+const waves = readWaves('charts', entries);
+for (const { name, errors } of waves) for (const error of errors) console.warn(`charts/${name}: ${error} (fica de fora)`);
 const index = buildIndex(entries, entries.length > 0 ? publications('.') : new Map());
 
 rmSync('dist', { recursive: true, force: true });
@@ -21,6 +24,7 @@ if (existsSync('dist/editor.html')) {
   writeFileSync('dist/editor.html', readFileSync('dist/editor.html', 'utf8').replaceAll('{{versao}}', version()));
 }
 for (const { name, document } of entries) writeFileSync(`dist/charts/${name}`, JSON.stringify(document));
+for (const { name, waves: songs } of waves) if (songs) writeFileSync(`dist/charts/${name}`, JSON.stringify({ videoId: name.slice(0, -'.wave.json'.length), songs }));
 writeFileSync('dist/index.json', JSON.stringify(index));
 writeFileSync(`dist/${COMPOSERS_FILE}`, JSON.stringify(composers));
 const pending = await fetchPending();

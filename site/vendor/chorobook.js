@@ -6730,6 +6730,25 @@ var OverviewSelect = class {
 var rangeOf = (d) => ({ from: Math.min(d.anchor, d.to), to: Math.max(d.anchor, d.to) });
 
 // src/beats/wave.ts
+var LIGHT_PER_SECOND = 50;
+function lightWave(wave, perSecond = LIGHT_PER_SECOND) {
+  const group = Math.round(wave.perSecond / perSecond);
+  if (group <= 1) return wave;
+  const slices = wave.peaks.length / 2;
+  const count = Math.ceil(slices / group);
+  const peaks = new Int8Array(count * 2);
+  for (let k = 0; k < count; k++) {
+    let lo = 0;
+    let hi = 0;
+    for (let i = k * group; i < Math.min(slices, (k + 1) * group); i++) {
+      lo = Math.min(lo, wave.peaks[2 * i]);
+      hi = Math.max(hi, wave.peaks[2 * i + 1]);
+    }
+    peaks[2 * k] = lo;
+    peaks[2 * k + 1] = hi;
+  }
+  return { start: wave.start, perSecond: wave.perSecond / group, peaks };
+}
 function waveSpan(wave, from, to) {
   const slices = wave.peaks.length / 2;
   const end = Math.ceil((to - wave.start) * wave.perSecond);
@@ -6743,6 +6762,13 @@ function waveSpan(wave, from, to) {
     hi = Math.max(hi, wave.peaks[2 * k + 1]);
   }
   return { lo: lo / 127, hi: hi / 127 };
+}
+function encodeWave(wave) {
+  const bytes = new Uint8Array(wave.peaks.buffer, wave.peaks.byteOffset, wave.peaks.byteLength);
+  let binary = "";
+  const STEP = 32768;
+  for (let i = 0; i < bytes.length; i += STEP) binary += String.fromCharCode(...bytes.subarray(i, i + STEP));
+  return { start: wave.start, perSecond: wave.perSecond, peaks: btoa(binary) };
 }
 function decodeWave(encoded) {
   const binary = atob(encoded.peaks);
@@ -7085,6 +7111,7 @@ function tickNodes(from, to, step, minor, at) {
 export {
   CHART_SCHEMA_VERSION,
   INSTRUMENTS,
+  LIGHT_PER_SECOND,
   LinearView,
   NeedleFollow,
   OverviewBrowse,
@@ -7113,6 +7140,7 @@ export {
   downbeatIndex,
   emptyDocument,
   emptySong,
+  encodeWave,
   exportFileName,
   exportedContent,
   fitMeter,
@@ -7125,6 +7153,7 @@ export {
   hasFixedMeter,
   inLoop,
   irregularBeats,
+  lightWave,
   listText,
   loopBetween,
   loopLabel,

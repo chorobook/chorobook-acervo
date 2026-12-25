@@ -54,6 +54,27 @@ test('envio válido: branch, PR e comentário com o link do editor', async () =>
   assert.deepEqual(called('PATCH', '/issues/7')[2], { state: 'open' });
 });
 
+test('envio com a onda do som: a transcrição vai como sempre e a onda num arquivo à parte', async () => {
+  const chart = JSON.parse(CHART);
+  const wave = { start: 1.5, perSecond: 50, peaks: Buffer.from([0xfd, 4, 0x9c, 90]).toString('base64') };
+  const waves = chart.songs.map((_, i) => (i === 0 ? wave : null));
+  const upload = `${JSON.stringify({ ...chart, waves }, null, 2)}\n`;
+  const { api, calls } = fakeApi({ 'GET /git/ref/heads/main': { object: { sha: 'abc' } }, 'POST /pulls': { number: 42 } });
+  assert.equal(await handle({ issue: 7, author: 'ana', body: BODY }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(upload) }), 'ok');
+  const put = (path) => calls.find(([m, p]) => m === 'PUT' && p === path)?.[2];
+  assert.equal(Buffer.from(put('/contents/charts/z6nA_gmZcSM.chart.json').content, 'base64').toString(), `${JSON.stringify(chart, null, 2)}\n`);
+  assert.deepEqual(JSON.parse(Buffer.from(put('/contents/charts/z6nA_gmZcSM.wave.json').content, 'base64').toString()), { videoId: 'z6nA_gmZcSM', songs: waves });
+});
+
+test('envio com uma onda errada: a transcrição entra e a onda fica de fora', async () => {
+  const chart = JSON.parse(CHART);
+  const upload = JSON.stringify({ ...chart, waves: [{ start: 0, perSecond: 200, peaks: '' }] });
+  const { api, calls } = fakeApi({ 'GET /git/ref/heads/main': { object: { sha: 'abc' } }, 'POST /pulls': { number: 42 } });
+  assert.equal(await handle({ issue: 7, author: 'ana', body: BODY }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(upload) }), 'ok');
+  assert.ok(calls.some(([m, p]) => m === 'PUT' && p === '/contents/charts/z6nA_gmZcSM.chart.json'));
+  assert.ok(!calls.some(([m, p]) => m === 'PUT' && p.endsWith('.wave.json')));
+});
+
 test('envio editado: atualiza o branch, o PR e o comentário que já existem', async () => {
   const { api, calls } = fakeApi({
     'GET /git/ref/heads/main': { object: { sha: 'new' } },
