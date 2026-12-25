@@ -78,11 +78,29 @@ test('destaques.json está no formato certo', () => {
 test('menu do site: os mesmos links em todas as páginas, com a atual marcada', async () => {
   const { menuLinks, PROBLEM_URL } = await import('../site/menu.js');
   assert.deepEqual(menuLinks('guia').map((link) => [link.label, link.current]), [['Acervo', false], ['Transcreva', false], ['Guia', true], ['Relatar um problema', false]]);
-  assert.match(PROBLEM_URL, /chorobook\/chorobook-acervo\/issues\/new\?template=problema\.yml$/);
-  for (const [page, current] of [['index', 'acervo'], ['editor', 'transcreva'], ['guia', 'guia'], ['privacidade', 'privacidade']]) {
+  assert.equal(PROBLEM_URL, 'problema.html');
+  for (const [page, current] of [['index', 'acervo'], ['editor', 'transcreva'], ['guia', 'guia'], ['privacidade', 'privacidade'], ['problema', 'problema']]) {
     const html = readFileSync(`site/${page}.html`, 'utf8');
     assert.ok(html.includes(`<header data-menu="${current}"`), page);
     assert.ok(html.includes('<script type="module" src="menu.js"></script>') && html.includes('href="menu.css"'), page);
     assert.match(html, /script-src 'self'/, `${page}: a CSP deixa o menu rodar`);
   }
+});
+
+test('relatar um problema: a versão e o vídeo do endereço vão ao formulário e ao e-mail, se tiverem a cara certa', async () => {
+  const { formUrl, mailUrl, readParams } = await import('../site/problema.js');
+  const params = readParams('?versao=ChoroBook%20Play%200.2.0%20%C2%B7%20Chrome%20131&video=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3Dz6nA_gmZcSM');
+  assert.deepEqual(params, { versao: 'ChoroBook Play 0.2.0 · Chrome 131', video: 'https://www.youtube.com/watch?v=z6nA_gmZcSM' });
+  const form = new URL(formUrl(params));
+  assert.equal(form.origin + form.pathname, 'https://github.com/chorobook/chorobook-acervo/issues/new');
+  assert.equal(form.searchParams.get('template'), 'problema.yml');
+  assert.equal(form.searchParams.get('versao'), params.versao);
+  assert.equal(form.searchParams.get('video'), params.video);
+  assert.equal(new URL(formUrl({})).search, '?template=problema.yml');
+  const mail = decodeURIComponent(mailUrl(params));
+  assert.ok(mail.startsWith('mailto:chorobook.contact@gmail.com?subject='));
+  assert.ok(mail.includes('Vídeo: https://www.youtube.com/watch?v=z6nA_gmZcSM') && mail.includes('Versão: ChoroBook Play 0.2.0'));
+  assert.deepEqual(readParams('?video=z6nA_gmZcSM').video, 'https://www.youtube.com/watch?v=z6nA_gmZcSM');
+  assert.deepEqual(readParams('?versao=<script>&video=https://evil.example/watch?v=z6nA_gmZcSM'), { versao: '', video: '' });
+  assert.equal(readParams(`?versao=${'x'.repeat(81)}`).versao, '');
 });

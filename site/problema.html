@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="Como sugerir uma ideia ou relatar um problema no ChoroBook Play, no editor ou no acervo." />
+    <title>Sugerir ou relatar um problema · ChoroBook Play</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="menu.css" />
+    <script type="module" src="menu.js"></script>
+    <script type="module" src="problema.js"></script>
+  </head>
+  <body>
+    <header data-menu="problema"></header>
+    <header class="top">
+      <h1>Sugerir ou relatar um <em>problema</em></h1>
+      <p>Algo não funcionou na extensão, no editor ou no site? Tem uma ideia? Conte para a gente: cada relato vira uma correção ou entra na lista.</p>
+    </header>
+
+    <main class="guide">
+      <section>
+        <h2>O que ajuda a contar</h2>
+        <ul>
+          <li><b>O vídeo:</b> o link do YouTube, se aconteceu num vídeo.</li>
+          <li><b>Onde na música:</b> o compasso (o número aparece na faixa) ou o minuto do vídeo.</li>
+          <li><b>O que aconteceu:</b> o que você fez, o que esperava e o que viu. "Cliquei em Tocar e a faixa ficou parada" ajuda mais do que "não funciona".</li>
+          <li><b>Uma captura de tela,</b> se der: vale mais do que muita explicação.</li>
+        </ul>
+        <p>Achou um acorde errado ou um compasso fora numa transcrição? Isso é uma correção, e o melhor caminho é outro: veja <a href="guia.html#corrigir">Corrigir uma transcrição</a>, no guia.</p>
+      </section>
+
+      <section>
+        <h2>Pelo GitHub</h2>
+        <p>Os relatos ficam no GitHub, onde está o código do acervo. Precisa de uma conta, que é grátis (dá para criar com o e-mail, em poucos minutos). O relato é <b>público</b>: não escreva dados pessoais.</p>
+        <ol>
+          <li>Clique no botão abaixo: o formulário abre numa aba nova.</li>
+          <li>Em <b>O que é</b>, escolha se é um problema ou uma sugestão; em <b>Onde</b>, se foi na extensão, no editor ou no site.</li>
+          <li>Em <b>Detalhes</b>, conte o que aconteceu. Para pôr a captura, arraste a imagem para dentro desse campo (ou cole com Ctrl+V).</li>
+          <li><b>Vídeo</b> e <b>Versão</b> são opcionais. Vindo pelo link da extensão, eles já chegam preenchidos.</li>
+          <li>Clique em <b>Create</b> para enviar. Você recebe um aviso no GitHub quando alguém responder.</li>
+        </ol>
+        <div id="filled" class="filled" hidden>
+          <p>Vai preenchido no formulário:</p>
+          <ul id="filled-list"></ul>
+        </div>
+        <p><a class="button button--accent" data-form href="https://github.com/chorobook/chorobook-acervo/issues/new?template=problema.yml" target="_blank" rel="noopener">Abrir o formulário no GitHub</a></p>
+      </section>
+
+      <section>
+        <h2>Sem conta no GitHub</h2>
+        <p>Mande um e-mail para <a data-mail href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a>. O link já abre o e-mail com um roteiro do que contar (e, vindo da extensão, a versão e o vídeo). O e-mail não fica público.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>YouTube é marca do Google LLC. O ChoroBook não tem vínculo com o YouTube nem com o Google.</p>
+    </footer>
+  </body>
+</html>
