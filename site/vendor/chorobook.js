@@ -6373,18 +6373,6 @@ function extendRange(current, measure) {
   return measure < current.from ? { from: measure, to: current.to } : { from: current.from, to: Math.max(measure, current.from) };
 }
 
-// src/reading/handle.ts
-function rangeHandle(edge, parent) {
-  const handle = el("span", `cby-handle cby-handle--${edge}`, void 0, parent);
-  handle.dataset.edge = edge;
-  handle.title = edge === "from" ? "Puxe para mudar o primeiro compasso" : "Puxe para mudar o último compasso";
-  return handle;
-}
-function handleEdge(target) {
-  const edge = target?.closest?.(".cby-handle")?.dataset.edge;
-  return edge === "from" || edge === "to" ? edge : null;
-}
-
 // src/reading/overview.ts
 var OverviewView = class {
   element = el("div", "cby-ov");
@@ -6392,7 +6380,6 @@ var OverviewView = class {
   needle;
   window;
   grip;
-  handles;
   tip;
   spans = [];
   tones = { list: [], order: [] };
@@ -6410,9 +6397,8 @@ var OverviewView = class {
     this.grip = el("span", "cby-ov__grip", void 0, this.element);
     this.grip.title = "Arraste para ver outro trecho na faixa";
     this.needle = el("span", "cby-ov__needle", void 0, this.element);
-    this.handles = ["from", "to"].map((edge) => rangeHandle(edge, this.element));
     this.tip = el("span", "cby-ov__tip", void 0, this.element);
-    for (const node2 of [this.window, this.grip, this.needle, this.tip, ...this.handles]) node2.hidden = true;
+    for (const node2 of [this.window, this.grip, this.needle, this.tip]) node2.hidden = true;
     this.element.addEventListener("click", (event) => {
       const label = event.target.closest(".cby-ov__label");
       if (label) onPart(Number(label.dataset.start));
@@ -6520,14 +6506,13 @@ var OverviewView = class {
     this.placeNeedle();
   }
   /**
-   * O trecho de compassos, em branco e com as alças. `moving`: a ponta que está sendo arrastada (aqui, na
+   * O trecho de compassos, pintado. `moving`: a ponta que está sendo arrastada (aqui, na
    * linear ou na grade); com ela, a etiqueta mostra o trecho ("compassos 33–36") em cima dessa ponta.
    */
   setRange(range, dragging, moving = null) {
     this.state.range = range;
     this.state.dragging = dragging;
     this.paintCells();
-    this.placeHandles();
     this.dragTip = range !== null && dragging && moving !== null;
     if (!range || !this.dragTip) {
       if (!this.dragTip) this.tip.hidden = true;
@@ -6567,7 +6552,6 @@ var OverviewView = class {
   }
   place() {
     this.placeNeedle();
-    this.placeHandles();
     this.placeWindow();
   }
   placeNeedle() {
@@ -6576,14 +6560,6 @@ var OverviewView = class {
     const right = measure === null ? null : this.xOf(measure, true);
     this.needle.hidden = left === null || right === null;
     if (left !== null && right !== null) this.needle.style.left = `${(left + right) / 2 - 1}px`;
-  }
-  placeHandles() {
-    const { range } = this.state;
-    const xs = range ? [this.xOf(range.from, false), this.xOf(range.to, true)] : [null, null];
-    this.handles.forEach((handle, i) => {
-      handle.hidden = xs[i] === null || xs[i] === void 0;
-      if (!handle.hidden) handle.style.left = `${xs[i]}px`;
-    });
   }
   placeWindow() {
     const range = this.state.window;
@@ -6609,6 +6585,18 @@ var OverviewView = class {
     this.showTip(measure);
   }
 };
+
+// src/reading/handle.ts
+function rangeHandle(edge, parent) {
+  const handle = el("span", `cby-handle cby-handle--${edge}`, void 0, parent);
+  handle.dataset.edge = edge;
+  handle.title = edge === "from" ? "Puxe para mudar o primeiro compasso" : "Puxe para mudar o último compasso";
+  return handle;
+}
+function handleEdge(target) {
+  const edge = target?.closest?.(".cby-handle")?.dataset.edge;
+  return edge === "from" || edge === "to" ? edge : null;
+}
 
 // src/reading/outline.ts
 var RangeOutline = class {
@@ -6698,14 +6686,7 @@ var OverviewSelect = class {
   down(event) {
     if (event.button !== 0) return;
     const target = event.target;
-    const edge = handleEdge(target);
     const current = this.handlers.current();
-    if (edge && current) {
-      event.preventDefault();
-      this.drag = { anchor: edge === "from" ? current.to : current.from, to: current[edge], moved: true };
-      this.preview();
-      return;
-    }
     if (!target.closest(".cby-ov__m")) return;
     const index = this.overview.measureAtX(event.clientX);
     if (index === null) return;

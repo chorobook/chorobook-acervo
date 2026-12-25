@@ -972,7 +972,6 @@
 }
 
 /* Enquanto o trecho está sendo escolhido, no mesmo branco mais fraco */
-.cby-ov--drag .cby-handle,
 .cby-outline--drag .cby-handle {
   background: var(--cby-range-soft);
 }
@@ -984,11 +983,6 @@
 }
 
 /* Na visão geral: na borda do compasso (left vem do overview.ts), da altura das caixinhas */
-.cby-ov .cby-handle {
-  bottom: 3px;
-  transform: translateX(-50%);
-}
-
 /* Visão linear (linear.ts, classe cby-lin--view): uma folga em cima e embaixo dos compassos para a linha do contorno; nas pontas do trecho, o
    compasso de cada lado encolhe e o espaço entre eles abre (os outros não saem do lugar). Entre a
    linha e o compasso ficam uns 4 px dos quatro lados, para nada se sobrepor. */
