@@ -455,7 +455,7 @@ window.addEventListener('message', (event) => {
  * misturam com um trabalho próprio no mesmo vídeo.
  */
 const draftKey = ({ videoId, envio }) => (envio ? `${videoId}@envio-${envio}` : videoId);
-const ISSUES_URL = 'https://github.com/ricardo-kowalski/chorobook-acervo/issues';
+const ISSUES_URL = 'https://github.com/chorobook/chorobook-acervo/issues';
 
 /** `envio`: o nº da issue de um envio a avaliar (moderação), ou null. */
 /** `correct`: veio do "Corrigir esta transcrição" da extensão; traz a versão do acervo ao abrir. */
