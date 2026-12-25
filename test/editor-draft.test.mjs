@@ -26,3 +26,12 @@ test('rascunho de antes dos trechos concluídos: concluídos se o tempo de todas
     assert.equal(loadDraft(storage, 'v').rangesDone, expected);
   }
 });
+
+test('o rascunho guarda a onda publicada no acervo; uma onda quebrada sai', () => {
+  const storage = memory();
+  const wave = { start: 2, perSecond: 50, peaks: 'AAEC' };
+  saveDraft(storage, 'v', { songs: [{ ...song(), wave }], current: 0 });
+  assert.deepEqual(loadDraft(storage, 'v').songs[0].wave, wave);
+  saveDraft(storage, 'v', { songs: [{ ...song(), wave: { start: 'x' } }], current: 0 });
+  assert.equal(loadDraft(storage, 'v').songs[0].wave, null);
+});

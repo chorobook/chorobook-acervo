@@ -4,7 +4,7 @@ export const DRAFT_PREFIX = 'chorobook-editor:';
 const PREFIX = DRAFT_PREFIX;
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
-const SONG_FIELDS = ['title', 'composers', 'performers', 'arrangers', 'source', 'tracks', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
+const SONG_FIELDS = ['title', 'composers', 'performers', 'arrangers', 'source', 'tracks', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks', 'wave'];
 
 /**
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
@@ -58,6 +58,8 @@ function readSong(song) {
     cifra: validCifra(song.cifra) ? song.cifra : null,
     completed: Array.isArray(song.completed) ? song.completed : [],
     locks: Array.isArray(song.locks) ? song.locks.filter(Number.isInteger) : [],
+    // A onda do som publicada no acervo (site/editor/waves.js), numa correção.
+    wave: typeof song.wave?.peaks === 'string' && Number.isFinite(song.wave.start) && Number.isFinite(song.wave.perSecond) ? song.wave : null,
   };
 }
 
