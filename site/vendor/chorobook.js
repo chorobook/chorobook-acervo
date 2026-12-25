@@ -7165,6 +7165,7 @@ export {
   nextExport,
   nextFreeMeasure,
   normalizeKey,
+  paintWave,
   parseChart,
   parseForm,
   parseSong,

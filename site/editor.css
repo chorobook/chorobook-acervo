@@ -1124,6 +1124,40 @@ input:focus-visible,
   cursor: pointer;
 }
 
+/* A onda do som de cada música calculada, entre o nome da música e as marcas de tempo */
+.vtrack__wave {
+  position: absolute;
+  left: 0;
+  top: 22px;
+  width: 100%;
+  height: calc(100% - 42px);
+  color: color-mix(in srgb, var(--text) 50%, transparent);
+  pointer-events: none;
+}
+
+.vtrack__wave[hidden] {
+  display: none;
+}
+
+/* O zoom da faixa, no cabeçalho dela, como o da régua de Tempo */
+.vtrack__zoom {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.vtrack__zoom-label {
+  font-weight: 700;
+}
+
+.vtrack__zoom-text {
+  min-width: 30px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .vtrack__tick {
   position: absolute;
   bottom: 3px;

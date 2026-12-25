@@ -304,7 +304,7 @@ const videoTrack = new VideoTrack(byId('video-track'), {
   onCreate: (range) => addSong(range),
   onSelect: (index) => selectSong(index),
   onSeek: (time) => player.seek(time),
-});
+}, byId('vtrack-head'));
 const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onSeek: (time) => player.seek(time),
   onBeatsToggle: (show) => {
@@ -960,10 +960,11 @@ function renderSong() {
     songs: doc.songs.map((item, i) => ({ range: item.range, label: nameOf(i) })),
     current: doc.current,
     locked: rangesDone(),
+    waves: doc.songs.map(waveOf).filter(Boolean),
   });
   ui.vtrackHint.textContent = rangesDone()
     ? 'Clique numa música para editá-la; clique fora delas para levar o vídeo até lá.'
-    : 'Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.';
+    : 'Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la. Ctrl + roda aproxima; Shift + roda anda pela faixa.';
   ui.songNum.textContent = String(doc.current + 1);
   if (document.activeElement !== ui.title) ui.title.value = current.title;
   ui.title.placeholder = nameOf(doc.current);
