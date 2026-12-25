@@ -8,6 +8,8 @@
 //    relação à versão publicada ("só dados" quando tempos e cifras são os mesmos) e o link para
 //    avaliar no editor. Envio inválido, ou de quem já tem envios demais abertos, é fechado.
 //    Para uma versão nova, quem enviou edita a issue e quem modera roda de novo.
+// 4. confere o crédito com transcritores.json (scripts/people.mjs): o primeiro envio de uma conta
+//    registra o nome dela, e os seguintes saem com o nome registrado.
 //
 // Nada daqui executa o conteúdo enviado: o arquivo só é lido como JSON e validado. Publicar é
 // fazer o merge do PR, o que só quem mantém o acervo pode.
@@ -15,6 +17,7 @@
 import { appendFileSync } from 'node:fs';
 import { chartChanges, changesText } from './changes.mjs';
 import { checkChart } from './charts.mjs';
+import { checkCredit, creditNote, EMPTY_PEOPLE, peopleErrors, PEOPLE_FILE } from './people.mjs';
 import { creditText } from './vendor/chart.mjs';
 
 export const SITE = 'https://chorobook.github.io/chorobook-acervo';
@@ -51,10 +54,11 @@ const songsText = (document) => document.songs.map((song) => song.title).join(',
 export function commentFor(result) {
   const lines = [MARKER];
   if (result.kind === 'ok') {
-    const { document, issue, pull, changes = null } = result;
+    const { document, issue, pull, changes = null, credit = null } = result;
     lines.push(
       `Arquivo recebido e válido: **${songsText(document)}**, ${creditText(document)}, versão ${document.version}.`,
       '',
+      ...creditNote(credit).flatMap((line) => [line, '']),
       ...changesText(changes),
       '',
       `Para quem modera: [avaliar no editor](${reviewUrl(document.videoId, issue)}) · PR #${pull}. Para publicar, faça o merge do PR; para recusar, feche o PR e esta issue.`,
@@ -114,21 +118,29 @@ async function upsertComment(api, issue, body) {
   else await api('POST', `/issues/${issue}/comments`, { body });
 }
 
-/** Põe o arquivo no branch do envio (refeito a partir da main) e abre o PR se ainda não houver. */
-async function publishBranch(api, repo, issue, document, text, changes = null) {
+/** Grava um arquivo no branch (cria ou substitui). */
+async function putFile(api, branch, path, text, message) {
+  const current = await api('GET', `/contents/${path}?ref=${encodeURIComponent(branch)}`);
+  await api('PUT', `/contents/${path}`, {
+    message,
+    content: Buffer.from(text).toString('base64'),
+    branch,
+    ...(current?.sha && { sha: current.sha }),
+  });
+}
+
+/**
+ * Põe o arquivo no branch do envio (refeito a partir da main), com a lista de quem transcreve quando
+ * o envio registra alguém, e abre o PR se ainda não houver.
+ */
+async function publishBranch(api, repo, issue, document, text, changes = null, people = null) {
   const branch = branchOf(issue);
   const main = await api('GET', '/git/ref/heads/main');
   const existing = await api('GET', `/git/ref/heads/${branch}`);
   if (existing) await api('PATCH', `/git/refs/heads/${branch}`, { sha: main.object.sha, force: true });
   else await api('POST', '/git/refs', { ref: `refs/heads/${branch}`, sha: main.object.sha });
-  const path = `charts/${document.videoId}.chart.json`;
-  const current = await api('GET', `/contents/${path}?ref=${encodeURIComponent(branch)}`);
-  await api('PUT', `/contents/${path}`, {
-    message: `Envio #${issue}: ${songsText(document)}`,
-    content: Buffer.from(text).toString('base64'),
-    branch,
-    ...(current?.sha && { sha: current.sha }),
-  });
+  await putFile(api, branch, `charts/${document.videoId}.chart.json`, text, `Envio #${issue}: ${songsText(document)}`);
+  if (people) await putFile(api, branch, PEOPLE_FILE, `${JSON.stringify({ ...EMPTY_PEOPLE, people }, null, 2)}\n`, `Envio #${issue}: crédito fixo de quem enviou`);
   const [owner] = repo.split('/');
   const title = `Envio #${issue}${changes?.dataOnly ? ' (só dados)' : ''}: ${songsText(document)}`;
   const body = [
@@ -170,16 +182,34 @@ export async function handle({ issue, author, body }, { api, repo, fetchImpl = f
   } catch (error) {
     return finish(api, issue, { kind: 'invalid', errors: [error.message] });
   }
-  const { document, errors } = checkUpload(text);
-  if (errors.length > 0) return finish(api, issue, { kind: 'invalid', errors });
-  const changes = chartChanges(await publishedChart(api, document.videoId), document);
-  const pull = await publishBranch(api, repo, issue, document, text, changes);
-  return finish(api, issue, { kind: 'ok', document, issue, pull, changes });
+  const checked = checkUpload(text);
+  if (checked.errors.length > 0) return finish(api, issue, { kind: 'invalid', errors: checked.errors });
+  const published = await publishedChart(api, checked.document.videoId);
+  const { document, people, credit } = checkCredit({ document: checked.document, published, author, people: await readPeopleFrom(api) });
+  // Com o nome trocado, o arquivo vai como o editor baixa, com o nome registrado.
+  if (document !== checked.document) {
+    const { transcriber, revisers } = document;
+    text = `${JSON.stringify({ ...JSON.parse(text), transcriber, ...(revisers && { revisers }) }, null, 2)}\n`;
+  }
+  const changes = chartChanges(published, document);
+  const pull = await publishBranch(api, repo, issue, document, text, changes, people);
+  return finish(api, issue, { kind: 'ok', document, issue, pull, changes, credit });
+}
+
+/** A lista de quem transcreve na main ([] se não houver ou não der para ler). */
+async function readPeopleFrom(api) {
+  const data = await readJson(api, `${PEOPLE_FILE}`);
+  return data && peopleErrors(data).length === 0 ? data.people : [];
 }
 
 /** A transcrição publicada do vídeo (na main), ou null se não houver ou não der para ler. */
 async function publishedChart(api, videoId) {
-  const file = await api('GET', `/contents/charts/${videoId}.chart.json?ref=main`);
+  return readJson(api, `charts/${videoId}.chart.json`);
+}
+
+/** Um JSON da main, ou null. */
+async function readJson(api, path) {
+  const file = await api('GET', `/contents/${path}?ref=main`);
   if (typeof file?.content !== 'string') return null;
   try {
     return JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));

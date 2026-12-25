@@ -6,14 +6,17 @@
 const SONG_DATA = [
   ['title', 'nome'],
   ['composers', 'compositores'],
-  ['artist', 'quem toca'],
+  ['performers', 'quem toca'],
+  ['arrangers', 'arranjo'],
+  ['source', 'origem da transcrição'],
   ['key', 'tom'],
 ];
 /** Campos da música que não são tempos nem cifras. `completed` são as etapas do editor. */
 const NOT_MUSIC = new Set([...SONG_DATA.map(([field]) => field), 'completed']);
 
 const text = (value) => {
-  if (Array.isArray(value)) return value.length ? value.join(', ') : '—';
+  // Quem toca: { name, instrument? } como se lê.
+  if (Array.isArray(value)) return value.length ? value.map((item) => (typeof item === 'object' && item ? (item.instrument ? `${item.name} (${item.instrument})` : item.name) : item)).join(', ') : '—';
   return value === undefined || value === null || value === '' ? '—' : String(value);
 };
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

@@ -1,0 +1,100 @@
+/* O menu do site (menu.js), fixo no alto. As cores vêm da página: --menu-bg, --menu-ink,
+   --menu-accent e --menu-line (style.css no acervo, editor.css no editor). */
+.menu {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: 64px;
+  background: var(--menu-bg);
+  border-bottom: 1px solid var(--menu-line);
+}
+
+.menu--compact {
+  min-height: 44px;
+}
+
+.menu__inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 12px 32px;
+}
+
+.menu--compact .menu__inner {
+  max-width: none;
+  padding: 7px 24px;
+}
+
+.menu__brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--menu-ink);
+  text-decoration: none;
+  font-family: var(--menu-font, 'ChoroBook Título'), Georgia, serif;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.menu--compact .menu__brand {
+  gap: 8px;
+  font-size: 18px;
+}
+
+.menu__brand em {
+  font-style: normal;
+  color: var(--menu-accent);
+}
+
+.menu__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+}
+
+.menu__link {
+  padding: 8px 0;
+  color: var(--menu-ink);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.menu--compact .menu__link {
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.menu__link:hover,
+.menu__link[aria-current='page'] {
+  color: var(--menu-accent);
+}
+
+.menu__link[aria-current='page'] {
+  border-bottom-color: currentColor;
+}
+
+.menu__link--quiet {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+/* No celular o menu quebra em mais linhas: fixo, roubaria a tela. */
+@media (max-width: 600px) {
+  .menu {
+    position: static;
+  }
+
+  .menu__inner {
+    padding: 10px 18px;
+  }
+
+  .menu__links {
+    gap: 0 16px;
+  }
+}

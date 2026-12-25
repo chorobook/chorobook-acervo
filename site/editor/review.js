@@ -4,13 +4,14 @@
 // Os pontos a conferir são sugestões: não impedem concluir. Cada um diz onde está (`where`: tempo,
 // cifras ou dados) e, quando é de compassos, quais (`from` e `to`, a partir de 0).
 
+import { looksLikeVideoTitle } from './videotitle.js';
 import { meterAt, normalizeKey, readingLines as songReadingLines } from '../vendor/chorobook.js';
 import { measureBeats, partsOf, textOfChords } from './cifras.js';
 import { measuresOf } from './timing.js';
 
 /** Os dados que a revisão pede, com o nome para o aviso do que falta. */
 export const META_FIELDS = [
-  ['artist', 'quem toca no vídeo'],
+  ['performers', 'quem toca no vídeo'],
   ['key', 'o tom'],
   ['transcriber', 'quem transcreveu'],
 ];
@@ -20,7 +21,8 @@ const NEIGHBORS = 3;
 
 /** Os campos de META_FIELDS ainda vazios. */
 export function missingMeta(data) {
-  return META_FIELDS.filter(([field]) => !String(data[field] ?? '').trim()).map(([field]) => field);
+  const empty = (value) => (Array.isArray(value) ? value.length === 0 : !String(value ?? '').trim());
+  return META_FIELDS.filter(([field]) => empty(data[field])).map(([field]) => field);
 }
 
 /**
@@ -70,7 +72,9 @@ function chordTexts(cifra, beatsOf) {
   return beatsOf.map((beats, m) => textOfChords(cifra.chords.filter((c) => c.measure === m), beats));
 }
 
-function tempoIssues(measures, statuses) {
+function tempoIssues(measures, statuses, locks) {
+  // Os travados já foram conferidos por quem transcreve: não entram no andamento irregular.
+  const locked = new Set(locks);
   const issues = [];
   const off = measures.filter((m) => statuses[m.index] === 'off').map((m) => m.index);
   for (const [from, to] of spansOf(off)) {
@@ -79,7 +83,7 @@ function tempoIssues(measures, statuses) {
   const bpms = measures.map((m) => (m.free ? null : m.rawBpm));
   const irregular = [];
   bpms.forEach((bpm, m) => {
-    if (bpm === null || off.includes(m)) return;
+    if (bpm === null || off.includes(m) || locked.has(m)) return;
     const near = bpms.slice(Math.max(0, m - NEIGHBORS), m + NEIGHBORS + 1).filter((b, k) => b !== null && k !== Math.min(m, NEIGHBORS));
     if (near.length >= 2 && Math.abs(bpm - median(near)) / median(near) > IRREGULAR) irregular.push(m);
   });
@@ -126,7 +130,7 @@ function cifraIssues(cifra, beatsOf) {
  * vídeo (numa correção, quem corrige, com `correction`) e `statuses` de measureStatus (a situação de
  * cada compasso).
  */
-export function reviewOf({ timing, cifra, title = '' }, transcriber, statuses, { correction = false } = {}) {
+export function reviewOf({ timing, cifra, title = '', locks = [] }, transcriber, statuses, { correction = false } = {}) {
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
   const count = measures.length;
   const beatsOf = measureBeats(timing);
@@ -143,8 +147,8 @@ export function reviewOf({ timing, cifra, title = '' }, transcriber, statuses, {
     cifra ? (cifra.parts.length ? `forma ${partsOf(cifra, count).map((p) => p.label).join(' ')}` : 'sem partes') : 'sem cifras',
     cifra ? plural(cifra.chords.length, 'acorde', 'acordes') : '',
   ].filter(Boolean);
-  const issues = [...tempoIssues(measures, statuses), ...(cifra ? cifraIssues(cifra, beatsOf) : [])];
-  if (title.includes('|')) issues.push({ text: 'O nome da música tem "|": quem compôs vai em Quem compôs, e o nome fica só com o título.', where: 'dados', field: 'title', from: null, to: null });
+  const issues = [...tempoIssues(measures, statuses, locks), ...(cifra ? cifraIssues(cifra, beatsOf) : [])];
+  if (looksLikeVideoTitle(title)) issues.push({ text: 'O nome da música parece o título do vídeo: quem compôs vai em Quem compôs, quem toca em Quem toca, e o nome fica só com o título.', where: 'dados', field: 'title', from: null, to: null });
   if (!String(transcriber ?? '').trim()) issues.push({ text: correction ? 'Falta dizer quem fez a correção.' : 'Falta dizer quem fez a transcrição.', where: 'dados', from: null, to: null });
   return { count, stats, issues };
 }

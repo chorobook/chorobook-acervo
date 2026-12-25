@@ -10,21 +10,12 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="vendor/reading.css" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="menu.css" />
+    <script type="module" src="menu.js"></script>
     <script type="module" src="main.js"></script>
   </head>
   <body>
-    <header class="top">
-      <a class="brand" href="./">
-        <img src="icon.svg" alt="" width="44" height="44" />
-        <span>Acervo do <em>ChoroBook</em></span>
-      </a>
-      <nav aria-label="Seções">
-        <a href="#destaques" id="nav-featured" hidden>Destaques</a>
-        <a href="#todas">Todas as músicas</a>
-        <a href="#como">Como funciona</a>
-        <a href="#transcreva">Transcreva um choro</a>
-      </nav>
-    </header>
+    <header data-menu="acervo"></header>
 
     <main>
       <section class="hero">
@@ -35,7 +26,7 @@
         </div>
         <div class="hero__actions">
           <a class="button button--dark" href="#todas"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" /></svg>Ver as músicas</a>
-          <a class="button button--outline" href="#como">Instalar o ChoroBook Play</a>
+          <a class="button button--outline" href="https://chromewebstore.google.com/detail/pdbcmcddikfdccmfhgpaondfffofcngj" target="_blank" rel="noopener">Instalar o ChoroBook Play</a>
         </div>
       </section>
 
@@ -125,7 +116,7 @@
             <span>A agulha anda com o vídeo. Ligue o metrônomo, volte um trecho, toque de novo.</span>
           </li>
         </ol>
-        <p class="note">A extensão ainda está em teste e não está na Chrome Web Store. Sem ela, os links abrem só o vídeo.</p>
+        <p class="note">O ChoroBook Play é gratuito e está na <a href="https://chromewebstore.google.com/detail/pdbcmcddikfdccmfhgpaondfffofcngj" target="_blank" rel="noopener">Chrome Web Store</a>. Sem ele, os links abrem só o vídeo.</p>
       </section>
 
       <section id="transcreva">
@@ -133,7 +124,7 @@
           <div class="cta__text">
             <h2>Transcreva um <em>choro</em></h2>
             <p>O editor ouve o vídeo e encontra os tempos. Você confere os compassos, escreve a cifra e acerta o ralentando. No fim, o botão <b>Enviar ao acervo</b> leva a transcrição para a revisão, com o seu nome no crédito.</p>
-            <p class="cta__small">Toda transcrição é revisada antes de entrar, e o envio e o crédito ficam públicos. Para abrir o editor com um vídeo, use o botão <b>Editar</b> embaixo dele, na extensão. Sem conta no GitHub? Mande o arquivo para <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a>, com o nome para o crédito.</p>
+            <p class="cta__small">Toda transcrição é revisada antes de entrar, e o envio e o crédito ficam públicos. Para abrir o editor com um vídeo, use <b>Transcrever este vídeo</b> embaixo dele, na extensão. Para começar, leia o <a href="guia.html">guia para quem transcreve</a>. Sem conta no GitHub? Mande o arquivo para <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a>, com o nome para o crédito.</p>
           </div>
           <a class="button button--accent" href="editor.html">Abrir o editor</a>
         </div>
@@ -142,7 +133,7 @@
 
     <footer>
       <p>As gravações pertencem a seus autores e ficam no YouTube; aqui há só as cifras. YouTube é marca do Google LLC. O ChoroBook não tem vínculo com o YouTube nem com o Google.</p>
-      <p><a href="https://github.com/chorobook/chorobook-acervo/issues/new?template=correcao.yml">Pedir correção ou remoção</a> · <a href="https://github.com/chorobook/chorobook-acervo">Repositório no GitHub</a> · <a href="privacidade.html">Privacidade</a> · <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a></p>
+      <p><a href="https://github.com/chorobook/chorobook-acervo/issues/new?template=correcao.yml">Pedir correção ou remoção</a> · <a href="problema.html">Sugerir ou relatar um problema</a> · <a href="https://github.com/chorobook/chorobook-acervo">Repositório no GitHub</a> · <a href="privacidade.html">Privacidade</a> · <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a></p>
     </footer>
   </body>
 </html>

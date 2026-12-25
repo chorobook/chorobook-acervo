@@ -29,7 +29,8 @@ const byId = (id) => document.getElementById(id);
 export class Importer {
   /**
    * `onSong(song, form, start)` importa inteira; `onPart(song, index, start)` põe uma parte e
-   * devolve o compasso seguinte a ela (ou null se não deu); `onBlank()` e `onClose()`.
+   * devolve o compasso seguinte a ela (ou null se não deu); `onBlank()` e `onClose()`;
+   * `onStart(measure)` quando o compasso é escrito no campo (a faixa marca e vai até ele).
    */
   constructor(storage, handlers) {
     this.storage = storage;
@@ -77,6 +78,7 @@ export class Importer {
     ui.start.addEventListener('input', () => {
       const value = Number.parseInt(ui.start.value, 10);
       this.typed = Number.isInteger(value) && value >= 1 ? value : null;
+      if (this.typed !== null) this.handlers.onStart?.(this.start());
     });
     ui.run.addEventListener('click', () => this.handlers.onSong(this.song, ui.form.value || ui.form.placeholder, this.start()));
     ui.blank.addEventListener('click', () => this.handlers.onBlank());
@@ -106,12 +108,12 @@ export class Importer {
   /** Onde começar, contado a partir de 0, e por quê. */
   suggestion() {
     const { cifra, selection } = this.state;
-    if (selection) return { measure: selection.from, why: 'Do compasso selecionado. Selecione outro para mudar.' };
+    if (selection) return { measure: selection.from, why: 'Do compasso selecionado na faixa. Clique noutro para mudar.' };
     if (this.mode === 'part' && cifra) {
       const next = nextFreeMeasure(cifra);
       if (next > 0) return { measure: next, why: 'Logo depois do que já foi importado.' };
     }
-    return { measure: 0, why: this.mode === 'song' ? 'Mude para pular a introdução.' : 'Selecione um compasso para começar nele.' };
+    return { measure: 0, why: this.mode === 'song' ? 'Para pular a introdução, clique no compasso na faixa abaixo.' : 'Clique na faixa abaixo no compasso onde a parte começa.' };
   }
 
   start() {

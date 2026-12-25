@@ -1,5 +1,8 @@
 // Monta o índice lido pela extensão e pela página: uma entrada por música.
 // A versão continua 1: as entradas só ganharam campos, e a extensão lê apenas videoId e revision.
+// `artist` é quem toca como se lê ("Ana (flauta) e Bruno"), tirado da lista do formato 3.
+
+import { performersText } from './vendor/chart.mjs';
 
 export const INDEX_SCHEMA_VERSION = 1;
 
@@ -9,13 +12,13 @@ export function buildIndex(entries, history) {
     const publication = history.get(name);
     if (!publication) throw new Error(`charts/${name} ainda não está num commit.`);
     const { videoId, transcriber, revisers } = document;
-    return document.songs.map(({ title, composers, artist, key, timeSignature, start }, song) => ({
+    return document.songs.map(({ title, composers, performers, key, timeSignature, start }, song) => ({
       videoId,
       song,
       start,
       title,
       composers,
-      artist,
+      artist: performersText(performers),
       key,
       transcriber,
       revisers,

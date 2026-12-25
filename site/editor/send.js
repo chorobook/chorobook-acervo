@@ -3,10 +3,11 @@
 // e o nome do arquivo seguem a exportação da extensão: o editor lembra a última de cada vídeo, e
 // um envio depois de uma mudança vira uma nova versão.
 
-import { exportedContent, exportFileName, nextExport } from '../vendor/chorobook.js';
+import { exportedContent, exportFileName, nextExport, performersText } from '../vendor/chorobook.js';
 import { chartDocument } from './document.js';
 
-const PREFIX = 'chorobook-editor-export:';
+export const EXPORT_PREFIX = 'chorobook-editor-export:';
+const PREFIX = EXPORT_PREFIX;
 export const ISSUE_URL = 'https://github.com/chorobook/chorobook-acervo/issues/new';
 const ISSUE_TEMPLATE = 'transcricao.yml';
 
@@ -18,6 +19,27 @@ export function lastExport(storage, videoId) {
   } catch {
     return null;
   }
+}
+
+/**
+ * As exportações lembradas neste navegador ({ videoId, version, date, document }), sem as de envios
+ * em avaliação. É o que já saiu daqui para o acervo.
+ */
+export function listExports(storage) {
+  const exports = [];
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (!key?.startsWith(PREFIX) || key.includes('@')) continue;
+    const videoId = key.slice(PREFIX.length);
+    const record = lastExport(storage, videoId);
+    if (!record) continue;
+    try {
+      exports.push({ videoId, version: record.version, date: record.date, document: JSON.parse(record.content) });
+    } catch {
+      // Conteúdo estragado: fica de fora.
+    }
+  }
+  return exports;
 }
 
 export function rememberExport(storage, videoId, record) {
@@ -45,7 +67,7 @@ export function prepareSend({ videoId, songs, transcriber, acervoVersion, revise
 }
 
 /** "Ingênuo, Conjunto Época de Ouro" por música, como o campo "Música e artista" do formulário pede. */
-const songLabel = ({ title, artist }) => [title, artist].filter(Boolean).join(', ');
+const songLabel = ({ title, performers = [] }) => [title, performersText(performers)].filter(Boolean).join(', ');
 
 /** O formulário do GitHub com o título, a música e as observações preenchidos. */
 export function issueUrl(document, { notes = '', correction = false } = {}) {

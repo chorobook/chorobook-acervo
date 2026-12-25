@@ -65,7 +65,10 @@ export class VideoTrack {
   }
 
   /** `songs`: [{ range, label }] em ordem; `current`: a música em edição. */
-  render({ duration, songs, current }) {
+  /** `locked`: trechos concluídos (sem alças, e arrastar num espaço vazio não marca música nova). */
+  render({ duration, songs, current, locked = false }) {
+    this.locked = locked;
+    this.root.classList.toggle('vtrack--locked', locked);
     if (duration !== this.duration) {
       this.duration = duration;
       this.renderTicks();
@@ -95,7 +98,8 @@ export class VideoTrack {
   /** As alças e as bordas da música em edição (ou de um arraste dela). */
   placeEdges(range) {
     const visible = this.duration > 0 && range !== null;
-    for (const node of [...this.edges, ...this.grips]) node.hidden = !visible;
+    for (const node of this.edges) node.hidden = !visible;
+    for (const node of this.grips) node.hidden = !visible || this.locked;
     if (!visible) return;
     [range.from, range.to].forEach((time, k) => {
       this.edges[k].style.left = `${this.percent(time)}%`;
@@ -125,11 +129,13 @@ export class VideoTrack {
   /** O que um toque faz, pelo lugar: alça, outra música, espaço vazio ou o resto (agulha). */
   kindAt(event, time) {
     const grip = this.grips.indexOf(event.target);
-    if (grip >= 0) return { kind: 'edge', grip };
+    if (grip >= 0 && !this.locked) return { kind: 'edge', grip };
     const segment = event.target.closest?.('.vtrack__song');
     const index = segment ? Number(segment.dataset.index) : this.current;
     if (segment && index !== this.current) return { kind: 'select', index };
     if (segment || event.target === this.ruler) return { kind: 'seek' };
+    // Trechos concluídos: clicar só põe a agulha (e troca de música).
+    if (this.locked) return { kind: 'seek' };
     const gap = gapsOf(this.songs, this.duration).find((g) => time >= g.from && time <= g.to);
     return gap ? { kind: 'create', gap } : { kind: 'seek' };
   }
@@ -173,7 +179,7 @@ export class VideoTrack {
     else if (!drag.moved) this.actions.onSeek(this.timeAt(event.clientX));
     else if (long && drag.kind === 'edge') this.actions.onRange(drag.range);
     else if (long) this.actions.onCreate(drag.range);
-    else this.render({ duration: this.duration, songs: this.songs, current: this.current });
+    else this.render({ duration: this.duration, songs: this.songs, current: this.current, locked: this.locked });
   }
 
   cancel() {

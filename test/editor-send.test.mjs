@@ -6,7 +6,7 @@ const round = (t) => Math.round(t * 1000) / 1000;
 const beats = Array.from({ length: 17 }, (_, i) => round(10 + i * 0.5));
 const song = {
   title: 'Ingênuo',
-  artist: 'Conjunto',
+  performers: [{ name: 'Conjunto' }],
   key: 'F',
   range: { from: 9, to: 20 },
   timing: { timeSignature: '2/4', meterChanges: [], freeMeasures: [], beats, pickupBeats: 0 },

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { keyFromCifra, missingMeta, readingLines, reviewOf, spansOf } from '../site/editor/review.js';
+import { checkedByHand, withChecked } from '../site/editor/timing.js';
 
 const round = (t) => Math.round(t * 1000) / 1000;
 /** 2/4 a ♩ 120: compasso m começa em 10 + m s; `slow` deixa um compasso com o dobro da duração. */
@@ -21,7 +22,7 @@ const ok = (n) => Array(n).fill('ok');
 test('revisão: trechos seguidos e dados que faltam', () => {
   assert.deepEqual(spansOf([2, 3, 4, 7]), [[2, 4], [7, 7]]);
   assert.deepEqual(spansOf([]), []);
-  assert.deepEqual(missingMeta({ artist: 'Conjunto', key: ' ', transcriber: undefined }), ['key', 'transcriber']);
+  assert.deepEqual(missingMeta({ performers: [{ name: 'Conjunto' }], key: ' ', transcriber: undefined }), ['key', 'transcriber']);
 });
 
 test('revisão: resumo e pontos do tempo', () => {
@@ -38,6 +39,17 @@ test('revisão: resumo e pontos do tempo', () => {
   const piped = reviewOf({ timing: timing(), cifra: null, title: 'Ingênuo | Pixinguinha' }, 'Ana', ok(8)).issues;
   assert.deepEqual(piped.map((i) => [i.where, i.field]), [['dados', 'title']]);
   assert.equal(reviewOf({ timing: timing(), cifra: null, title: 'Ingênuo' }, 'Ana', ok(8)).issues.length, 0);
+});
+
+test('revisão: o cadeado vale como conferido', () => {
+  const raw = ['ok', 'off', 'off', 'near', 'ok', 'ok', 'ok', 'ok'];
+  // Travados 2 (fora), 3 (perto) e 4 (ok): os dois primeiros viram conferidos; o ok continua ok.
+  assert.deepEqual(withChecked(raw, [2, 3, 4]), ['ok', 'off', 'checked', 'checked', 'ok', 'ok', 'ok', 'ok']);
+  assert.deepEqual(checkedByHand(raw, [4, 3, 2]), [2, 3]);
+  // Na revisão: o fora travado sai dos pontos, e o travado não entra no andamento irregular.
+  const statuses = withChecked(['ok', 'off', 'off', 'ok', 'ok', 'ok', 'ok', 'ok'], [2, 4]);
+  const { issues } = reviewOf({ timing: timing({ slow: 4 }), cifra: null, locks: [2, 4] }, 'Ana', statuses);
+  assert.deepEqual(issues.map((i) => [i.where, i.from, i.to]), [['tempo', 1, 1]]);
 });
 
 test('revisão: pontos das cifras', () => {

@@ -3,38 +3,72 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://i.ytimg.com; font-src 'self'; frame-src https://www.youtube-nocookie.com; connect-src 'self' https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'" />
     <meta name="color-scheme" content="dark" />
     <meta name="robots" content="noindex" />
     <title>Editor do ChoroBook (prévia)</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="vendor/reading.css" />
     <link rel="stylesheet" href="editor.css" />
+    <link rel="stylesheet" href="menu.css" />
+    <script type="module" src="menu.js"></script>
     <script type="module" src="editor.js"></script>
   </head>
   <body>
+    <header data-menu="transcreva" data-compact></header>
     <div class="page">
       <header class="head">
-        <p class="eyebrow">Editor do ChoroBook · prévia</p>
+        <div class="head__top">
+          <div class="head__titles">
+            <p class="eyebrow">Editor do ChoroBook · prévia</p>
+            <h1 id="home-title" class="home__title" hidden>Transcreva um <em>choro</em>.</h1>
+          </div>
+          <nav class="head__links" aria-label="Editor">
+            <a id="go-home" class="head__back" href="editor.html" hidden>Seus choros</a>
+          </nav>
+        </div>
         <form id="open" class="open" novalidate>
           <label class="open__field">
             <span class="sr-only">Vídeo do YouTube</span>
-            <input id="video" class="field" type="text" inputmode="url" placeholder="Endereço do vídeo no YouTube ou o id, como z6nA_gmZcSM" autocomplete="off" />
+            <input id="video" class="field" type="text" inputmode="url" placeholder="Cole o endereço do vídeo no YouTube ou o id, como z6nA_gmZcSM" autocomplete="off" />
           </label>
           <button class="btn btn--primary" type="submit">Abrir</button>
-          <a class="head__back" href="./">Voltar ao acervo</a>
         </form>
         <p id="open-error" class="error" role="alert" hidden></p>
         <div id="envio-bar" class="envio-bar" role="status" hidden>
           <span data-icon="eye"></span>
           <div class="grow">
             <strong id="envio-title"></strong>
-            <p class="small muted">Ouça e confira cada painel. Para publicar, faça o merge do PR no GitHub; para recusar, feche o PR. Para corrigir, reabra a etapa, ajuste e baixe o arquivo para pôr no PR.</p>
+            <p class="small muted">Ouça e confira cada etapa. Para publicar, faça o merge do PR no GitHub; para recusar, feche o PR. Para corrigir, reabra a etapa, ajuste e baixe o arquivo para pôr no PR.</p>
           </div>
           <a id="envio-issue" class="btn btn--small" target="_blank" rel="noopener">Ver a issue</a>
           <button id="envio-leave" class="btn btn--small" type="button">Sair da avaliação</button>
         </div>
       </header>
+
+      <section id="home" class="home" aria-labelledby="home-title" hidden>
+        <p class="home__lede" data-home="lede">O editor ouve a gravação e encontra os tempos. Você confere os compassos, escreve a cifra e manda para o acervo, com o seu nome no crédito. Os rascunhos ficam neste navegador.</p>
+        <div class="home__drafts" data-home="drafts" hidden>
+          <div class="home__sub">
+            <h2>Seus choros</h2>
+            <span class="small muted">Os rascunhos ficam neste navegador; os enviados e os do acervo levam o seu nome.</span>
+          </div>
+          <div class="home__filters" data-home="filters" role="group" aria-label="Mostrar" hidden></div>
+          <ul class="drafts" data-home="list"></ul>
+        </div>
+        <ol class="steps" data-home="steps">
+          <li><b>Trechos</b><span>Marque onde cada música do vídeo começa e termina. O editor ouve e acha os tempos.</span></li>
+          <li><b>Tempo</b><span>Confira os compassos, o ralentando e as mudanças de compasso.</span></li>
+          <li><b>Cifras</b><span>Escreva os acordes parte por parte, ouvindo cada trecho.</span></li>
+          <li><b>Revisão</b><span>Confira tudo com o vídeo e envie ao acervo. Toda transcrição é revisada antes de entrar.</span></li>
+        </ol>
+        <div class="home__files" role="group" aria-label="Rascunhos num arquivo">
+          <button id="drafts-export" class="link" type="button" hidden title="Um arquivo com todos os rascunhos deste navegador, para abrir em outro computador ou guardar uma cópia">Baixar os rascunhos</button>
+          <button id="drafts-import" class="link" type="button" title="Traz os rascunhos de um arquivo baixado em outro computador ou navegador">Abrir rascunhos de um arquivo</button>
+          <input id="drafts-file" type="file" accept=".json,application/json" hidden />
+          <span id="drafts-note" class="small muted" role="status"></span>
+        </div>
+      </section>
 
       <div id="work" class="work" hidden>
         <div class="topbar">
@@ -52,16 +86,17 @@
             <p id="preview-note" class="small muted preview-note" role="status"></p>
             <div class="state__line">
               <span id="state-text" class="state__text" aria-live="polite"></span>
+              <button id="draft-download" class="link" type="button" hidden title="Um arquivo com o rascunho deste vídeo, para continuar em outro computador ou navegador">Baixar o rascunho</button>
               <button id="discard" class="link" type="button" hidden>Descartar o rascunho</button>
             </div>
           </div>
         </div>
 
         <div class="frame"><iframe id="player" title="Vídeo do YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-        <p id="ext" class="ext" role="status">Procurando a extensão…</p>
+        <div id="ext" class="ext ext--searching" role="status"><span data-icon="search" data-stroke="2.4"></span><span class="ext__body"><strong class="ext__title">Procurando a extensão ChoroBook Play…</strong><span class="ext__text">Ela calcula os tempos e ouve de novo os trechos.</span></span></div>
 
         <!-- 1. Trechos do vídeo -->
-        <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos">
+        <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos" data-step="Trechos">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">1</span>
@@ -70,15 +105,20 @@
           </button>
           <div class="panel__body" hidden>
             <p class="intro">Marque onde a música começa e termina no vídeo e calcule: a extensão ouve o trecho em velocidade dobrada, sem som, e encontra os tempos.</p>
+            <div id="t-frozen" class="frozen" role="status" hidden>
+              <span data-icon="lock"></span>
+              <span class="frozen__text">Trechos concluídos: as músicas não mudam de lugar no vídeo. Para mudar, reabra.</span>
+              <button id="t-reopen" class="btn" type="button">Reabrir os trechos</button>
+            </div>
             <div class="track-head">
               <strong>Faixa do vídeo</strong>
-              <span class="muted small">Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.</span>
+              <span id="vtrack-hint" class="muted small">Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.</span>
             </div>
             <div id="video-track" class="vtrack" aria-hidden="true"></div>
             <div class="songs" role="list" aria-label="Músicas">
               <div class="song" role="listitem">
                 <span id="song-num" class="song__num" aria-hidden="true">1</span>
-                <input id="title" class="field song__name" type="text" aria-label="Nome da música" autocomplete="off" />
+                <input id="title" class="field song__name" type="text" aria-label="Nome da música" autocomplete="off" maxlength="80" />
                 <input id="from" class="field field--time" type="text" inputmode="decimal" aria-label="Início da música (minutos:segundos)" autocomplete="off" />
                 <span class="muted">a</span>
                 <input id="to" class="field field--time" type="text" inputmode="decimal" aria-label="Fim da música (minutos:segundos)" autocomplete="off" />
@@ -93,11 +133,15 @@
               </div>
             </div>
             <p id="result" class="result" role="status"></p>
+            <div id="t-conclude-row" class="conclude">
+              <span class="conclude__note muted small">Calcule todas as músicas do vídeo para concluir. Mudar o trecho de uma música calculada apaga os tempos e as cifras dela.</span>
+              <button id="t-conclude" class="btn btn--primary" type="button" title="Trava onde cada música começa e termina no vídeo">Concluir os trechos</button>
+            </div>
           </div>
         </section>
 
         <!-- 2. Tempo e compassos -->
-        <section class="panel" aria-label="Tempo e compassos" data-panel="tempo">
+        <section class="panel" aria-label="Tempo e compassos" data-panel="tempo" data-step="Tempo">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">2</span>
@@ -105,7 +149,7 @@
             <span class="panel__summary"></span>
           </button>
           <div class="panel__body" hidden>
-            <p id="no-grid" class="intro">Calcule a música no painel 1 (ou traga a versão do acervo) para ver os compassos aqui.</p>
+            <p id="no-grid" class="intro">Calcule a música na etapa 1, Trechos (ou traga a versão do acervo) para ver os compassos aqui.</p>
             <div id="frozen" class="frozen" role="status" hidden>
               <span data-icon="lock"></span>
               <span class="frozen__text">Tempo concluído e guardado neste computador. Para mudar, reabra.</span>
@@ -113,7 +157,7 @@
             </div>
             <div id="grid-area" hidden>
               <div class="grid-info">
-                <p class="small"><strong id="aligned" class="strong"></strong> · clique num compasso para selecionar (Shift+clique ou arraste para vários), duplo no ♩ para mudar o andamento, ou na régua para pôr a agulha<span id="undo-hint">; Ctrl+Z desfaz</span>.</p>
+                <p class="small"><strong id="aligned" class="strong"></strong> · clique num compasso para selecionar (Shift+clique ou arraste para vários), duplo no ♩ para mudar o andamento, puxe as alças da seleção para esticar o compasso da ponta (com Alt, aperta o vizinho; com Ctrl, ajuste fino), ou na régua para pôr a agulha (Shift+← → move de pouquinho)<span id="undo-hint">; Ctrl+Z desfaz</span>.</p>
                 <p class="small muted">Agulha em <strong id="needle-text" class="strong"></strong></p>
               </div>
               <div id="toolbar" class="toolbar" role="group" aria-label="Ferramentas da música toda">
@@ -173,7 +217,7 @@
         </section>
 
         <!-- 3 e 4: chegam nos próximos passos -->
-        <section class="panel" aria-label="Cifras" data-panel="cifras">
+        <section class="panel" aria-label="Cifras" data-panel="cifras" data-step="Cifras">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">3</span>
@@ -182,6 +226,11 @@
           </button>
           <div class="panel__body" hidden>
             <p id="c-gate" class="intro"></p>
+            <button id="c-reimport" class="disclosure" type="button" aria-expanded="false" aria-controls="c-importer" hidden>
+              <span data-icon="chevron" data-size="16"></span>
+              <strong class="disclosure__title">Importar uma cifra</strong>
+              <span class="disclosure__note small muted">inteira ou uma parte, a partir do compasso selecionado</span>
+            </button>
             <div id="c-importer" class="importer" role="group" aria-labelledby="c-imp-title" hidden>
               <div class="importer__head">
                 <strong id="c-imp-title" class="cimport__title"></strong>
@@ -292,14 +341,13 @@
               </div>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">
-                <button id="c-reimport" class="btn btn--small" type="button" aria-expanded="false" title="Importar a cifra inteira ou uma parte, a partir do compasso selecionado">Importar</button>
                 <span id="c-info" class="conclude__note muted small"></span>
                 <button id="c-conclude" class="btn btn--primary" type="button" title="Trava as cifras e guarda neste computador. Nada vai para o acervo ainda.">Concluir as cifras</button>
               </div>
             </div>
           </div>
         </section>
-        <section class="panel" aria-label="Revisão" data-panel="revisao">
+        <section class="panel" aria-label="Revisão" data-panel="revisao" data-step="Revisão">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">4</span>
@@ -328,7 +376,7 @@
             </div>
             <div id="r-meta" class="rmeta" role="group" aria-label="Dados da música" hidden>
               <strong>Dados da música <span class="small muted">vão para o acervo junto com o vídeo</span></strong>
-              <label class="cimport__field rtitle"><span class="toolbar__label">Nome da música</span><input id="r-title" class="field" type="text" autocomplete="off" placeholder="Três estrelinhas" /></label>
+              <div class="cimport__field rtitle"><label class="toolbar__label" for="r-title">Nome da música</label><input id="r-title" class="field" type="text" autocomplete="off" placeholder="Três estrelinhas" /><p class="rhint small" data-hint="title" hidden></p></div>
               <div class="cimport__field rcomposers">
                 <span id="r-composers-label" class="toolbar__label">Quem compôs</span>
                 <div class="rcomposers__box">
@@ -337,20 +385,25 @@
                   <datalist id="r-composer-list"></datalist>
                 </div>
                 <p id="r-composer-ask" class="rcomposers__ask small" role="status" hidden></p>
+                <p class="rhint small" data-hint="composers" hidden></p>
+              </div>
+              <div class="cimport__field rwide"><label class="toolbar__label" for="r-artist">Quem toca no vídeo</label><input id="r-artist" class="field" type="text" autocomplete="off" placeholder="Grupo, ou Ana (flauta), Bruno (violão de 7) e Carla (pandeiro)" /><p class="rhint small" data-hint="performers" hidden></p></div>
+              <div class="cimport__row">
+                <div class="cimport__field"><label class="toolbar__label" for="r-arrangers">Arranjo <span class="muted">(se souber)</span></label><input id="r-arrangers" class="field" type="text" autocomplete="off" placeholder="Quem fez o arranjo" /></div>
+                <div class="cimport__field"><label class="toolbar__label" for="r-key">Tom</label><input id="r-key" class="field field--key" type="text" autocomplete="off" placeholder="Dm" /><p class="rhint small" data-hint="key" hidden></p></div>
               </div>
               <div class="cimport__row">
-                <label class="cimport__field"><span class="toolbar__label">Quem toca no vídeo</span><input id="r-artist" class="field" type="text" autocomplete="off" placeholder="Conjunto, solista…" /></label>
-                <label class="cimport__field"><span class="toolbar__label">Tom</span><input id="r-key" class="field field--key" type="text" autocomplete="off" placeholder="Dm" /></label>
-                <label class="cimport__field"><span class="toolbar__label">Quem transcreveu</span><input id="r-transcriber" class="field" type="text" autocomplete="name" placeholder="Seu nome" /></label>
-                <label id="r-reviser-field" class="cimport__field" hidden><span class="toolbar__label">Quem corrigiu (você)</span><input id="r-reviser" class="field" type="text" autocomplete="name" placeholder="Seu nome" /></label>
+                <div class="cimport__field"><label class="toolbar__label" for="r-transcriber">Quem transcreveu</label><input id="r-transcriber" class="field" type="text" autocomplete="name" placeholder="Seu nome" /><p class="rhint small" data-hint="transcriber" hidden></p></div>
+                <div id="r-reviser-field" hidden class="cimport__field"><label class="toolbar__label" for="r-reviser">Quem corrigiu (você)</label><input id="r-reviser" class="field" type="text" autocomplete="name" placeholder="Seu nome" /><p class="rhint small" data-hint="reviser" hidden></p></div>
+                <div class="cimport__field"><label class="toolbar__label" for="r-source">Fonte da transcrição <span class="muted">(se não for sua)</span></label><input id="r-source" class="field" type="text" autocomplete="off" placeholder="Livro, songbook ou pessoa" /></div>
               </div>
-              <div id="r-suggest" class="rsuggest" role="group" aria-label="Sugestões" hidden></div>
+              <div id="r-suggest" class="rsuggest" hidden></div>
               <p id="r-credit-note" class="small muted" hidden>Esta é uma correção de uma transcrição do acervo: o crédito de quem transcreveu fica, e o seu nome entra nas correções.</p>
-              <p class="small muted">Quem transcreveu vale para todas as músicas do vídeo. Escolha os compositores da lista do acervo: assim o mesmo nome não aparece escrito de dois jeitos.</p>
+              <p class="small muted">Quem transcreveu vale para todas as músicas do vídeo. No seu primeiro envio pelo GitHub, o nome do crédito fica guardado para a sua conta e vai igual em todos os próximos envios. Escolha os compositores da lista do acervo: assim o mesmo nome não aparece escrito de dois jeitos.</p>
             </div>
             <div id="r-conclude-row" class="conclude" hidden>
               <span id="r-hint" class="conclude__note small" role="status"></span>
-              <button id="r-conclude" class="btn btn--primary" type="button" title="Trava os dados da música e guarda neste computador. Nada vai para o acervo ainda.">Concluir a revisão</button>
+              <button id="r-conclude" class="btn btn--primary" type="button" title="Conclui a revisão e guarda neste computador; os dados da música continuam editáveis. Nada vai para o acervo ainda.">Concluir a revisão</button>
             </div>
             <div id="r-done" class="frozen" role="status" hidden>
               <span data-icon="check"></span>
@@ -422,7 +475,7 @@
           <h2 id="s-title">Enviar ao acervo</h2>
           <button class="sq" type="submit" aria-label="Fechar" title="Fechar"><span data-icon="close" data-size="16"></span></button>
         </header>
-        <p class="small muted">O acervo recebe as transcrições por um formulário no GitHub (precisa de uma conta, que é grátis). Quem mantém confere ouvindo e publica. O envio é público, com o crédito de quem transcreveu.</p>
+        <p class="small muted">O acervo recebe as transcrições por um formulário no GitHub (precisa de uma conta, que é grátis). Quem mantém confere ouvindo e publica. O envio é público, com o crédito de quem transcreveu. O nome do primeiro envio fica como o crédito da sua conta nos próximos.</p>
         <ul id="s-songs" class="sendbox__songs" aria-label="Músicas do envio"></ul>
         <p id="s-file" class="small"></p>
         <p id="s-error" class="hint hint--bad" role="alert" hidden></p>

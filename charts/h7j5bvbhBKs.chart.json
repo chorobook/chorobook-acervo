@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "videoId": "h7j5bvbhBKs",
   "transcriber": "chorobook",
   "revisers": [
@@ -12,7 +12,25 @@
       "composers": [
         "Anacleto de Medeiros"
       ],
-      "artist": "Xeina Barros, Rodrigo Y Castro, Danilo Brito, Guilherme Girardi e Carlos Moura",
+      "performers": [
+        {
+          "name": "Xeina Barros"
+        },
+        {
+          "name": "Rodrigo Y Castro"
+        },
+        {
+          "name": "Danilo Brito"
+        },
+        {
+          "name": "Guilherme Girardi"
+        },
+        {
+          "name": "Carlos Moura"
+        }
+      ],
+      "arrangers": [],
+      "source": "",
       "key": "Dm",
       "start": 0,
       "end": 262,
@@ -1415,6 +1433,7 @@
           "number": 2
         }
       ],
+      "tracks": [],
       "completed": [
         "tempo",
         "chart",

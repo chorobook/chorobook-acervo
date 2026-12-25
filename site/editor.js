@@ -4,7 +4,7 @@
 //
 // O estado do vídeo aberto fica em `doc`. Mudanças nos tempos passam por `change`, que guarda o
 // estado anterior para desfazer; toda mudança salva o rascunho (`save`) e redesenha (`render`).
-import { findInAcervo, loadEnvio, loadFromAcervo, songsFromDocument } from './editor/acervo.js';
+import { findInAcervo, loadAcervoIndex, loadEnvio, loadFromAcervo, resumeText, songsFromDocument } from './editor/acervo.js';
 import { Bridge, BridgeError } from './editor/bridge.js';
 import { ChordStrip } from './editor/chordstrip.js';
 import {
@@ -31,13 +31,20 @@ import {
 } from './editor/cifras.js';
 import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
-import { loadDraft, removeDraft, saveDraft } from './editor/draft.js';
+import { listDrafts, loadDraft, removeDraft, saveDraft, stepOf } from './editor/draft.js';
+import { draftsFile, importDrafts, importText } from './editor/draftfile.js';
 import { Busy } from './editor/busy.js';
+import { markDevelopment } from './editor/devribbon.js';
+import { extStatus, STORE_URL } from './editor/extstatus.js';
+import { moveBorder, stretchMeasure } from './editor/stretch.js';
 import { History } from './editor/history.js';
+import { Home } from './editor/home.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
-import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
+import { looksLikeVideoTitle, readVideoTitle } from './editor/videotitle.js';
+import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf } from './editor/review.js';
+import { listText, namesFromText, performersFromText, performersText } from './editor/performers.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
@@ -45,8 +52,8 @@ import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
 import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
 import { Ask } from './editor/ask.js';
-import { keepLocks, lockedIn, locksWithin, toggleLocks } from './editor/locks.js';
-import { issueUrl, lastExport, prepareSend, rememberExport } from './editor/send.js';
+import { keepLocks, lockedIn, locksWithin, locksWithout, toggleLocks } from './editor/locks.js';
+import { issueUrl, lastExport, listExports, prepareSend, rememberExport } from './editor/send.js';
 import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
@@ -86,10 +93,15 @@ import {
   withFactor,
   withPickup,
   withShift,
+  withChecked,
+  checkedByHand,
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
 import { creditText, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+
+// Fora do site publicado (localhost...): a fita "DEV" no canto, para não confundir com a produção.
+markDevelopment();
 
 placeIcons();
 const byId = (id) => document.getElementById(id);
@@ -98,10 +110,13 @@ const ui = {
   video: byId('video'),
   openError: byId('open-error'),
   work: byId('work'),
+  home: byId('home'),
+  homeTitle: byId('home-title'),
   frame: byId('player'),
   ext: byId('ext'),
   tabs: byId('song-tabs'),
   addSong: byId('add-song'),
+  vtrackHint: byId('vtrack-hint'),
   send: byId('send'),
   wide: byId('wide'),
   preview: byId('preview'),
@@ -123,6 +138,11 @@ const ui = {
   sOpen: byId('s-open'),
   stateText: byId('state-text'),
   discard: byId('discard'),
+  draftDownload: byId('draft-download'),
+  draftsExport: byId('drafts-export'),
+  draftsImport: byId('drafts-import'),
+  draftsFile: byId('drafts-file'),
+  draftsNote: byId('drafts-note'),
   songNum: byId('song-num'),
   title: byId('title'),
   from: byId('from'),
@@ -135,6 +155,10 @@ const ui = {
   noAcervo: byId('no-acervo'),
   removeSong: byId('remove-song'),
   result: byId('result'),
+  tFrozen: byId('t-frozen'),
+  tReopen: byId('t-reopen'),
+  tConcludeRow: byId('t-conclude-row'),
+  tConclude: byId('t-conclude'),
   noGrid: byId('no-grid'),
   frozen: byId('frozen'),
   reopen: byId('reopen'),
@@ -224,6 +248,8 @@ const ui = {
   rTitle: byId('r-title'),
   rTranscriber: byId('r-transcriber'),
   rReviser: byId('r-reviser'),
+  rArrangers: byId('r-arrangers'),
+  rSource: byId('r-source'),
   rReviserField: byId('r-reviser-field'),
   rCreditNote: byId('r-credit-note'),
   rConcludeRow: byId('r-conclude-row'),
@@ -253,7 +279,10 @@ const bridge = new Bridge(frameWindow, {
   onTime: (data) => {
     bridgeTime = { ...data, at: performance.now() };
   },
-  onReady: () => renderExt(),
+  onReady: () => {
+    bridgeLost = false;
+    renderExt();
+  },
 });
 /** Estados anteriores dos tempos, cada um com a música a que pertence: { index, timing, model }. */
 const history = new History();
@@ -280,6 +309,7 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
     view.selNote = `O compasso ${index + 1} está travado: tire o cadeado (L) para mudar o andamento.`;
     renderSelection();
   },
+  onBorder: (pull) => pullBorder(pull),
   limits: { min: MIN_BPM, max: MAX_BPM },
 });
 /**
@@ -336,11 +366,23 @@ const composerField = new ComposerField(
 );
 /** A lista de compositores do acervo; vazia até chegar (ou se não chegar: os nomes ficam como escritos). */
 let catalog = EMPTY_CATALOG;
+/** O nome e os compositores que o editor tirou do título do vídeo, enquanto ninguém os mudou. */
+let autoTitle = null;
 fetch(COMPOSERS_URL)
   .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
   .then((data) => {
     catalog = catalogOf(data);
-    if (doc) renderReview();
+    if (!doc) return;
+    // O título do vídeo chegou antes da lista: lê de novo, agora com as obras e os compositores.
+    const [first] = doc.songs;
+    if (autoTitle && doc.songs.length === 1 && first.title === autoTitle.title && first.composers.join() === autoTitle.composers.join()) {
+      const read = readVideoTitle(player.title, catalog);
+      autoTitle = read;
+      doc = { ...doc, songs: [{ ...first, title: read.title || first.title, composers: read.composers.length ? read.composers : first.composers }] };
+      render();
+    } else {
+      renderReview();
+    }
   })
   .catch(() => {});
 const playerBar = new PlayerBar({
@@ -413,9 +455,11 @@ let playerSeen = '';
 let acervoEntry = null;
 let discardArmed = null;
 
-const blankSong = (range = null) => ({ title: '', composers: [], artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
+const blankSong = (range = null) => ({ title: '', composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
+/** Os trechos concluídos (do vídeo todo, não de uma música): as músicas não mudam de lugar. */
+const rangesDone = () => doc.rangesDone === true;
 const tempoDone = (item = song()) => item.completed.includes('tempo');
 const cifraDone = (item = song()) => item.completed.includes('chart');
 const reviewDone = (item = song()) => item.completed.includes('review');
@@ -460,6 +504,7 @@ function open(videoId, envio = null, { correct = false } = {}) {
     acervoVersion: draft?.acervoVersion ?? 0,
     revisers: draft?.revisers ?? [],
     reviser: draft?.reviser ?? '',
+    rangesDone: draft?.rangesDone ?? false,
   };
   rview.tried = false;
   view.mode = 'song';
@@ -469,6 +514,7 @@ function open(videoId, envio = null, { correct = false } = {}) {
   view.resumedAt = draft?.savedAt ?? null;
   view.savedAt = draft?.savedAt ?? null;
   ui.result.textContent = '';
+  home.setVisible(false);
   ui.work.hidden = false;
   ui.frame.src = embedUrl(videoId, location.origin);
   const url = new URL(location.href);
@@ -476,7 +522,9 @@ function open(videoId, envio = null, { correct = false } = {}) {
   if (envio) url.searchParams.set('envio', String(envio));
   else url.searchParams.delete('envio');
   url.searchParams.delete('corrigir');
-  window.history.replaceState(null, '', url);
+  // Da página inicial, uma entrada nova no histórico: o Voltar do navegador leva de volta a ela.
+  if (new URL(location.href).searchParams.has('v')) window.history.replaceState(null, '', url);
+  else window.history.pushState(null, '', url);
   if (envio && !draft) fetchEnvio();
   checkAcervo(videoId, { correct: correct && !envio });
   render();
@@ -485,8 +533,8 @@ function open(videoId, envio = null, { correct = false } = {}) {
 
 /** Abre só a etapa da música em edição que ainda não está concluída (ou a revisão, com todas). */
 function openCurrentStep() {
-  const item = song();
-  const step = !item.timing ? 'trechos' : !tempoDone(item) ? 'tempo' : !cifraDone(item) ? 'cifras' : 'revisao';
+  // Com os tempos calculados, abre o Tempo mesmo com os trechos abertos: é onde o trabalho parou.
+  const step = stepOf(song());
   for (const name of ['trechos', 'tempo', 'cifras', 'revisao']) panels.open(name, name === step);
 }
 
@@ -498,7 +546,7 @@ async function fetchEnvio() {
     const document = await loadEnvio(envio, videoId);
     if (doc.videoId !== videoId || doc.envio !== envio) return;
     history.clear();
-    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
+    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, rangesDone: true, songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })) };
     panels.open('trechos', false);
     panels.open('revisao', true);
     save(`Envio nº ${envio} carregado: ${doc.songs.length > 1 ? `${doc.songs.length} músicas` : doc.songs[0].title}.`);
@@ -549,8 +597,16 @@ async function checkAcervo(videoId, { correct = false } = {}) {
   if (!correct) return;
   if (!acervoEntry) ui.result.textContent = 'Este vídeo ainda não está no acervo: dá para transcrever do zero.';
   // Uma correção já em andamento neste rascunho continua de onde parou.
-  else if (doc.acervoVersion > 0) ui.result.textContent = 'Continuando a correção guardada neste computador. Para recomeçar da versão publicada, use o botão Acervo.';
-  else importFromAcervo();
+  else if (doc.acervoVersion > 0) {
+    const started = doc.acervoVersion;
+    ui.result.textContent = resumeText(started);
+    // A publicada pode ter mudado depois: aí o rascunho fica atrás do que a extensão mostra.
+    loadFromAcervo(videoId)
+      .then((published) => {
+        if (doc?.videoId === videoId && doc.acervoVersion === started) ui.result.textContent = resumeText(started, published.version);
+      })
+      .catch(() => {});
+  } else importFromAcervo();
 }
 
 // A cada carga do iframe: pedir os avisos ao player e procurar a ponte, até responderem.
@@ -568,6 +624,28 @@ ui.frame.addEventListener('load', () => {
   retry();
 });
 
+// A página inicial, antes de abrir um vídeo: primeiro o que está neste navegador; o acervo chega depois.
+function showHome() {
+  const drafts = listDrafts(localStorage);
+  ui.draftsExport.hidden = drafts.length === 0;
+  home.show({ drafts, exports: listExports(localStorage) });
+  loadAcervoIndex().then((acervo) => home.show({ acervo }), () => {});
+}
+
+const home = new Home({
+  root: ui.home,
+  title: ui.homeTitle,
+  back: byId('go-home'),
+  onOpen: (videoId) => {
+    ui.video.value = videoId;
+    open(videoId);
+  },
+  onNew: () => ui.video.focus(),
+});
+
+// O rascunho já está salvo a cada mudança: voltar ou avançar no histórico só recarrega a página.
+window.addEventListener('popstate', () => location.reload());
+
 ui.form.addEventListener('submit', (event) => {
   event.preventDefault();
   const id = parseVideoId(ui.video.value);
@@ -581,13 +659,18 @@ ui.form.addEventListener('submit', (event) => {
 
 /**
  * O player avisou algo: duração e título chegam assim. Num vídeo ainda sem nada marcado, a música
- * vai do começo ao fim e leva o título do vídeo.
+ * vai do começo ao fim e leva o nome tirado do título do vídeo (sem o artista e os enfeites; com os
+ * compositores, se a lista conhece a obra).
  */
 function onPlayerChange() {
   if (!doc) return;
   const [first] = doc.songs;
   if (doc.songs.length === 1 && !first.range && player.duration) {
-    doc = { ...doc, songs: [{ ...first, range: { from: 0, to: player.duration }, title: first.title || player.title || '' }] };
+    const read = readVideoTitle(player.title, catalog);
+    const title = first.title || read.title;
+    const composers = first.composers.length ? first.composers : read.composers;
+    autoTitle = { title, composers };
+    doc = { ...doc, songs: [{ ...first, range: { from: 0, to: player.duration }, title, composers }] };
   }
   // Os avisos chegam várias vezes por segundo tocando; a tela só depende da duração e do título
   // (a posição e o play vão a cada quadro).
@@ -664,13 +747,28 @@ function selectSong(index) {
 }
 
 /** O trecho da música em edição, se couber entre as vizinhas. */
-function setRange(range) {
+/**
+ * O trecho novo da música em edição. Numa música já calculada, os tempos (e as cifras, que vão sobre
+ * eles) eram do trecho antigo: com confirmação, saem, e a música volta a ser calculada do zero.
+ */
+async function setRange(range) {
+  if (rangesDone()) return renderSong();
   if (!fitsBetween(doc.songs, doc.current, range, videoDuration())) {
     ui.result.textContent = `O trecho precisa de pelo menos ${MIN_SONG_SECONDS} s e não pode entrar noutra música.`;
     renderSong();
     return;
   }
-  updateSong({ range });
+  if (!song().timing) return updateSong({ range });
+  if (!(await ask.confirm('Mudar o trecho apaga os tempos e as cifras desta música; calcule de novo.', 'Mudar o trecho'))) {
+    renderSong();
+    return;
+  }
+  history.clear();
+  view.sel = null;
+  view.selNote = '';
+  resetCifraView();
+  updateSong({ range, timing: null, model: null, cifra: null, locks: [], completed: [] }, `Trecho de ${nameOf(doc.current)} mudado: calcule de novo.`);
+  openCurrentStep();
 }
 
 /** Uma música nova: no trecho dado ou no espaço livre que couber. */
@@ -716,14 +814,48 @@ function render() {
   renderPlayer();
 }
 
+/** A situação da extensão, em destaque embaixo do vídeo (extstatus.js): procurando, conectada ou sem resposta. */
 function renderExt(missing = false) {
-  ui.ext.classList.toggle('ext--ok', bridge.connected);
-  ui.ext.classList.toggle('ext--missing', !bridge.connected && missing);
-  ui.ext.textContent = bridge.connected
-    ? 'Extensão conectada'
-    : missing
-      ? 'A extensão ChoroBook Play não respondeu: instale ou atualize, e recarregue a página.'
-      : 'Procurando a extensão…';
+  const status = extStatus({ connected: bridge.connected, missing, lost: bridgeLost, userAgent: navigator.userAgent });
+  ui.ext.className = `ext ext--${status.state}`;
+  const title = document.createElement('strong');
+  title.className = 'ext__title';
+  title.textContent = status.title;
+  const text = document.createElement('span');
+  text.className = 'ext__text';
+  text.textContent = status.text;
+  const symbol = { ok: 'check', missing: 'alert', searching: 'search' }[status.state];
+  // Sem resposta: título, o que fazer e a compatibilidade um embaixo do outro.
+  const body = document.createElement('span');
+  body.className = 'ext__body';
+  body.append(title, text);
+  if (status.note) {
+    const note = document.createElement('span');
+    note.className = 'ext__note';
+    note.textContent = status.note;
+    body.append(note);
+  }
+  ui.ext.replaceChildren(icon(symbol, 18, 2.4), body);
+  const actions = document.createElement('span');
+  actions.className = 'ext__actions';
+  if (status.store) {
+    const store = document.createElement('a');
+    store.className = 'btn btn--small btn--primary';
+    store.href = STORE_URL;
+    store.target = '_blank';
+    store.rel = 'noopener';
+    store.textContent = 'Baixar na Chrome Web Store';
+    actions.append(store);
+  }
+  if (status.reload) {
+    const reload = document.createElement('button');
+    reload.type = 'button';
+    reload.className = 'btn btn--small';
+    reload.textContent = 'Recarregar a página';
+    reload.addEventListener('click', () => location.reload());
+    actions.append(reload);
+  }
+  if (actions.childElementCount > 0) ui.ext.append(actions);
   render();
 }
 
@@ -754,7 +886,8 @@ function songTab(item, index) {
 function renderTop() {
   ui.tabs.replaceChildren(...doc.songs.map(songTab));
   const room = newSongRange(doc.songs, videoDuration()) !== null;
-  ui.addSong.disabled = job !== null || !room;
+  ui.addSong.disabled = job !== null || !room || rangesDone();
+  ui.addSong.title = rangesDone() ? 'Reabra os trechos para marcar outra música' : 'Adicionar música: no espaço livre depois da última ou no maior que sobrar';
   ui.addSong.title = room
     ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
     : 'Não há espaço livre no vídeo para outra música';
@@ -793,6 +926,7 @@ function renderTop() {
       : 'Ainda não salvo';
   ui.stateText.textContent = `${saved} · ${progress}`;
   ui.discard.hidden = !view.savedAt;
+  ui.draftDownload.hidden = !view.savedAt || Boolean(doc.envio);
 }
 
 /** Painel 1: a faixa do vídeo e a linha da música em edição. */
@@ -803,7 +937,11 @@ function renderSong() {
     duration: videoDuration(),
     songs: doc.songs.map((item, i) => ({ range: item.range, label: nameOf(i) })),
     current: doc.current,
+    locked: rangesDone(),
   });
+  ui.vtrackHint.textContent = rangesDone()
+    ? 'Clique numa música para editá-la; clique fora delas para levar o vídeo até lá.'
+    : 'Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.';
   ui.songNum.textContent = String(doc.current + 1);
   if (document.activeElement !== ui.title) ui.title.value = current.title;
   ui.title.placeholder = nameOf(doc.current);
@@ -811,8 +949,9 @@ function renderSong() {
   if (document.activeElement !== ui.to) ui.to.value = range ? formatClock(range.to) : '';
   songMeter.set(current.timeSignature);
   const locked = tempoDone();
+  const frozen = rangesDone();
   // O nome não mexe nos tempos: só trava com a revisão concluída (ele é um dos dados da música).
-  for (const input of [ui.from, ui.to]) input.disabled = locked;
+  for (const input of [ui.from, ui.to]) input.disabled = locked || frozen;
   ui.title.disabled = reviewDone();
   // Com compassos travados, nada que mexa na música toda (a fórmula reagrupa todos).
   songMeter.disabled = locked || current.locks.length > 0;
@@ -820,17 +959,20 @@ function renderSong() {
     ? 'não calculada'
     : `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos${locked ? ' · travada' : ''}`;
   ui.computeText.textContent = timing ? 'Calcular de novo' : 'Calcular';
-  ui.compute.disabled = !bridge.connected || job !== null || locked || !range;
-  ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : locked ? 'Reabra o tempo para calcular de novo' : '';
+  ui.compute.disabled = !bridge.connected || job !== null || locked || frozen || !range;
+  ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : frozen ? 'Reabra os trechos para calcular de novo' : locked ? 'Reabra o tempo para calcular de novo' : '';
   ui.importButton.hidden = !acervoEntry;
-  ui.importButton.disabled = job !== null;
+  ui.importButton.disabled = job !== null || frozen;
   ui.noAcervo.hidden = acervoEntry !== null;
   ui.removeSong.hidden = doc.songs.length < 2;
-  ui.removeSong.disabled = job !== null;
+  ui.removeSong.disabled = job !== null || frozen;
+  ui.tFrozen.hidden = !frozen;
+  ui.tConcludeRow.hidden = frozen;
+  ui.tConclude.disabled = job !== null || !doc.songs.every((item) => item.timing);
   const songs = doc.songs.length > 1 ? `${doc.songs.length} músicas · ` : '';
   panels.set('trechos', {
-    done: doc.songs.every((item) => item.timing),
-    summary: range ? `${songs}${nameOf(doc.current)}: ${spanText(current)} · ${current.timeSignature}` : 'marque a música no vídeo',
+    done: frozen,
+    summary: range ? `${songs}${spanText(current)} · ${current.timeSignature}` : 'marque a música no vídeo',
   });
 }
 
@@ -844,16 +986,19 @@ function renderTempo() {
   if (!timing) {
     view.sel = null;
     ui.selBar.hidden = true;
-    panels.set('tempo', { done: false, summary: `calcule ${nameOf(doc.current)} primeiro` });
+    panels.set('tempo', { done: false, summary: 'calcule a música primeiro' });
     return;
   }
   const doubts = doubtful(timing, model);
   const measures = measuresOf(timing, doubts);
-  const statuses = measureStatus(timing, model, doubts);
+  const statuses = withChecked(measureStatus(timing, model, doubts), locks);
   const count = statuses.length;
   const aligned = statuses.filter((s) => s === 'ok').length;
+  const checked = statuses.filter((s) => s === 'checked').length;
   const bpm = averageBpm(timing);
-  ui.aligned.textContent = model ? `${aligned} de ${count} compassos alinhados` : `${count} compassos (do acervo, sem batidas ouvidas)`;
+  ui.aligned.textContent = model
+    ? `${aligned} de ${count} compassos alinhados${checked ? ` · ${checked} ${checked === 1 ? 'conferido' : 'conferidos'} à mão` : ''}`
+    : `${count} compassos (do acervo, sem batidas ouvidas)`;
   ui.average.textContent = bpm ? `♩ ${Math.round(bpm)} média` : '';
   ui.pickupText.textContent = timing.pickupBeats === 0 ? 'sem anacruse' : `anacruse de ${timing.pickupBeats}`;
   const first = firstMeasureTime(timing);
@@ -876,7 +1021,7 @@ function renderTempo() {
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {
     done: locked,
-    summary: `${nameOf(doc.current)}: ${count} compassos · ${[...meters].join(', ')}${bpm ? ` · ♩ ${Math.round(bpm)}` : ''}${doubts.length ? ` · ${doubts.length} em dúvida` : ''}${locked ? ' · concluído' : ''}`,
+    summary: `${count} compassos · ${[...meters].join(', ')}${bpm ? ` · ♩ ${Math.round(bpm)}` : ''}${doubts.length ? ` · ${doubts.length} em dúvida` : ''}`,
   });
 }
 
@@ -1002,9 +1147,32 @@ function playerParts() {
 // ---------------------------------------------------------------------------
 // A cada quadro
 
-/** Posição atual do vídeo: a da ponte, interpolada entre avisos; senão, a do player. */
+/**
+ * A ponte avisa a posição a cada 50 ms com o vídeo tocando. Sem aviso por mais que isto, com o vídeo
+ * tocando, ela caiu (a extensão foi atualizada ou recarregada com o editor aberto).
+ */
+const BRIDGE_SILENCE_MS = 1500;
+/** Quando a aba voltou a aparecer: em segundo plano, a ponte para de avisar sem ter caído. */
+let visibleSince = performance.now();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) visibleSince = performance.now();
+});
+let bridgeLost = false;
+
+/** A ponte parou de avisar com o vídeo tocando: volta para o player e avisa que a conexão caiu. */
+function checkBridge(now) {
+  if (!bridgeTime || now - visibleSince < BRIDGE_SILENCE_MS || now - bridgeTime.at < BRIDGE_SILENCE_MS) return;
+  if (bridgeTime.paused && !player.playing) return;
+  bridgeTime = null;
+  bridgeLost = true;
+  bridge.reset();
+  renderExt(true);
+}
+
+/** Posição atual do vídeo: a da ponte, interpolada entre avisos; senão, a do player, também interpolada. */
 function currentTime() {
-  if (!bridgeTime) return player.time;
+  checkBridge(performance.now());
+  if (!bridgeTime) return player.position();
   const { time, paused, rate, at } = bridgeTime;
   return paused ? time : time + ((performance.now() - at) / 1000) * rate;
 }
@@ -1043,7 +1211,7 @@ function frame() {
     videoTrack.follow(time);
     tempoGrid.follow(time, playing);
     playerBar.follow({ time, playing, where: whereText(time) });
-    ui.needleText.textContent = formatClock(time, 2);
+    ui.needleText.textContent = formatClock(time, tempoGrid.decimals);
     holdInSong(time, playing);
     const { timing } = song();
     if (timing) {
@@ -1171,7 +1339,7 @@ ui.compute.addEventListener('click', async () => {
 function draftWork(songs) {
   const kinds = [
     ['trechos', (item) => item.range],
-    ['títulos', (item) => item.title || item.artist || item.key],
+    ['títulos', (item) => item.title || item.performers?.length || item.key],
     ['tempos', (item) => item.timing],
     ['cifras', (item) => item.cifra?.chords.length],
   ].filter(([, has]) => songs.some(has)).map(([name]) => name);
@@ -1198,6 +1366,7 @@ async function importFromAcervo() {
       current: 0,
       // As etapas vêm concluídas: só reabre uma etapa quem for mexer em tempo ou cifra.
       songs: songsFromDocument(document, { keepCompleted: true }).map((item) => ({ ...blankSong(), ...item })),
+      rangesDone: true,
     };
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
     openCurrentStep();
@@ -1255,6 +1424,13 @@ document.addEventListener('keydown', (event) => {
     toggleMute();
     return;
   }
+  // Shift+← e Shift+→: a agulha anda um passo pequeno, que acompanha o zoom da grade de tempo.
+  const fine = (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+  if (fine && !event.target.closest?.('input, textarea, [role="slider"]') && !document.querySelector('dialog[open]') && song()?.timing) {
+    event.preventDefault();
+    player.seek(Math.max(0, currentTime() + (event.key === 'ArrowLeft' ? -1 : 1) * tempoGrid.fineStep));
+    return;
+  }
   // ← e →: 5 s para trás e para a frente, como no YouTube (a trilha do player, em foco, já trata).
   const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
   if (arrow && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.target.closest?.('[role="slider"]') && !document.querySelector('dialog[open]')) {
@@ -1269,7 +1445,7 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'Escape' && view.sel) {
     event.preventDefault();
     clearSelection();
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && canDelete()) {
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && job === null && atEdge(view.sel)) {
     event.preventDefault();
     deleteSelection();
   } else if (event.key.toLowerCase() === 'l' && view.sel && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -1317,6 +1493,37 @@ function applyBpm(text, target) {
   editSelection(keepLocks(timing, withTempo(timing, from, to, bpm), song().locks, target), `${measuresText(from, to)} agora a ♩ ${Math.round(bpm)}.`);
 }
 
+/**
+ * A borda de um compasso puxada na grade de tempo (stretch.js): empurra (o compasso estica ou encolhe
+ * e os outros andam) ou, com Alt, aperta o vizinho. Durante o arraste devolve a prévia e o andamento;
+ * ao soltar, aplica (e seleciona o compasso puxado, para a barra mostrar o resultado).
+ */
+function pullBorder({ measure, side, border, time, squeeze, done }) {
+  const { timing, locks } = song();
+  if (!timing || tempoDone()) return null;
+  const before = measuresOf(timing).find((m) => m.index === measure);
+  if (!before) return null;
+  const result = squeeze
+    ? moveBorder(timing, border, time, locks)
+    : stretchMeasure(timing, measure, side === 'end' ? time - before.start : before.end - time, side, locks);
+  if (done) {
+    if (!result) return null;
+    const changed = squeeze ? `${measuresText(border - 1, border)} apertados` : `${measuresText(measure, measure)} esticado`;
+    view.sel = { from: measure, to: measure };
+    editSelection(result, `${changed}.`);
+    return null;
+  }
+  if (!result) return { measures: null };
+  if (result.error) return { error: result.error };
+  const after = measuresOf(result);
+  const bpm = (index) => {
+    const m = after.find((x) => x.index === index);
+    return m?.free ? 'livre' : `♩ ${Math.round(m?.rawBpm ?? 0)}`;
+  };
+  const tip = squeeze ? `${border}: ${bpm(border - 1)} · ${border + 1}: ${bpm(border)}` : `${measure + 1}: ${bpm(measure)}`;
+  return { measures: after, tip };
+}
+
 /** Um compasso depois do último, sem ouvir de novo; estica o fim da música se ele passar. */
 function addMeasureAtEnd() {
   const { timing, range } = song();
@@ -1348,13 +1555,13 @@ function addMeasureAtEnd() {
 
 /** Se a seleção encosta numa ponta da música só (no começo ou no fim, não nas duas). */
 const atEdge = ({ from, to }) => (from === 0) !== (to === lastMeasure());
-/** Apagar só nas pontas, e não enquanto a extensão ouve. */
-const canDelete = () => {
-  const { locks } = song();
-  // Apagar do começo renumera os compassos: com cadeados, não.
-  const renumbers = view.sel.from === 0 && locks.length > 0;
-  return job === null && atEdge(view.sel) && !renumbers && lockedIn(locks, view.sel.from, view.sel.to) === null;
+/** Por que a seleção não pode ser apagada agora, ou null: só nas pontas, sem travados nela, e não enquanto a extensão ouve. */
+const deleteBlock = () => {
+  if (job !== null) return 'Espere a extensão terminar de ouvir.';
+  if (!atEdge(view.sel)) return 'Só no começo ou no fim da música: no meio o som continua.';
+  return locksWithout(song().locks, view.sel.from, view.sel.to).error ?? null;
 };
+const canDelete = () => deleteBlock() === null;
 
 /** Põe ou tira o cadeado dos compassos selecionados (L). */
 function toggleLock() {
@@ -1404,10 +1611,11 @@ function addMeasureAtStart() {
 
 async function deleteSelection() {
   const { from, to, timing } = selected();
-  const { model, cifra } = song();
+  const { model, cifra, locks } = song();
   const result = withoutSelection(timing, from, to);
-  if (result.error) {
-    editSelection(result);
+  const kept = locksWithout(locks, from, to);
+  if (result.error || kept.error) {
+    editSelection(result.error ? result : kept);
     return;
   }
   // Os acordes dos compassos apagados saem; os seguintes recuam junto com a grade.
@@ -1419,7 +1627,7 @@ async function deleteSelection() {
   }
   view.sel = null;
   view.selNote = `${measuresText(from, to)}: os tempos saíram da grade.`;
-  change({ timing: result, model: model && { ...model, estimated: [] }, ...(cifra && { cifra: withoutMeasures(cifra, from, to) }) });
+  change({ timing: result, model: model && { ...model, estimated: [] }, locks: kept.locks, ...(cifra && { cifra: withoutMeasures(cifra, from, to) }) });
 }
 
 async function recalcSelection() {
@@ -1472,7 +1680,20 @@ ui.conclude.addEventListener('click', () => {
   history.clear();
   clearSelection();
   panels.advance('tempo', 'cifras');
+  // O tempo vai sobre o trecho: concluir o tempo conclui também os trechos.
+  doc = { ...doc, rangesDone: true };
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
+});
+
+// Painel 1: concluir e reabrir os trechos (do vídeo todo)
+ui.tConclude.addEventListener('click', () => {
+  doc = { ...doc, rangesDone: true };
+  panels.advance('trechos', 'tempo');
+  save('Trechos concluídos: as músicas não mudam mais de lugar no vídeo.');
+});
+ui.tReopen.addEventListener('click', () => {
+  doc = { ...doc, rangesDone: false };
+  save('Trechos reabertos. Mudar o trecho de uma música calculada apaga os tempos e as cifras dela.');
 });
 ui.reopen.addEventListener('click', async () => {
   const { cifra } = song();
@@ -1520,7 +1741,9 @@ function renderCifras() {
   const { timing, cifra } = song();
   const ready = !!timing && tempoDone();
   ui.cGate.hidden = ready;
-  ui.cArea.hidden = !ready || !cifra;
+  ui.cArea.hidden = !ready;
+  // Sem cifra, a faixa fica só com os compassos, para escolher onde a importação começa.
+  ui.cArea.classList.toggle('carea--preview', ready && !cifra);
   renderImporter();
   if (!ready) {
     ui.cGate.textContent = timing
@@ -1530,7 +1753,10 @@ function renderCifras() {
     return;
   }
   if (!cifra) {
-    panels.set('cifras', { done: false, summary: `${nameOf(doc.current)}: sem cifra (opcional)` });
+    const { count } = cifraGrid();
+    if (cview.sel && cview.sel.to >= count) cview.sel = null;
+    chordStrip.render({ lines: readingLines(song()), spans: [], count, selection: cview.sel, part: null });
+    panels.set('cifras', { done: false, summary: 'sem cifra (opcional)' });
     return;
   }
   const done = cifraDone();
@@ -1540,9 +1766,8 @@ function renderCifras() {
   if (done) Object.assign(cview, { sel: null, part: null, editing: false });
   if (cview.sel && cview.sel.to >= count) cview.sel = null;
   if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
-  chordStrip.render({ lines: readingLines(song()), selection: cview.sel, part: cview.part });
+  chordStrip.render({ lines: readingLines(song()), spans: parts, count, selection: cview.sel, part: cview.part });
   ui.cFrozen.hidden = !done;
-  ui.cReimport.hidden = done;
   ui.cConclude.hidden = done;
   ui.cConclude.disabled = cifra.chords.length === 0;
   const filled = new Set(cifra.chords.map((c) => c.measure)).size;
@@ -1550,15 +1775,21 @@ function renderCifras() {
   renderCifraBars();
   panels.set('cifras', {
     done,
-    summary: `${nameOf(doc.current)}: ${parts.map((p) => p.label).join(' ') || 'sem partes'} · ${filled} de ${count} com acorde${done ? ' · concluídas' : ''}`,
+    summary: `${parts.map((p) => p.label).join(' ') || 'sem partes'} · ${filled} de ${count} com acorde`,
   });
 }
 
 /** As barras da parte e dos compassos selecionados e o aviso, sem redesenhar a faixa. */
 function renderCifraBars() {
   const { cifra } = song();
-  // Sem cifra começada não há faixa nem seleção (Reabrir o tempo passa por aqui).
-  if (!cifra) return;
+  // Sem cifra começada, a faixa só tem os compassos: a seleção diz onde a importação começa.
+  if (!cifra) {
+    if (tempoDone()) {
+      chordStrip.select(cview.sel);
+      renderImporter();
+    }
+    return;
+  }
   const { beatsOf, count } = cifraGrid();
   chordStrip.select(cview.sel);
   chordStrip.selectPart(cview.part);
@@ -1574,6 +1805,8 @@ function renderImporter() {
   const available = !!timing && tempoDone() && !cifraDone();
   if (!available) cview.importing = false;
   ui.cReimport.setAttribute('aria-expanded', String(cview.importing));
+  // Fechado, o importar é uma linha no topo das Cifras; aberto, o importador toma o lugar dela.
+  ui.cReimport.hidden = !available || !cifra || cview.importing;
   importer.render({
     available,
     open: cview.importing,
@@ -1655,13 +1888,13 @@ function clearCifraSelection() {
 }
 
 function pickPart(start) {
-  if (cifraDone()) return;
+  if (cifraDone() || !song().cifra) return;
   Object.assign(cview, { sel: null, part: start, editing: false, note: '' });
   renderCifraBars();
 }
 
 function startEditing(measure) {
-  if (cifraDone()) return;
+  if (cifraDone() || !song().cifra) return;
   const { beatsOf } = cifraGrid();
   Object.assign(cview, { sel: { from: measure, to: measure }, part: null, editing: true, note: '' });
   renderCifraBars();
@@ -1675,7 +1908,7 @@ const chordNameAt = (measure, beat) => song().cifra.chords.find((c) => c.measure
 
 /** Escreve o acorde de um tempo na própria casa da faixa (duplo clique nele). */
 function editChordAt(measure, beat) {
-  if (cifraDone()) return;
+  if (cifraDone() || !song().cifra) return;
   if (cview.sel?.from !== measure || cview.sel?.to !== measure) selectCifra({ from: measure, to: measure });
   chordStrip.editChord(measure, beat, chordNameAt(measure, beat));
 }
@@ -1765,7 +1998,7 @@ function cifraKey(event) {
 /** Clique direito na faixa das cifras: as ações dos compassos selecionados. */
 function cifraMenu(x, y) {
   const sel = cview.sel;
-  if (!sel || cifraDone()) return;
+  if (!sel || cifraDone() || !song().cifra) return;
   const single = sel.from === sel.to;
   const { endings } = song().cifra;
   const has = (number) => endings.some((e) => e.measure === sel.from && e.number === number);
@@ -1803,7 +2036,7 @@ function tempoMenu(x, y) {
       key: 'Delete',
       run: deleteSelection,
       disabled: !canDelete(),
-      title: atEdge(sel) ? 'Tira os tempos destes compassos da grade' : 'Só no começo ou no fim da música: no meio o som continua',
+      title: deleteBlock() ?? 'Tira os tempos destes compassos da grade',
     },
     ...(sel.to === lastMeasure() ? [{ label: '+ compasso no fim', run: addMeasureAtEnd, disabled: job !== null, title: 'No andamento e na fórmula do último, sem ouvir de novo' }] : []),
     ...(sel.from === 0 ? [{ label: '+ compasso no início', run: addMeasureAtStart, disabled: job !== null, title: 'No andamento dos primeiros e na fórmula da música, sem ouvir de novo' }] : []),
@@ -1845,6 +2078,11 @@ const importer = new Importer(localStorage, {
   onClose() {
     cview.importing = false;
     renderImporter();
+  },
+  // O compasso escrito no campo: marcado na faixa, que vai até ele.
+  onStart(measure) {
+    selectCifra({ from: measure, to: measure });
+    chordStrip.linear.scrollToMeasure(measure);
   },
 });
 ui.cReimport.addEventListener('click', () => {
@@ -1904,14 +2142,14 @@ ui.cReopen.addEventListener('click', () => {
 // Painel 4: revisão
 
 const WHERE_TEXT = { tempo: 'Tempo e compassos', cifras: 'Cifras', dados: 'Dados da música' };
-const META_INPUTS = { artist: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber, reviser: ui.rReviser };
+const META_INPUTS = { performers: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber, reviser: ui.rReviser };
 /** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu e quem corrige, do vídeo. */
-const metaOf = () => ({ artist: song().artist, key: song().key, transcriber: doc.transcriber, reviser: doc.reviser });
+const metaOf = () => ({ performers: performersText(song().performers), key: song().key, transcriber: doc.transcriber, reviser: doc.reviser });
 /** O que falta preencher: numa correção, também quem corrige. */
 /** O que falta nos dados de cada música, para o envio: "Ingênuo: o tom". */
 function dataGaps() {
   const gaps = doc.songs.flatMap((item, i) => {
-    const missing = missingMeta({ artist: item.artist, key: item.key, transcriber: doc.transcriber });
+    const missing = missingMeta({ performers: item.performers, key: item.key, transcriber: doc.transcriber });
     return missing.length ? [`${nameOf(i)}: ${missing.map((field) => META_NAMES[field]).join(', ')}`] : [];
   });
   if (isCorrection(doc) && !doc.reviser.trim()) gaps.push('quem corrigiu');
@@ -1939,6 +2177,8 @@ function renderReview() {
     input.setAttribute('aria-invalid', String(rview.tried && missing.includes(field)));
   }
   if (document.activeElement !== ui.rTitle) ui.rTitle.value = song().title;
+  if (document.activeElement !== ui.rArrangers) ui.rArrangers.value = listText(current.arrangers);
+  if (document.activeElement !== ui.rSource) ui.rSource.value = current.source;
   ui.rTitle.placeholder = nameOf(doc.current);
   ui.rReviserField.hidden = !correction;
   ui.rCreditNote.hidden = !correction;
@@ -1954,18 +2194,18 @@ function renderReview() {
   ui.rConclude.disabled = !tempoDone() || !cifraDone();
   if (!timing) {
     ui.rHint.textContent = '';
-    panels.set('revisao', { done: false, summary: `${nameOf(doc.current)} · depois de calcular o tempo` });
+    panels.set('revisao', { done: false, summary: 'depois de calcular o tempo' });
     return;
   }
   const doubts = doubtful(timing, model);
-  const { stats, issues } = reviewOf(current, creditName(doc), measureStatus(timing, model, doubts), { correction: isCorrection(doc) });
+  const { stats, issues } = reviewOf(current, creditName(doc), withChecked(measureStatus(timing, model, doubts), current.locks ?? []), { correction: isCorrection(doc) });
   renderReviewView(readingLines(current));
   ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   renderIssues(issues);
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
   ui.rHint.textContent = reviewHint(missing, issues);
   const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
-  panels.set('revisao', { done, summary: `${nameOf(doc.current)} · ${done ? 'concluída · ' : ''}${stats.slice(0, 2).join(' · ')} · ${open}` });
+  panels.set('revisao', { done, summary: open });
 }
 
 /** A grade, completa ou compacta. */
@@ -2060,44 +2300,69 @@ ui.rSizes.addEventListener('click', (event) => {
   renderReview();
 });
 /**
- * O que dá para preencher sozinho nos dados vazios: os compositores pelo título (lista do acervo),
- * o tom pela cifra, quem toca pelo canal do vídeo e quem transcreveu pelo último nome usado aqui.
+ * O que dá para preencher sozinho nos dados vazios, cada sugestão ao lado do campo dela (`field`):
+ * o nome sem o resto do título do vídeo, os compositores pelo título (lista do acervo), o tom pela
+ * cifra, quem toca pelo canal do vídeo e quem transcreveu pelo último nome usado aqui.
  */
 function suggestionsFor(current) {
   const composers = current.composers.length ? null : composersOf(catalog, current.title);
   const key = current.key ? null : keyFromCifra(current.cifra);
-  const artist = current.artist ? '' : player.author;
+  const artist = current.performers.length ? '' : player.author;
   const correction = isCorrection(doc);
   const saved = localStorage.getItem(TRANSCRIBER_KEY) ?? '';
   const transcriber = correction || doc.transcriber ? '' : saved;
   const reviser = correction && !doc.reviser && saved !== doc.transcriber ? saved : '';
+  const read = looksLikeVideoTitle(current.title) ? readVideoTitle(current.title, catalog) : null;
+  const title = read?.title && read.title !== current.title ? read.title : '';
   return [
-    composers && { text: `Compositores (pelo título): ${composers.join(' e ')}`, apply: () => ({ song: { composers } }) },
-    key && { text: `Tom (pela cifra): ${key}`, apply: () => ({ song: { key } }) },
-    artist && { text: `Quem toca (canal do vídeo): ${artist}`, apply: () => ({ song: { artist } }) },
-    transcriber && { text: `Quem transcreveu: ${transcriber}`, apply: () => ({ transcriber }) },
-    reviser && { text: `Quem corrigiu: ${reviser}`, apply: () => ({ reviser }) },
+    title && { field: 'title', value: title, why: 'sem o resto do título do vídeo', apply: () => ({ song: { title } }) },
+    // Um título com homônimos sugere cada obra; a pessoa escolhe a do vídeo (o "Usar todas" pula).
+    ...(composers ?? []).map((names) => ({
+      field: 'composers',
+      value: names.join(' e '),
+      why: composers.length > 1 ? 'uma das obras com esse nome' : 'pelo nome da música',
+      choice: composers.length > 1,
+      apply: () => ({ song: { composers: names } }),
+    })),
+    key && { field: 'key', value: key, why: 'pela cifra', apply: () => ({ song: { key } }) },
+    artist && { field: 'performers', value: artist, why: 'canal do vídeo', apply: () => ({ song: { performers: [{ name: artist }] } }) },
+    transcriber && { field: 'transcriber', value: transcriber, why: 'o último nome usado aqui', apply: () => ({ transcriber }) },
+    reviser && { field: 'reviser', value: reviser, why: 'o último nome usado aqui', apply: () => ({ reviser }) },
   ].filter(Boolean);
 }
 
+/** Cada sugestão embaixo do campo dela, com "Usar"; "Usar todas as sugestões" quando há várias certas. */
 function renderSuggestions(current) {
   const items = suggestionsFor(current);
-  ui.rSuggest.hidden = items.length === 0;
-  if (items.length === 0) return;
-  const use = (list, text) => {
+  const use = (list, text, label) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small', textContent: text });
+    if (label) button.setAttribute('aria-label', label);
     button.addEventListener('click', () => applySuggestions(list));
     return button;
   };
-  ui.rSuggest.replaceChildren(
-    Object.assign(document.createElement('strong'), { className: 'small', textContent: 'Sugestões' }),
-    ...items.map((item) => {
-      const row = Object.assign(document.createElement('span'), { className: 'rsuggest__item small' });
-      row.append(item.text, use([item], 'Usar'));
-      return row;
-    }),
-    ...(items.length > 1 ? [use(items, 'Usar todas')] : []),
-  );
+  for (const hint of ui.rMeta.querySelectorAll('[data-hint]')) {
+    const mine = items.filter((item) => item.field === hint.dataset.hint);
+    hint.hidden = mine.length === 0;
+    // Só redesenha o que mudou: sair de um campo redesenha tudo, e o botão trocado no meio do clique
+    // perderia o clique.
+    const signature = mine.map((item) => item.value).join('\n');
+    if (hint.dataset.signature === signature) continue;
+    hint.dataset.signature = signature;
+    hint.replaceChildren(
+      ...mine.map((item) => {
+        const row = Object.assign(document.createElement('span'), { className: 'rhint__item' });
+        const value = Object.assign(document.createElement('strong'), { textContent: item.value });
+        row.append('Sugestão: ', value, ` (${item.why})`, use([item], 'Usar', `Usar a sugestão: ${item.value}`));
+        return row;
+      }),
+    );
+  }
+  const sure = items.filter((item) => !item.choice);
+  ui.rSuggest.hidden = sure.length < 2;
+  const signature = sure.map((item) => item.value).join('\n');
+  if (ui.rSuggest.dataset.signature === signature) return;
+  ui.rSuggest.dataset.signature = signature;
+  ui.rSuggest.replaceChildren(...(sure.length > 1 ? [use(sure, `Usar todas as sugestões (${sure.length})`)] : []));
 }
 
 /** Põe as sugestões escolhidas de uma vez. */
@@ -2110,7 +2375,11 @@ function applySuggestions(items) {
   updateSong(Object.assign({}, ...picked.map((item) => item.song ?? {})));
 }
 
-ui.rArtist.addEventListener('change', () => updateSong({ artist: ui.rArtist.value.trim() }));
+// Quem toca é uma lista no formato; aqui, um texto só. Sem mudança no texto, a lista fica como está.
+ui.rArtist.addEventListener('change', () => {
+  if (ui.rArtist.value.trim() === performersText(song().performers)) return;
+  updateSong({ performers: performersFromText(ui.rArtist.value) });
+});
 ui.rKey.addEventListener('change', () => {
   const key = normalizeKey(ui.rKey.value);
   if (key === null) {
@@ -2125,6 +2394,12 @@ ui.rTranscriber.addEventListener('change', () => {
   if (doc.transcriber) localStorage.setItem(TRANSCRIBER_KEY, doc.transcriber);
   save();
 });
+// Arranjo e fonte da transcrição: opcionais, só da música em edição.
+ui.rArrangers.addEventListener('change', () => {
+  if (ui.rArrangers.value.trim() === listText(song().arrangers)) return;
+  updateSong({ arrangers: [...new Set(namesFromText(ui.rArrangers.value))] });
+});
+ui.rSource.addEventListener('change', () => updateSong({ source: ui.rSource.value.trim() }));
 ui.rReviser.addEventListener('change', () => {
   doc = { ...doc, reviser: ui.rReviser.value.trim() };
   if (doc.reviser) localStorage.setItem(TRANSCRIBER_KEY, doc.reviser);
@@ -2164,7 +2439,7 @@ let sending = null;
 function songLine(item) {
   const li = document.createElement('li');
   const title = document.createElement('strong');
-  title.textContent = [item.title || 'Sem título', item.artist].filter(Boolean).join(' · ');
+  title.textContent = [item.title || 'Sem título', performersText(item.performers)].filter(Boolean).join(' · ');
   const detail = document.createElement('span');
   detail.className = 'small muted';
   const chords = item.chords.length ? `${item.chords.length} acordes, forma ${item.parts.map((part) => part.label).join(' ')}` : 'sem cifras';
@@ -2203,10 +2478,30 @@ function renderSend() {
 }
 
 function downloadDocument({ document, fileName }) {
-  const url = URL.createObjectURL(new Blob([`${JSON.stringify(document, null, 2)}\n`], { type: 'application/json' }));
+  downloadText(fileName, `${JSON.stringify(document, null, 2)}\n`);
+}
+
+function downloadText(fileName, content) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
   const link = Object.assign(window.document.createElement('a'), { href: url, download: fileName });
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Para as Observações do envio: os compassos que o modelo marcava fora ou perto e quem transcreve
+ * travou (conferiu à mão). Vazio se não houver.
+ */
+function checkedNote() {
+  const lines = doc.songs.flatMap((item, index) => {
+    if (!item.timing || !item.model) return [];
+    const list = checkedByHand(measureStatus(item.timing, item.model, doubtful(item.timing, item.model)), item.locks ?? []);
+    if (list.length === 0) return [];
+    const spans = spansOf(list).map(([from, to]) => (from === to ? `${from + 1}` : `${from + 1}–${to + 1}`)).join(', ');
+    return [doc.songs.length > 1 ? `${nameOf(index)}: ${spans}` : spans];
+  });
+  if (lines.length === 0) return '';
+  return `Compassos conferidos à mão (o editor os marcava fora das batidas ouvidas; quem transcreveu travou): ${lines.join('; ')}.`;
 }
 
 ui.send.addEventListener('click', () => (doc.envio ? downloadEnvio() : openSend()));
@@ -2217,7 +2512,7 @@ ui.sDownload.addEventListener('click', () => {
   ui.sDownloadNote.textContent = `Baixado: ${sending.fileName}`;
 });
 ui.sOpen.addEventListener('click', () => {
-  const url = issueUrl(sending.document, { notes: ui.sNotes.value, correction: doc.acervoVersion > 0 });
+  const url = issueUrl(sending.document, { notes: [ui.sNotes.value.trim(), checkedNote()].filter(Boolean).join('\n\n'), correction: doc.acervoVersion > 0 });
   window.open(url, '_blank', 'noopener');
 });
 
@@ -2236,6 +2531,31 @@ ui.discard.addEventListener('click', () => {
   open(doc.videoId, doc.envio);
 });
 
+ui.draftDownload.addEventListener('click', () => {
+  const file = draftsFile(localStorage, { videoId: doc.videoId });
+  if (file) downloadText(file.fileName, file.content);
+});
+
+// Na página inicial: todos os rascunhos num arquivo, e o caminho de volta.
+ui.draftsExport.addEventListener('click', () => {
+  const file = draftsFile(localStorage);
+  if (!file) return;
+  downloadText(file.fileName, file.content);
+  ui.draftsNote.textContent = `Baixado: ${file.fileName}. No outro computador, use "Abrir rascunhos de um arquivo".`;
+});
+ui.draftsImport.addEventListener('click', () => ui.draftsFile.click());
+ui.draftsFile.addEventListener('change', async () => {
+  const [file] = ui.draftsFile.files;
+  ui.draftsFile.value = '';
+  if (!file) return;
+  try {
+    ui.draftsNote.textContent = importText(importDrafts(localStorage, await file.text()));
+    showHome();
+  } catch (error) {
+    ui.draftsNote.textContent = error.message;
+  }
+});
+
 function disarmDiscard() {
   clearTimeout(discardArmed);
   discardArmed = null;
@@ -2249,4 +2569,6 @@ if (initial) {
   ui.video.value = initial;
   const envio = Number.parseInt(params.get('envio') ?? '', 10);
   open(initial, Number.isInteger(envio) && envio > 0 ? envio : null, { correct: params.has('corrigir') });
+} else {
+  showHome();
 }

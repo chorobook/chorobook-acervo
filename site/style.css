@@ -20,11 +20,26 @@
   --needle-text: #a8431a;
   --peach: #efc3a0;
   --title: 'ChoroBook Título', Georgia, serif;
+  --menu-bg: var(--paper);
+  --menu-ink: var(--ink);
+  --menu-accent: var(--needle-text);
+  --menu-line: var(--rule);
   color-scheme: light;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* O menu fica fixo no alto: os links para as seções não param embaixo dele. */
+html {
+  scroll-padding-top: 80px;
+}
+
+@media (max-width: 600px) {
+  html {
+    scroll-padding-top: 0;
+  }
 }
 
 body {
@@ -70,8 +85,7 @@ h2 {
 }
 
 h1 em,
-h2 em,
-.brand em {
+h2 em {
   font-style: normal;
   color: var(--needle);
 }
@@ -111,35 +125,6 @@ footer {
   gap: 12px 32px;
   align-items: center;
   justify-content: space-between;
-}
-
-.brand {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  color: var(--ink);
-  text-decoration: none;
-  font-family: var(--title);
-  font-size: 30px;
-  line-height: 1;
-}
-
-.top nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 24px;
-}
-
-.top nav a {
-  padding: 10px 0;
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 16px;
-  text-decoration: none;
-}
-
-.top nav a:hover {
-  color: var(--needle-text);
 }
 
 /* Páginas de texto (privacidade): o título no cabeçalho. */
@@ -773,6 +758,62 @@ main > section:not([id]):not(.hero):not(.demo) h2 {
   margin-bottom: 12px;
 }
 
+/* --- Guia para quem transcreve ------------------------------------------- */
+
+.guide figure {
+  margin: 8px 0 20px;
+}
+
+.guide figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  background: #1d1a17;
+}
+
+.guide figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.guide li {
+  margin-bottom: 8px;
+}
+
+.guide__fixes {
+  width: 100%;
+  margin: 4px 0 16px;
+  border-collapse: collapse;
+}
+
+.guide__fixes th,
+.guide__fixes td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--band);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide__fixes th {
+  width: 42%;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .guide__fixes th,
+  .guide__fixes td {
+    display: block;
+    width: auto;
+  }
+
+  .guide__fixes td {
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
 /* Celular: só música, tom e o botão; o compositor vai embaixo do nome, sem rolar para o lado. */
 @media (max-width: 640px) {
   .songs {
@@ -815,4 +856,16 @@ main > section:not([id]):not(.hero):not(.demo) h2 {
   main > section {
     padding-top: 64px;
   }
+}
+
+/* Página de relatar um problema: o que vai preenchido no formulário. */
+.filled {
+  margin: 16px 0;
+  padding: 12px 18px;
+  border-left: 3px solid var(--needle);
+  background: var(--sheet);
+}
+
+.filled ul {
+  margin: 0;
 }

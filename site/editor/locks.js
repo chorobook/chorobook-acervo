@@ -22,6 +22,18 @@ export function lockedIn(locks, from, to) {
   return locks.find((m) => m >= from && m <= to) ?? null;
 }
 
+/**
+ * Os travados depois de apagar os compassos de `from` a `to` (no começo ou no fim). Do começo, os
+ * seguintes passam a contar de menos: o travado fica no mesmo lugar do vídeo com outro número.
+ * Um travado na seleção não se apaga: devolve { error }.
+ */
+export function locksWithout(locks, from, to) {
+  const hit = lockedIn(locks, from, to);
+  if (hit !== null) return error(`O compasso ${hit + 1} está travado: tire o cadeado para apagá-lo.`);
+  const count = to - from + 1;
+  return { locks: from === 0 ? locks.map((m) => m - count) : locks };
+}
+
 /** Trava os compassos de `from` a `to`, ou destrava se todos já estão travados. */
 export function toggleLocks(locks, from, to) {
   const chosen = Array.from({ length: to - from + 1 }, (_, k) => from + k);

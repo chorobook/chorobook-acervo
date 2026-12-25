@@ -14,6 +14,11 @@
   --ok: #9ccf7a;
   --off: #e57a6e;
   --info: #6fb3d2;
+  --menu-bg: var(--ground);
+  --menu-ink: var(--soft);
+  --menu-accent: var(--accent);
+  --menu-line: var(--line);
+  --menu-font: 'ChoroBook Cifra';
   color-scheme: dark;
 }
 
@@ -141,6 +146,261 @@ input:focus-visible,
   font-size: 14px;
   font-weight: 600;
   text-underline-offset: 3px;
+}
+
+.head__top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.head__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head__links {
+  display: flex;
+  gap: 20px;
+}
+
+/* Página inicial: o título na fonte da cifra, como no acervo */
+.home__title,
+.home h2 {
+  margin: 0;
+  font-family: 'ChoroBook Cifra', Georgia, serif;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.home__title {
+  font-size: clamp(44px, 6vw, 72px);
+  margin-bottom: 12px;
+}
+
+.home__title em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  padding-bottom: 32px;
+}
+
+.home__lede {
+  max-width: 720px;
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--soft);
+}
+
+.home__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-top: 22px;
+}
+
+.home__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.home h2 {
+  font-size: 34px;
+}
+
+.steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  row-gap: 28px;
+}
+
+.steps li {
+  counter-increment: step;
+  position: relative;
+  padding: 24px 28px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.steps li::before {
+  content: counter(step);
+  font-family: 'ChoroBook Cifra', Georgia, serif;
+  font-size: 36px;
+  line-height: 1.1;
+  color: var(--accent);
+}
+
+.steps li::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.steps b {
+  font-size: 16px;
+}
+
+.steps span {
+  font-size: 14px;
+  color: var(--muted);
+  max-width: 300px;
+}
+
+.drafts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.draft {
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.draft:hover {
+  border-color: var(--accent-dim);
+}
+
+.draft__thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: linear-gradient(135deg, #5b4632, var(--inset));
+}
+
+.draft__thumb--none {
+  visibility: hidden;
+}
+
+.draft__title {
+  font-size: 16px;
+}
+
+.draft__bar {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0 4px;
+}
+
+.draft__bar i {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--raised);
+}
+
+.draft__bar .is-done {
+  background: var(--ok);
+}
+
+.draft__bar .is-current {
+  background: var(--accent);
+}
+
+.draft__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.draft__ready {
+  color: var(--ok);
+}
+
+.home__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.home__count {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.draft__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.draft__status {
+  font-size: 12px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+
+.draft__status--draft {
+  color: var(--accent);
+}
+
+.draft__status--waiting {
+  color: var(--info);
+}
+
+.draft__status--published {
+  color: var(--ok);
+}
+
+.draft--new {
+  border: 1.5px dashed var(--edge);
+  background: transparent;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  min-height: 240px;
+  padding: 20px;
+}
+
+.draft__plus {
+  font-size: 40px;
+  line-height: 1;
+  color: var(--accent);
 }
 
 .work {
@@ -464,19 +724,82 @@ input:focus-visible,
   border: 0;
 }
 
+/* A situação da extensão: uma faixa embaixo do vídeo, verde quando conectada e vermelha quando não
+   respondeu (sem ela não dá para calcular os tempos). */
 .ext {
-  margin-top: -16px;
-  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: -8px;
+  padding: 10px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ext__title {
+  color: var(--text);
+}
+
+.ext__body {
+  display: flex;
+  flex: 1 1 300px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.ext--missing .ext__body {
+  flex-direction: column;
+}
+
+.ext__note {
+  color: var(--muted);
   font-size: 13px;
+}
+
+.ext__actions a.btn {
+  text-decoration: none;
+}
+
+.ext__actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+/* Procurando: a mesma faixa, neutra */
+.ext--searching > svg {
   color: var(--muted);
 }
 
-.ext--ok::before {
-  content: '● ';
+.ext--ok {
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
+  background: color-mix(in srgb, var(--ok) 12%, var(--panel));
+}
+
+.ext--ok > svg,
+.ext--ok .ext__title {
   color: var(--ok);
 }
 
 .ext--missing {
+  border: 2px solid var(--off);
+  background: color-mix(in srgb, var(--off) 18%, var(--panel));
+  color: var(--text);
+  font-size: 15px;
+}
+
+.ext--missing > svg {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+.ext--missing > svg,
+.ext--missing .ext__title {
   color: var(--off);
 }
 
@@ -540,6 +863,119 @@ input:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A barra de etapas (panels.js): uma etapa à vista por vez. */
+.steps-bar {
+  margin-bottom: -12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.step {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.step:hover {
+  background: var(--raised);
+}
+
+.step--ahead {
+  opacity: 0.45;
+}
+
+.step__dot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.step--done .step__dot {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--ground);
+}
+
+.step[aria-current='step'] .step__dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+}
+
+.step__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.step__label {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.step[aria-current='step'] .step__label {
+  color: var(--accent);
+}
+
+.step__summary {
+  overflow: hidden;
+  max-width: 240px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.steps-bar__link {
+  flex: 1 1 24px;
+  min-width: 12px;
+  height: 2px;
+  background: var(--edge);
+}
+
+.steps-bar__link--done {
+  background: var(--ok);
+}
+
+/* Com a barra, o cabeçalho da seção fica só como título. */
+.panel__head {
+  pointer-events: none;
+}
+
+.panel__head > svg:first-child,
+.panel__head .panel__badge,
+.panel__head .panel__summary {
+  display: none;
+}
+
+/* Tela estreita: só os números, e o nome da etapa aberta. */
+@media (max-width: 760px) {
+  .step__summary,
+  .step:not([aria-current='step']) .step__text {
+    display: none;
+  }
 }
 
 .panel__body {
@@ -644,6 +1080,11 @@ input:focus-visible,
   margin-left: -1px;
   background: var(--accent);
   pointer-events: none;
+}
+
+/* Trechos concluídos: sem alças */
+.vtrack__grip[hidden] {
+  display: none;
 }
 
 .vtrack__grip {
@@ -1022,6 +1463,58 @@ input:focus-visible,
   user-select: none;
 }
 
+/* A borda de um compasso pega para puxar (stretch.js): o cursor avisa; puxando, a dica mostra o
+   andamento que vai ficar, ou por que não dá. */
+.tgrid__cells--edge,
+.tgrid__cells--edge .cell,
+.tgrid__cells--pulling,
+.tgrid__cells--pulling .cell {
+  cursor: col-resize;
+}
+
+.tgrid__tip {
+  position: absolute;
+  top: 4px;
+  z-index: 5;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #f1f1f1;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.4);
+  color: #111;
+  font: 600 12px/1.4 Inter, system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(8px);
+}
+
+.tgrid__tip--left {
+  transform: translateX(calc(-100% - 8px));
+}
+
+/* A linha da borda puxada, da régua até o fim da grade */
+.tgrid__guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 1px;
+  margin-left: -0.5px;
+  background: #f1f1f1;
+  pointer-events: none;
+}
+
+.tgrid__guide[hidden] {
+  display: none;
+}
+
+.tgrid__tip--error {
+  background: var(--off);
+}
+
+.tgrid__tip[hidden] {
+  display: none;
+}
+
 .cell {
   position: absolute;
   top: 0;
@@ -1043,6 +1536,12 @@ input:focus-visible,
 
 .cell--near {
   border-color: var(--accent);
+}
+
+/* Travado fora ou perto das batidas ouvidas: conferido por quem transcreve, não é mais um alerta. */
+.cell--checked {
+  border-color: var(--ok);
+  border-style: dashed;
 }
 
 .cell--unknown {
@@ -1626,21 +2125,36 @@ input:focus-visible,
 .part-Coda { --part: #d98fb0; }
 .part-other { --part: #d9cfc0; }
 
-/* Faixa das cifras: o desenho vem do vendor (reading.css), o mesmo da extensão; aqui, a edição.
-   Parado, dá para rolar à mão. */
+/* Faixa das cifras: o desenho vem do vendor (reading.css), o mesmo da extensão, com a visão geral em
+   cima; aqui, a edição. Parado, dá para rolar à mão. */
 #chord-strip {
   overflow-x: auto;
   border: 1px solid var(--line);
 }
 
-#chord-strip .cby-band[aria-pressed='true'] {
-  border-width: 2px;
-  background: rgb(255 255 255 / 0.12);
+[data-panel="cifras"] .cby-ov {
+  margin: 0 0 6px;
+  padding: 0 2px 7px;
+  background: transparent;
 }
 
-#chord-strip .cby-m--sel {
-  background: color-mix(in srgb, var(--info) 22%, var(--raised));
-  box-shadow: inset 0 0 0 2px var(--info);
+/* A parte selecionada: a etiqueta com um anel */
+#chord-strip .cby-lin__tag {
+  cursor: pointer;
+}
+
+#chord-strip .cby-lin__tag--picked {
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
+}
+
+/* A seleção: o contorno da extensão (RangeOutline) com as alças, na cor da seleção do editor (o
+   branco fica para o loop) */
+#chord-strip .cby-m--sel:not(.cby-m--current) {
+  background: color-mix(in srgb, var(--info) 16%, var(--raised));
+}
+
+#chord-strip .cby-outline--sel {
+  --cby-loop: var(--info);
 }
 
 #chord-strip .cby-m__slot--editing {
@@ -1817,6 +2331,12 @@ input:focus-visible,
   max-width: 680px;
 }
 
+/* Quem toca: uma lista, da largura da caixa de quem compôs. */
+.cimport__field.rwide .field {
+  width: 100%;
+  max-width: 680px;
+}
+
 /* Quem compôs: as etiquetas dos nomes e a busca na lista do acervo, numa caixa só. */
 .rcomposers__box {
   display: flex;
@@ -1878,21 +2398,34 @@ input:focus-visible,
   margin: 0;
 }
 
-/* Sugestões para os dados vazios: cada uma com "Usar", e "Usar todas". */
-.rsuggest {
+/* Sugestão para um dado vazio, embaixo do campo dele, com "Usar". */
+.rhint {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  align-items: center;
-  padding: 8px 10px;
-  border: 1px dashed var(--edge);
-  border-radius: 8px;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  color: var(--soft);
 }
 
-.rsuggest__item {
-  display: inline-flex;
-  gap: 8px;
+.rhint__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   align-items: center;
+}
+
+.rhint__item strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.rhint__item .btn {
+  margin-left: 2px;
+}
+
+/* Quando há várias sugestões certas, um botão para usar todas. */
+.rsuggest {
+  display: flex;
 }
 
 .rmeta .field[aria-invalid='true'] {
@@ -2438,4 +2971,152 @@ input:focus-visible,
 
 .choices .markbtn:hover {
   background: color-mix(in srgb, var(--part) 18%, transparent);
+}
+
+/* Fora do site publicado (devribbon.js): uma fita "DEV" na diagonal, no canto de cima à direita,
+   como a de debug do Flutter. Não pega cliques. */
+.dev-ribbon {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 1000;
+  width: 84px;
+  height: 84px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dev-ribbon__band {
+  position: absolute;
+  top: 20px;
+  right: -34px;
+  width: 130px;
+  background: #c62828;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font: 700 11px/20px system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  text-align: center;
+  transform: rotate(45deg);
+}
+
+/* Painel Tempo: a visão geral (sem partes) em cima da grade, na cor do alinhamento; a seleção em
+   azul, como na grade, com os compassos dela no tom cheio */
+.tgrid__overview.cby-ov {
+  margin: 0 0 8px;
+  padding: 6px 2px 7px;
+  background: transparent;
+  --cby-loop: var(--info);
+  --cby-loop-soft: color-mix(in srgb, var(--info) 55%, transparent);
+}
+
+.tgrid__overview .cby-ov__label--none {
+  display: none;
+}
+
+.tgrid__overview .cby-ov__m {
+  cursor: pointer;
+}
+
+.tgrid__overview .cby-ov__m[data-tone='ok'] {
+  --cby-part: var(--ok);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='near'] {
+  --cby-part: var(--accent);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='checked'] {
+  --cby-part: var(--ok);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='off'] {
+  --cby-part: var(--off);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='unknown'] {
+  --cby-part: var(--muted);
+}
+
+.tgrid__overview .cby-ov__m[data-tone] {
+  background: color-mix(in srgb, var(--cby-part) 50%, transparent);
+}
+
+.tgrid__overview.cby-ov--loop .cby-ov__m:not(.cby-ov__m--loop) {
+  opacity: 0.7;
+}
+
+.tgrid__overview .cby-ov__m[data-tone='free'] {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 2px, transparent 2px 4px);
+}
+
+.tgrid__overview .cby-ov__m--loop:not([data-tone='free']) {
+  background: color-mix(in srgb, var(--cby-part, var(--info)) 85%, transparent);
+}
+
+/* Importar a primeira cifra: a faixa só com os compassos, para clicar onde começa */
+#c-area.carea--preview > :not(#chord-strip):not(.cby-ov) {
+  display: none;
+}
+
+#c-area.carea--preview {
+  margin-top: 10px;
+}
+
+/* As alças da seleção na grade (as da linear): no meio da borda da ponta, em azul; só elas puxam a
+   borda (sem o contorno nem o achatamento da linear: aqui a largura é a duração do compasso) */
+.tgrid__cells {
+  --cby-loop: var(--info);
+  --cby-ground: var(--ground);
+}
+
+.tgrid__cells .cby-handle {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+}
+
+/* Cifras: a seleção também na visão geral (arrastar nela seleciona), no azul da seleção */
+[data-panel="cifras"] .cby-ov {
+  --cby-loop: var(--info);
+  --cby-loop-soft: color-mix(in srgb, var(--info) 55%, transparent);
+}
+
+/* Importar, com a cifra começada: uma linha que abre o importador no mesmo lugar, no topo das Cifras */
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.disclosure:hover,
+.disclosure:focus-visible {
+  border-color: var(--accent);
+}
+
+.disclosure svg {
+  color: var(--accent);
+}
+
+.disclosure[hidden] {
+  display: none;
+}
+
+.cimport__row .rhint {
+  max-width: 240px;
+}
+
+/* Os campos da linha alinhados por cima: a sugestão embaixo de um não empurra os outros. */
+.rmeta .cimport__row {
+  align-items: flex-start;
 }

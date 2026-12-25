@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="Como transcrever um choro no editor do acervo do ChoroBook: do vídeo do YouTube ao envio, e o que faz uma boa transcrição." />
+    <title>Como transcrever · ChoroBook Play</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="menu.css" />
+    <script type="module" src="menu.js"></script>
+  </head>
+  <body>
+    <header data-menu="guia"></header>
+    <header class="top">
+      <h1>Como transcrever um <em>choro</em></h1>
+      <p>Do vídeo do YouTube ao envio, no editor do acervo, e o que faz uma boa transcrição.</p>
+    </header>
+
+    <main class="guide">
+      <section>
+        <h2>Antes de começar</h2>
+        <ul>
+          <li><b>Chrome com o ChoroBook Play.</b> O editor é uma página deste site, mas quem ouve o vídeo e encontra os tempos é a extensão. Sem ela, o botão Calcular não funciona.</li>
+          <li><b>Uma boa gravação:</b> som claro, a música inteira e sem cortes. Rodas filmadas com o celular servem, desde que dê para ouvir a harmonia.</li>
+          <li><b>Confira se ela já está no acervo.</b> Se estiver com um erro, corrija em vez de começar do zero (veja <a href="#corrigir">Corrigir uma transcrição</a>).</li>
+          <li><b>Para enviar,</b> uma conta no GitHub, que é grátis. Sem conta, dá para mandar o arquivo por e-mail.</li>
+        </ul>
+        <p>Uma música de três minutos leva de meia hora a uma hora, quase todo o tempo nas cifras. O rascunho fica guardado no navegador: dá para parar e continuar depois. Para continuar em outro computador ou navegador (ou guardar uma cópia antes de limpar os dados do site), use <b>Baixar os rascunhos</b>, no pé da página inicial do editor, e lá, <b>Abrir rascunhos de um arquivo</b>; dentro de um vídeo, <b>Baixar o rascunho</b> leva só aquele.</p>
+      </section>
+
+      <section>
+        <h2>1. Abra o vídeo no editor</h2>
+        <p>No YouTube, embaixo do vídeo, clique em <b>Transcrever este vídeo</b>. Também dá para abrir o <a href="editor.html">editor</a> e colar o endereço do vídeo.</p>
+      </section>
+
+      <section>
+        <h2>2. Marque o trecho e calcule</h2>
+        <figure>
+          <img src="guia/1-trechos.webp" width="1188" height="350" alt="Etapa Trechos do vídeo: a faixa do vídeo com as partes da música, o nome Três estrelinhas, início 0:00, fim 4:22, fórmula 2/4 e o botão Calcular." loading="lazy" />
+          <figcaption>Etapa 1: a música, onde ela começa e termina no vídeo, e a fórmula de compasso.</figcaption>
+        </figure>
+        <ul>
+          <li>Escreva o <b>nome da música</b>, só o título. Os compositores vão em outro campo, no fim.</li>
+          <li>Ajuste o <b>início</b> e o <b>fim</b>: do primeiro tempo da música até o último acorde. Deixe de fora a apresentação falada e os aplausos.</li>
+          <li>Escolha a <b>fórmula de compasso</b>: 2/4 na maioria dos choros, polcas e maxixes, 3/4 nas valsas.</li>
+          <li>Clique em <b>Calcular</b>. A extensão toca o trecho em velocidade dobrada e sem som, ouve na memória do computador e devolve os tempos. Nada é gravado ou enviado.</li>
+          <li>Se o vídeo tem mais de uma música, use <b>Adicionar música</b> para cada uma.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Confira os tempos e os compassos</h2>
+        <figure>
+          <img src="guia/2-tempo.webp" width="1188" height="484" alt="Etapa Tempo e compassos: a barra Música toda com andamento, anacruse e início, a régua do tempo e a grade de compassos com o andamento de cada um." loading="lazy" />
+          <figcaption>Etapa 2: cada caixa é um compasso, com o andamento dele. A borda mostra se ele bate com o que a extensão ouviu.</figcaption>
+        </figure>
+        <p>Toque o vídeo com o metrônomo ligado e acompanhe a agulha. A borda de cada compasso fica <b>verde</b> quando bate com o que foi ouvido, <b>âmbar</b> quando fica perto e <b>vermelha</b> quando está fora ou em dúvida. Os problemas mais comuns têm conserto na barra <b>Música toda</b>:</p>
+        <table class="guide__fixes">
+          <tbody>
+            <tr><th>Os cliques saem na metade ou no dobro</th><td><b>×2</b> ou <b>÷2</b> no andamento.</td></tr>
+            <tr><th>O tempo 1 caiu no lugar do 2</th><td>As setas de <b>Tempo 1</b> mudam a anacruse: um tempo a mais ou a menos.</td></tr>
+            <tr><th>Tudo um pouco adiantado ou atrasado</th><td><b>−10 ms</b> e <b>+10 ms</b> no início, ou o botão que faz a música começar onde está a agulha.</td></tr>
+            <tr><th>Compassos em vermelho</th><td>Selecione e use <b>Refazer os em dúvida</b> ou <b>Recalcular</b>.</td></tr>
+            <tr><th>Ralentando no fim</th><td>Selecione os compassos e escreva o andamento no campo ♩.</td></tr>
+            <tr><th>Fermata, cadência ou breque sem pulso</th><td>Marque o compasso como <b>Livre</b>: sem andamento, só o início e o fim contam.</td></tr>
+          </tbody>
+        </table>
+        <p>Clique num compasso para selecionar (Shift+clique ou arraste para vários). Um compasso certo pode ser travado (tecla L), para não mudar quando você mexer nos vizinhos. Ctrl+Z desfaz. Quando a agulha andar junto com a música do começo ao fim, clique em <b>Concluir o tempo</b>.</p>
+      </section>
+
+      <section>
+        <h2>4. Escreva as cifras</h2>
+        <figure>
+          <img src="guia/3-cifras.webp" width="1188" height="381" alt="Etapa Cifras: a parte A marcada sobre os compassos 1 a 16, com os acordes A7, A7/C#, Dm, F7/C, F7 e Bb6 nos primeiros compassos." loading="lazy" />
+          <figcaption>Etapa 3: os compassos com os acordes e as partes marcadas por cima.</figcaption>
+        </figure>
+        <ul>
+          <li><b>Importe ou comece em branco.</b> Se você tem a música num arquivo do caderno do ChoroBook, importe a cifra inteira, na ordem da forma da gravação, ou uma parte de cada vez. Se não, escreva do zero.</li>
+          <li><b>Escrever:</b> selecione um ou mais compassos e digite os acordes separados por espaço. O ponto segura o acorde anterior: em 2/4, <code>Dm . A7 .</code> põe o Dm no tempo 1 e o A7 no tempo 2. Duplo clique num acorde escreve ali mesmo, e Tab vai ao tempo seguinte.</li>
+          <li><b>Notação:</b> <code>C7M</code>, <code>Dm7(b5)</code> ou <code>Dø</code>, <code>G#°</code>, <code>G7(13)</code>, <code>A7(b9)</code>, <code>F6/9</code> e o baixo depois da barra, como em <code>A7/C#</code>. A lista completa está no editor, em "Como escrever acordes mais complicados".</li>
+          <li><b>Partes:</b> selecione os compassos de cada parte e marque A, B, C, Intro ou Coda, ou escreva outro nome, como Ponte.</li>
+          <li><b>Casas:</b> quando o fim de uma repetição muda, marque os compassos com <b>Casa 1.</b> e <b>Casa 2.</b>, como na partitura.</li>
+        </ul>
+        <p>Com todos os compassos com acorde, clique em <b>Concluir as cifras</b>.</p>
+      </section>
+
+      <section>
+        <h2>5. Revise e preencha os dados</h2>
+        <figure>
+          <img src="guia/4-revisao.webp" width="1188" height="1152" alt="Etapa Revisão: a música em leitura, com as partes A e B em linhas, os pontos a conferir e os dados da música (nome, compositores, quem toca, tom e quem transcreveu)." loading="lazy" />
+          <figcaption>Etapa 4: a música como o leitor vai ver, os pontos a conferir e os dados da música.</figcaption>
+        </figure>
+        <ul>
+          <li><b>A música em leitura</b> mostra a cifra inteira. Na versão <b>Compacta</b>, as partes repetidas aparecem uma vez só, como num caderno.</li>
+          <li><b>Pontos a conferir</b> são sugestões: um andamento estranho, uma parte que difere das outras. Clique num ponto para ir ao compasso. Eles não impedem concluir.</li>
+          <li><b>Dados da música:</b> os compositores vêm da lista do acervo, para o mesmo nome não aparecer escrito de dois jeitos. Em quem toca, um grupo ou os músicos com o instrumento entre parênteses ("Ana (flauta) e Bruno (violão de 7)"). O tom vem pelo acorde final e, em quem transcreveu, o nome que vai no crédito. Arranjo e fonte da transcrição (um livro, um songbook ou outra pessoa, quando a transcrição não é sua) são opcionais.</li>
+          <li><b>Prévia no YouTube</b>, no alto do editor, abre o vídeo com a sua cifra na extensão, como o leitor vai ver. Só você vê a prévia.</li>
+        </ul>
+        <p>Clique em <b>Concluir a revisão</b>. Os dados continuam editáveis depois disso.</p>
+      </section>
+
+      <section>
+        <h2>6. Envie ao acervo</h2>
+        <p><b>Enviar ao acervo</b>, no alto do editor, baixa o arquivo e abre o formulário do acervo no GitHub, já preenchido. Arraste o arquivo para o campo <b>Arquivo exportado</b> e envie. Quem modera confere ouvindo e publica, ou responde na própria issue se algo precisar de ajuste. O envio e o crédito ficam públicos. O nome do seu primeiro envio fica guardado para a sua conta do GitHub e vai igual em todos os próximos, mesmo que você digite de outro jeito; para trocar, peça na issue do envio.</p>
+        <p>Sem conta no GitHub, mande o arquivo para <a href="mailto:chorobook.contact@gmail.com">chorobook.contact@gmail.com</a>, com o nome para o crédito.</p>
+      </section>
+
+      <section>
+        <h2>O que faz uma boa transcrição</h2>
+        <ul>
+          <li><b>Siga a gravação, não a partitura.</b> A cifra do acervo descreve aquele vídeo. Se o grupo toca uma substituição, uma rearmonização ou outra forma, escreva o que soa.</li>
+          <li><b>O tempo 1 no lugar.</b> É ele que faz a agulha e os acordes andarem com a música. Confira ouvindo, com o metrônomo, em vez de confiar só nas cores.</li>
+          <li><b>A música inteira, na ordem do vídeo.</b> Escreva cada repetição, mesmo igual à anterior. A leitura compacta dobra sozinha o que se repete.</li>
+          <li><b>Partes e casas marcadas.</b> A, B, C na ordem em que aparecem, com Intro e Coda quando houver, e casas onde o fim da repetição muda.</li>
+          <li><b>Ralentandos e fermatas como são.</b> Ajuste o andamento ou marque o compasso como Livre. Não invente nem tire compassos para a conta fechar.</li>
+          <li><b>Acorde só onde a harmonia muda.</b> Numa baixaria, escreva a harmonia, não cada nota do baixo. Inversões entram quando fazem diferença, como em <code>A7/C#</code>.</li>
+          <li><b>Dados limpos.</b> O nome só com o título (sem "| compositor"), os compositores da lista, e o seu nome no crédito.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2 id="corrigir">Corrigir uma transcrição</h2>
+        <p>Achou um acorde errado, um compasso fora ou um nome escrito de outro jeito? No YouTube, no menu <b>⋯</b> da faixa, escolha <b>Corrigir esta transcrição</b>. O editor abre com a versão publicada, com as etapas concluídas: os dados da música ficam editáveis na hora, e só reabre uma etapa quem precisar mexer em tempo ou cifra. Quem transcreveu continua no crédito, e o seu nome entra nas correções.</p>
+        <p>Sem tempo para corrigir, use <b>Pedir correção ou remoção</b>, no mesmo menu, e conte o que está errado.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>YouTube é marca do Google LLC. O ChoroBook não tem vínculo com o YouTube nem com o Google.</p>
+    </footer>
+  </body>
+</html>

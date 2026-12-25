@@ -1,15 +1,16 @@
 // Rascunhos do editor no navegador (localStorage), um por vídeo. Nada sai do computador.
 
-const PREFIX = 'chorobook-editor:';
+export const DRAFT_PREFIX = 'chorobook-editor:';
+const PREFIX = DRAFT_PREFIX;
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
-const SONG_FIELDS = ['title', 'composers', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
+const SONG_FIELDS = ['title', 'composers', 'performers', 'arrangers', 'source', 'tracks', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
 
 /**
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
  * devolve o instante salvo, ou null se não deu.
  */
-export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '' }) {
+export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '', rangesDone = false }) {
   const savedAt = new Date().toISOString();
   const draft = {
     version: DRAFT_VERSION,
@@ -19,6 +20,7 @@ export function saveDraft(storage, videoId, { songs, current, transcriber = '', 
     acervoVersion,
     revisers,
     reviser,
+    rangesDone,
     songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
   };
   try {
@@ -41,7 +43,11 @@ function readSong(song) {
   return {
     title: typeof song.title === 'string' ? song.title : '',
     composers: Array.isArray(song.composers) ? song.composers.filter((name) => typeof name === 'string') : [],
-    artist: typeof song.artist === 'string' ? song.artist : '',
+    // Rascunhos de antes do formato 3 têm quem toca num texto só (`artist`): vira um item da lista.
+    performers: Array.isArray(song.performers) ? song.performers.filter((p) => typeof p?.name === 'string') : typeof song.artist === 'string' && song.artist.trim() ? [{ name: song.artist.trim() }] : [],
+    arrangers: Array.isArray(song.arrangers) ? song.arrangers.filter((name) => typeof name === 'string') : [],
+    source: typeof song.source === 'string' ? song.source : '',
+    tracks: Array.isArray(song.tracks) ? song.tracks : [],
     key: typeof song.key === 'string' ? song.key : '',
     range: validRange(song.range) ? song.range : null,
     timeSignature: song.timeSignature ?? song.timing?.timeSignature ?? null,
@@ -54,7 +60,11 @@ function readSong(song) {
   };
 }
 
-/** O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion, revisers, reviser }), ou null se não houver um válido. */
+/**
+ * O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion, revisers, reviser,
+ * rangesDone }), ou null se não houver um válido. `rangesDone` (os trechos concluídos): nos rascunhos
+ * de antes dele, concluídos se o tempo de todas as músicas já estava.
+ */
 export function loadDraft(storage, videoId) {
   let draft;
   try {
@@ -75,9 +85,37 @@ export function loadDraft(storage, videoId) {
     acervoVersion: Number.isInteger(draft.acervoVersion) ? draft.acervoVersion : 0,
     revisers: Array.isArray(draft.revisers) ? draft.revisers.filter((name) => typeof name === 'string') : [],
     reviser: typeof draft.reviser === 'string' ? draft.reviser : '',
+    rangesDone: typeof draft.rangesDone === 'boolean' ? draft.rangesDone : songs.every((song) => song.completed.includes('tempo')),
   };
 }
 
 export function removeDraft(storage, videoId) {
   storage.removeItem(PREFIX + videoId);
+}
+
+/** A etapa em que a música parou: trechos, tempo, cifras ou revisao. */
+export function stepOf(song) {
+  if (!song.timing) return 'trechos';
+  if (!song.completed.includes('tempo')) return 'tempo';
+  if (!song.completed.includes('chart')) return 'cifras';
+  return 'revisao';
+}
+
+const VIDEO_ID = /^[\w-]{11}$/;
+
+/**
+ * Os rascunhos guardados ({ videoId, ...o que loadDraft devolve }), do mais recente ao mais antigo.
+ * Os de envios em avaliação ficam de fora: abrem pelo link da moderação.
+ */
+export function listDrafts(storage) {
+  const drafts = [];
+  for (let index = 0; index < storage.length; index++) {
+    const key = storage.key(index);
+    if (!key?.startsWith(PREFIX)) continue;
+    const videoId = key.slice(PREFIX.length);
+    if (!VIDEO_ID.test(videoId)) continue;
+    const draft = loadDraft(storage, videoId);
+    if (draft) drafts.push({ videoId, ...draft });
+  }
+  return drafts.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
 }
