@@ -25,7 +25,7 @@ test('compositores: pelo nome, pelo apelido, parecido ou novo', () => {
 
 test('compositores: a obra pelo título', () => {
   const catalog = catalogOf(data);
-  assert.deepEqual(composersOf(catalog, 'ingenuo'), ['Pixinguinha', 'Benedito Lacerda']);
+  assert.deepEqual(composersOf(catalog, 'ingenuo'), [['Pixinguinha', 'Benedito Lacerda']]);
   assert.equal(composersOf(catalog, 'Carinhoso'), null);
 });
 
@@ -53,4 +53,23 @@ test('compositores: nome de registro e Wikidata', () => {
   assert.equal(pixinguinha.wikidata, 'Q281086');
   assert.ok(pixinguinha.fullName.startsWith('Alfredo da Rocha Vian'));
   assert.ok(!acervo.composers.some((composer) => composer.name === 'Não indicado'), 'sem o compositor "Não indicado"');
+});
+
+test('compositores: homônimos', () => {
+  const list = {
+    schemaVersion: 1,
+    composers: [{ name: 'Pixinguinha' }, { name: 'Bonfiglio de Oliveira' }],
+    works: [
+      { title: 'Glória', composers: ['Pixinguinha'] },
+      { title: 'Gloria', composers: ['Bonfiglio de Oliveira'] },
+    ],
+  };
+  assert.deepEqual(catalogErrors(list), [], 'compositores diferentes separam as obras');
+  assert.deepEqual(composersOf(catalogOf(list), 'glória'), [['Pixinguinha'], ['Bonfiglio de Oliveira']]);
+  const twin = { ...list, works: [...list.works, { title: 'GLÓRIA', composers: ['Pixinguinha'] }] };
+  assert.equal(catalogErrors(twin).length, 1, 'mesmo título e mesmos compositores repete');
+  const ids = { ...list, works: [{ title: 'Glória', composers: ['Pixinguinha'], id: 'gloria-1' }, { title: 'Glória', composers: ['Pixinguinha'], id: 'gloria-2' }] };
+  assert.deepEqual(catalogErrors(ids), [], 'o id separa quando os compositores não separam');
+  const badIds = { ...list, works: [{ title: 'A', composers: ['Pixinguinha'], id: 'Glória 1' }, { title: 'B', composers: ['Pixinguinha'], id: 'b' }, { title: 'C', composers: ['Pixinguinha'], id: 'b' }] };
+  assert.equal(catalogErrors(badIds).length, 2);
 });

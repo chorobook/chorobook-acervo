@@ -2261,8 +2261,9 @@ ui.rSizes.addEventListener('click', (event) => {
   renderReview();
 });
 /**
- * O que dá para preencher sozinho nos dados vazios: os compositores pelo título (lista do acervo),
- * o tom pela cifra, quem toca pelo canal do vídeo e quem transcreveu pelo último nome usado aqui.
+ * O que dá para preencher sozinho nos dados vazios, cada sugestão ao lado do campo dela (`field`):
+ * o nome sem o resto do título do vídeo, os compositores pelo título (lista do acervo), o tom pela
+ * cifra, quem toca pelo canal do vídeo e quem transcreveu pelo último nome usado aqui.
  */
 function suggestionsFor(current) {
   const composers = current.composers.length ? null : composersOf(catalog, current.title);
@@ -2275,33 +2276,54 @@ function suggestionsFor(current) {
   const read = looksLikeVideoTitle(current.title) ? readVideoTitle(current.title, catalog) : null;
   const title = read?.title && read.title !== current.title ? read.title : '';
   return [
-    title && { text: `Nome (sem o resto do título do vídeo): ${title}`, apply: () => ({ song: { title } }) },
-    composers && { text: `Compositores (pelo título): ${composers.join(' e ')}`, apply: () => ({ song: { composers } }) },
-    key && { text: `Tom (pela cifra): ${key}`, apply: () => ({ song: { key } }) },
-    artist && { text: `Quem toca (canal do vídeo): ${artist}`, apply: () => ({ song: { artist } }) },
-    transcriber && { text: `Quem transcreveu: ${transcriber}`, apply: () => ({ transcriber }) },
-    reviser && { text: `Quem corrigiu: ${reviser}`, apply: () => ({ reviser }) },
+    title && { field: 'title', value: title, why: 'sem o resto do título do vídeo', apply: () => ({ song: { title } }) },
+    // Um título com homônimos sugere cada obra; a pessoa escolhe a do vídeo (o "Usar todas" pula).
+    ...(composers ?? []).map((names) => ({
+      field: 'composers',
+      value: names.join(' e '),
+      why: composers.length > 1 ? 'uma das obras com esse nome' : 'pelo nome da música',
+      choice: composers.length > 1,
+      apply: () => ({ song: { composers: names } }),
+    })),
+    key && { field: 'key', value: key, why: 'pela cifra', apply: () => ({ song: { key } }) },
+    artist && { field: 'artist', value: artist, why: 'canal do vídeo', apply: () => ({ song: { artist } }) },
+    transcriber && { field: 'transcriber', value: transcriber, why: 'o último nome usado aqui', apply: () => ({ transcriber }) },
+    reviser && { field: 'reviser', value: reviser, why: 'o último nome usado aqui', apply: () => ({ reviser }) },
   ].filter(Boolean);
 }
 
+/** Cada sugestão embaixo do campo dela, com "Usar"; "Usar todas as sugestões" quando há várias certas. */
 function renderSuggestions(current) {
   const items = suggestionsFor(current);
-  ui.rSuggest.hidden = items.length === 0;
-  if (items.length === 0) return;
-  const use = (list, text) => {
+  const use = (list, text, label) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small', textContent: text });
+    if (label) button.setAttribute('aria-label', label);
     button.addEventListener('click', () => applySuggestions(list));
     return button;
   };
-  ui.rSuggest.replaceChildren(
-    Object.assign(document.createElement('strong'), { className: 'small', textContent: 'Sugestões' }),
-    ...items.map((item) => {
-      const row = Object.assign(document.createElement('span'), { className: 'rsuggest__item small' });
-      row.append(item.text, use([item], 'Usar'));
-      return row;
-    }),
-    ...(items.length > 1 ? [use(items, 'Usar todas')] : []),
-  );
+  for (const hint of ui.rMeta.querySelectorAll('[data-hint]')) {
+    const mine = items.filter((item) => item.field === hint.dataset.hint);
+    hint.hidden = mine.length === 0;
+    // Só redesenha o que mudou: sair de um campo redesenha tudo, e o botão trocado no meio do clique
+    // perderia o clique.
+    const signature = mine.map((item) => item.value).join('\n');
+    if (hint.dataset.signature === signature) continue;
+    hint.dataset.signature = signature;
+    hint.replaceChildren(
+      ...mine.map((item) => {
+        const row = Object.assign(document.createElement('span'), { className: 'rhint__item' });
+        const value = Object.assign(document.createElement('strong'), { textContent: item.value });
+        row.append('Sugestão: ', value, ` (${item.why})`, use([item], 'Usar', `Usar a sugestão: ${item.value}`));
+        return row;
+      }),
+    );
+  }
+  const sure = items.filter((item) => !item.choice);
+  ui.rSuggest.hidden = sure.length < 2;
+  const signature = sure.map((item) => item.value).join('\n');
+  if (ui.rSuggest.dataset.signature === signature) return;
+  ui.rSuggest.dataset.signature = signature;
+  ui.rSuggest.replaceChildren(...(sure.length > 1 ? [use(sure, `Usar todas as sugestões (${sure.length})`)] : []));
 }
 
 /** Põe as sugestões escolhidas de uma vez. */

@@ -39,14 +39,20 @@ function similarity(a, b) {
 
 /**
  * A lista pronta para buscar: { names, byKey (nome ou apelido normalizado → nome), works (título
- * normalizado → compositores), titles (título normalizado → título como está na lista) }.
+ * normalizado → as obras com esse título, cada uma com os seus compositores), titles (título
+ * normalizado → título como está na lista) }. Títulos repetidos são homônimos: obras diferentes, que
+ * os compositores (ou o `id`, quando nem eles separam) distinguem.
  */
 export function catalogOf(data) {
   const names = data.composers.map((composer) => composer.name);
   const byKey = new Map();
   // O nome de registro também acha a pessoa ("Alfredo da Rocha Vianna Filho" → Pixinguinha).
   for (const { name, aliases = [], fullName } of data.composers) for (const text of [name, ...aliases, fullName].filter(Boolean)) byKey.set(normalizeName(text), name);
-  const works = new Map(data.works.map(({ title, composers }) => [normalizeName(title), composers]));
+  const works = new Map();
+  for (const { title, composers } of data.works) {
+    const key = normalizeName(title);
+    works.set(key, [...(works.get(key) ?? []), composers]);
+  }
   const titles = new Map(data.works.map(({ title }) => [normalizeName(title), title]));
   return { names, byKey, works, titles };
 }
@@ -69,8 +75,14 @@ export function resolveName(catalog, text) {
   return similar.length ? { similar } : { unknown: true };
 }
 
-/** Os compositores de uma obra conhecida pelo título, ou null. */
+/**
+ * Os compositores das obras conhecidas com esse título, uma lista por obra (mais de uma quando há
+ * homônimos), ou null.
+ */
 export const composersOf = (catalog, title) => catalog.works.get(normalizeName(title)) ?? null;
+
+/** O mesmo grupo de compositores, em qualquer ordem e grafia. */
+const sameComposers = (a, b) => a.length === b.length && a.map(normalizeName).sort().join('|') === b.map(normalizeName).sort().join('|');
 
 /** Os problemas da lista (nomes repetidos, apelido de dois nomes, obra com compositor de fora). */
 export function catalogErrors(data) {
@@ -87,8 +99,20 @@ export function catalogErrors(data) {
     if (wikidata !== undefined && !/^Q\d+$/.test(String(wikidata))) errors.push(`${name}: "wikidata" deve ser o id do item, como Q281086.`);
   }
   const names = new Set(data.composers.map((composer) => composer.name));
-  for (const { title, composers } of data.works) {
+  const seen = new Map();
+  const ids = new Set();
+  for (const { title, composers, id } of data.works) {
     for (const name of composers) if (!names.has(name)) errors.push(`A obra "${title}" tem "${name}", que não está nos compositores.`);
+    if (id !== undefined) {
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(id))) errors.push(`A obra "${title}": "id" deve ter só letras minúsculas, números e hífens, como gloria-valsa.`);
+      else if (ids.has(id)) errors.push(`A obra "${title}": o id "${id}" já é de outra obra.`);
+      ids.add(id);
+    }
+    // Homônimos valem, desde que os compositores (ou o id) separem uma obra da outra.
+    const key = normalizeName(title);
+    const twins = (seen.get(key) ?? []).filter((other) => sameComposers(other.composers, composers) && (other.id === undefined || id === undefined || other.id === id));
+    if (twins.length) errors.push(`A obra "${title}" repete outra com os mesmos compositores; se forem obras diferentes, dê um "id" a cada uma.`);
+    seen.set(key, [...(seen.get(key) ?? []), { composers, id }]);
   }
   return errors;
 }
