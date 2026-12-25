@@ -283,3 +283,17 @@ export function startAt(model, timing, time) {
 export function firstMeasureTime(timing) {
   return timeOfMeasure(0, gridOf(timing));
 }
+
+/**
+ * O cadeado vale como "conferido": um compasso travado fora ou perto das batidas ouvidas passa a
+ * 'checked' (quem transcreve ouviu e confirmou), e sai dos pontos a conferir.
+ */
+export function withChecked(statuses, locks) {
+  const locked = new Set(locks);
+  return statuses.map((status, m) => (locked.has(m) && (status === 'off' || status === 'near') ? 'checked' : status));
+}
+
+/** Os travados que o modelo marcava fora ou perto: os conferidos à mão, para a moderação saber. */
+export function checkedByHand(statuses, locks) {
+  return [...locks].filter((m) => statuses[m] === 'off' || statuses[m] === 'near').sort((a, b) => a - b);
+}

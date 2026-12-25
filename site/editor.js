@@ -41,7 +41,7 @@ import { Home } from './editor/home.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
-import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf } from './editor/review.js';
+import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf } from './editor/review.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
@@ -90,6 +90,8 @@ import {
   withFactor,
   withPickup,
   withShift,
+  withChecked,
+  checkedByHand,
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
@@ -948,11 +950,14 @@ function renderTempo() {
   }
   const doubts = doubtful(timing, model);
   const measures = measuresOf(timing, doubts);
-  const statuses = measureStatus(timing, model, doubts);
+  const statuses = withChecked(measureStatus(timing, model, doubts), locks);
   const count = statuses.length;
   const aligned = statuses.filter((s) => s === 'ok').length;
+  const checked = statuses.filter((s) => s === 'checked').length;
   const bpm = averageBpm(timing);
-  ui.aligned.textContent = model ? `${aligned} de ${count} compassos alinhados` : `${count} compassos (do acervo, sem batidas ouvidas)`;
+  ui.aligned.textContent = model
+    ? `${aligned} de ${count} compassos alinhados${checked ? ` · ${checked} ${checked === 1 ? 'conferido' : 'conferidos'} à mão` : ''}`
+    : `${count} compassos (do acervo, sem batidas ouvidas)`;
   ui.average.textContent = bpm ? `♩ ${Math.round(bpm)} média` : '';
   ui.pickupText.textContent = timing.pickupBeats === 0 ? 'sem anacruse' : `anacruse de ${timing.pickupBeats}`;
   const first = firstMeasureTime(timing);
@@ -2127,7 +2132,7 @@ function renderReview() {
     return;
   }
   const doubts = doubtful(timing, model);
-  const { stats, issues } = reviewOf(current, creditName(doc), measureStatus(timing, model, doubts), { correction: isCorrection(doc) });
+  const { stats, issues } = reviewOf(current, creditName(doc), withChecked(measureStatus(timing, model, doubts), current.locks ?? []), { correction: isCorrection(doc) });
   renderReviewView(readingLines(current));
   ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   renderIssues(issues);
@@ -2378,6 +2383,22 @@ function downloadDocument({ document, fileName }) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Para as Observações do envio: os compassos que o modelo marcava fora ou perto e quem transcreve
+ * travou (conferiu à mão). Vazio se não houver.
+ */
+function checkedNote() {
+  const lines = doc.songs.flatMap((item, index) => {
+    if (!item.timing || !item.model) return [];
+    const list = checkedByHand(measureStatus(item.timing, item.model, doubtful(item.timing, item.model)), item.locks ?? []);
+    if (list.length === 0) return [];
+    const spans = spansOf(list).map(([from, to]) => (from === to ? `${from + 1}` : `${from + 1}–${to + 1}`)).join(', ');
+    return [doc.songs.length > 1 ? `${nameOf(index)}: ${spans}` : spans];
+  });
+  if (lines.length === 0) return '';
+  return `Compassos conferidos à mão (o editor os marcava fora das batidas ouvidas; quem transcreveu travou): ${lines.join('; ')}.`;
+}
+
 ui.send.addEventListener('click', () => (doc.envio ? downloadEnvio() : openSend()));
 ui.sAgree.addEventListener('change', renderSend);
 ui.sDownload.addEventListener('click', () => {
@@ -2386,7 +2407,7 @@ ui.sDownload.addEventListener('click', () => {
   ui.sDownloadNote.textContent = `Baixado: ${sending.fileName}`;
 });
 ui.sOpen.addEventListener('click', () => {
-  const url = issueUrl(sending.document, { notes: ui.sNotes.value, correction: doc.acervoVersion > 0 });
+  const url = issueUrl(sending.document, { notes: [ui.sNotes.value.trim(), checkedNote()].filter(Boolean).join('\n\n'), correction: doc.acervoVersion > 0 });
   window.open(url, '_blank', 'noopener');
 });
 

@@ -22,7 +22,7 @@ const DEFAULT_ZOOM = 1;
 const MARGIN_SECONDS = 1;
 /** Onde a agulha fica enquanto toca (fração da largura visível). */
 const NEEDLE_AT = 0.3;
-const STATUS_TEXT = { ok: 'alinhado', near: 'perto', off: 'fora ou em dúvida', unknown: 'sem batidas ouvidas' };
+const STATUS_TEXT = { ok: 'alinhado', near: 'perto', off: 'fora ou em dúvida', checked: 'conferido à mão', unknown: 'sem batidas ouvidas' };
 /** Quanto de roda (com Ctrl, ou a pinça do trackpad) vale um passo de zoom. */
 const WHEEL_PER_ZOOM = 60;
 /** A régua, em décimos de segundo, conforme o zoom: uma marca a cada `mark` e um rótulo a cada `label`. */
@@ -142,7 +142,7 @@ export class TempoGrid {
   drawOverview(measures, statuses) {
     const real = measures.filter((m) => m.index >= 0);
     this.overview.draw([], real.length);
-    this.overview.setTones(real.map((m) => (m.free ? 'free' : statuses[m.index] ?? 'unknown')), ['off', 'near', 'unknown', 'free', 'ok']);
+    this.overview.setTones(real.map((m) => (m.free ? 'free' : statuses[m.index] ?? 'unknown')), ['off', 'near', 'unknown', 'free', 'checked', 'ok']);
     this.overview.setMarks(this.data.locks ?? []);
     this.overview.setRange(this.selection, false);
   }
