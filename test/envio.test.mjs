@@ -113,3 +113,28 @@ test('envio que só muda dados: o PR e o comentário dizem "só dados"', async (
   assert.match(pull.body, /nome: Ingênuo → Ingênuo \(título novo\)/);
   assert.match(calls.find(([m, p]) => m === 'POST' && p === '/issues/7/comments')[2].body, /Só dados/);
 });
+
+test('primeiro envio da conta: registra o crédito em transcritores.json no mesmo PR', async () => {
+  const { api, calls } = fakeApi({ 'GET /git/ref/heads/main': { object: { sha: 'abc' } }, 'POST /pulls': { number: 42 } });
+  await handle({ issue: 7, author: 'ana', body: BODY }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(CHART) });
+  const put = calls.find(([m, p]) => m === 'PUT' && p === '/contents/transcritores.json')[2];
+  assert.equal(put.branch, 'envio/7');
+  assert.deepEqual(JSON.parse(Buffer.from(put.content, 'base64').toString()).people, [{ github: 'ana', name: 'chorobook' }]);
+  assert.match(calls.find(([m, p]) => m === 'POST' && p === '/issues/7/comments')[2].body, /nome fixo/);
+});
+
+test('envio de conta registrada: o arquivo vai com o nome registrado', async () => {
+  const people = { schemaVersion: 1, people: [{ github: 'ana', name: 'Ana Souza' }] };
+  const { api, calls } = fakeApi({
+    'GET /git/ref/heads/main': { object: { sha: 'abc' } },
+    'GET /contents/transcritores.json?ref=main': { content: Buffer.from(JSON.stringify(people)).toString('base64') },
+    'POST /pulls': { number: 42 },
+  });
+  await handle({ issue: 7, author: 'ana', body: BODY }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(CHART) });
+  assert.ok(!calls.some(([m, p]) => m === 'PUT' && p === '/contents/transcritores.json'));
+  const put = calls.find(([m, p]) => m === 'PUT' && p.startsWith('/contents/charts/'))[2];
+  const sent = JSON.parse(Buffer.from(put.content, 'base64').toString());
+  assert.equal(sent.transcriber, 'Ana Souza');
+  assert.deepEqual(sent.songs, JSON.parse(CHART).songs);
+  assert.match(calls.find(([m, p]) => m === 'POST' && p === '/issues/7/comments')[2].body, /veio como "chorobook" e ficou \*\*Ana Souza\*\*/);
+});
