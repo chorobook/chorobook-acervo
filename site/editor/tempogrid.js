@@ -207,6 +207,10 @@ export class TempoGrid {
     this.scrub = node('div', 'tgrid__scrub', this.inner);
     this.marks = node('div', 'tgrid__marks', this.scrub);
     this.pulses = node('div', 'tgrid__pulses', this.scrub);
+    // O trecho que o ↻ repete, sobre a régua: fica enquanto se editam outros compassos.
+    this.loopBand = node('span', 'tgrid__loop', this.scrub);
+    this.loopBand.hidden = true;
+    this.loopRange = null;
     this.pulsesNote = node('span', 'tgrid__pulses-note', this.scrub, NOT_HEARD);
     this.pulsesNote.hidden = true;
     this.cells = node('div', 'tgrid__cells', this.inner);
@@ -588,6 +592,7 @@ export class TempoGrid {
     const width = `${this.x(this.view.to)}px`;
     for (const part of [this.inner, this.scrub, this.cells]) part.style.width = width;
     this.drawRuler();
+    this.drawLoop();
     this.drawPulses(showBeats ? pulses : []);
     // Refazer as células tira o campo aberto da página: o fechamento que isso dispara não conta.
     this.drawing = true;
@@ -597,6 +602,21 @@ export class TempoGrid {
     this.drawOverview(measures, statuses);
     if (this.editing !== null) this.drawEditor();
     else this.editor = null;
+  }
+
+  /** O trecho do loop ({ from, to } em segundos) sobre a régua, ou null para tirar. */
+  setLoop(range) {
+    this.loopRange = range;
+    this.drawLoop();
+  }
+
+  drawLoop() {
+    const range = this.loopRange;
+    this.loopBand.hidden = !range || !this.view;
+    if (this.loopBand.hidden) return;
+    this.loopBand.style.left = `${this.x(range.from)}px`;
+    this.loopBand.style.width = `${this.x(range.to) - this.x(range.from)}px`;
+    this.loopBand.title = 'O trecho que o ↻ repete';
   }
 
   drawRuler() {

@@ -5,6 +5,7 @@
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { partClass } from './partcolor.js';
+import { handleEdge, loopHandle } from '../vendor/chorobook.js';
 
 export const SPEEDS = [0.5, 0.75, 1];
 /** Quanto as setas andam na trilha (segundos). */
@@ -12,13 +13,12 @@ const KEY_STEP_SECONDS = 5;
 
 const byId = (id) => document.getElementById(id);
 const speedText = (rate) => `${rate}x`.replace('.', ',');
-/** "5 a 8" ou "5", dos compassos contados a partir de 0. */
-const measuresSpan = ({ from, to }) => (from === to ? `${from + 1}` : `${from + 1} a ${to + 1}`);
 
 export class PlayerBar {
   /**
    * Callbacks: onPlay(), onStart(), onLoop(), onSeek(time), onPickSong(index), onPickAll(),
-   * onMetronome(), onMute(), onSpeed(rate).
+   * onMetronome(), onMute(), onSpeed(rate), onLoopRange({ from, to } ou null) quando o trecho é
+   * marcado, ajustado ou apagado na faixa do loop, e snap(time) para grudar nas bordas dos compassos.
    */
   constructor(actions) {
     this.actions = actions;
@@ -36,6 +36,7 @@ export class PlayerBar {
       from: byId('p-from'),
       to: byId('p-to'),
       track: byId('p-track'),
+      lane: byId('p-lane'),
       tags: byId('p-tags'),
       metro: byId('p-metro'),
       mute: byId('p-mute'),
@@ -44,7 +45,9 @@ export class PlayerBar {
       speeds: byId('p-speeds'),
     };
     this.span = { from: 0, to: 0 };
+    this.loopRange = null;
     this.buildTrack();
+    this.buildLane();
     this.buildSpeeds();
     this.bind();
   }
@@ -63,6 +66,63 @@ export class PlayerBar {
     this.loopMark.hidden = true;
     this.bar.append(this.loopMark);
     this.ui.track.append(this.bar, this.head);
+  }
+
+  /** A faixa do loop: o trecho (claro) com as duas alças. */
+  buildLane() {
+    this.laneLoop = document.createElement('span');
+    this.laneLoop.className = 'p-lane__loop';
+    this.laneLoop.hidden = true;
+    loopHandle('from', this.laneLoop);
+    loopHandle('to', this.laneLoop);
+    this.ui.lane.append(this.laneLoop);
+  }
+
+  /** Marcar (arrastar no vazio) ou ajustar (puxar uma alça) o trecho na faixa do loop. */
+  bindLane() {
+    const { lane } = this.ui;
+    const snap = (time) => this.actions.snap?.(time) ?? time;
+    lane.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const edge = handleEdge(event.target);
+      const time = this.timeAt(event.clientX, lane);
+      if (!edge && event.target.closest('.p-lane__loop')) return;
+      // Puxando uma alça, a outra ponta fica; arrastando no vazio, o trecho começa onde se clicou.
+      const anchor = edge === 'from' ? this.loopRange.to : edge === 'to' ? this.loopRange.from : snap(time);
+      this.laneDrag = { anchor, moved: false };
+      lane.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    lane.addEventListener('pointermove', (event) => {
+      if (!this.laneDrag) return;
+      const time = snap(this.timeAt(event.clientX, lane));
+      const from = Math.min(this.laneDrag.anchor, time);
+      const to = Math.max(this.laneDrag.anchor, time);
+      if (to - from < 0.05) return;
+      this.laneDrag.moved = true;
+      this.laneDrag.range = { from, to };
+      this.drawLoop({ ...(this.loopRange ?? {}), from, to });
+    });
+    lane.addEventListener('pointerup', () => {
+      const drag = this.laneDrag;
+      this.laneDrag = null;
+      if (drag?.moved) this.actions.onLoopRange?.(drag.range);
+    });
+    lane.addEventListener('dblclick', (event) => {
+      if (event.target.closest('.p-lane__loop')) this.actions.onLoopRange?.(null);
+    });
+  }
+
+  /** O trecho na faixa do loop e o contorno na trilha. */
+  drawLoop(range) {
+    const width = this.span.to - this.span.from;
+    const at = (t) => (width > 0 ? Math.min(100, Math.max(0, ((t - this.span.from) / width) * 100)) : 0);
+    for (const element of [this.laneLoop, this.loopMark]) {
+      element.hidden = !range;
+      if (!range) continue;
+      element.style.left = `${at(range.from)}%`;
+      element.style.width = `${at(range.to) - at(range.from)}%`;
+    }
   }
 
   buildSpeeds() {
@@ -113,6 +173,7 @@ export class PlayerBar {
       this.dragging = false;
     });
     ui.track.addEventListener('keydown', (event) => this.key(event));
+    this.bindLane();
   }
 
   toggleDrawer(name, open) {
@@ -127,8 +188,8 @@ export class PlayerBar {
     this.toggleDrawer('speed', false);
   }
 
-  timeAt(clientX) {
-    const box = this.ui.track.getBoundingClientRect();
+  timeAt(clientX, element = this.ui.track) {
+    const box = element.getBoundingClientRect();
     const fraction = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
     return this.span.from + fraction * (this.span.to - this.span.from);
   }
@@ -148,7 +209,7 @@ export class PlayerBar {
    * Estado que muda pouco: modo, músicas, loop, metrônomo e velocidade. `songs`: [{ name, range }];
    * a trilha vai da música `current` (modo 'song') ou do vídeo todo (modo 'all'). `parts`: as partes
    * da música, [{ label, name, from, to }] em segundos; com elas, a trilha mostra as partes.
-   * `loopRange`: o trecho que o ↻ repete ({ from, to, measures }), quando são os compassos selecionados.
+   * `loopRange`: o trecho marcado para o ↻ repetir ({ from, to, label }), ou null (repete a música).
    */
   render({ mode, songs, current, duration, loop, loopRange = null, metronome, muted, rate, parts = [] }) {
     const { ui } = this;
@@ -165,13 +226,18 @@ export class PlayerBar {
     ui.start.setAttribute('aria-label', all ? 'Voltar ao início do vídeo' : `Voltar ao início de ${song.name}`);
     ui.start.title = ui.start.getAttribute('aria-label');
     ui.loop.setAttribute('aria-pressed', String(loop));
-    const selected = loopRange && `${loopRange.measures.from === loopRange.measures.to ? 'o compasso' : 'os compassos'} ${measuresSpan(loopRange.measures)}`;
+    const range = all ? null : loopRange;
+    this.loopRange = range;
     ui.loop.title = !loop
-      ? 'Repetir: desligado, para no fim. Ligado, repete a música ou os compassos selecionados'
-      : selected
-        ? `Repetindo ${selected} (a seleção)`
-        : 'Repetir: no fim, volta ao início (ligado). Selecione compassos para repetir só eles';
-    ui.loop.classList.toggle('p-loop--selection', !!loopRange);
+      ? `Repetir: desligado, para no fim${range ? ` (o trecho ${range.label} fica marcado)` : ''}`
+      : range
+        ? `Repetindo ${range.label}. Duplo clique no trecho, acima da trilha, apaga`
+        : 'Repetir a música (ligado). Arraste acima da trilha para repetir só um trecho';
+    ui.lane.classList.toggle('p-lane--off', !loop);
+    // Repetindo um trecho, o ↻ fica preenchido, com o selo dos compassos.
+    ui.loop.classList.toggle('p-loop--range', loop && !!range);
+    ui.loop.dataset.badge = loop && range ? range.badge : '';
+    ui.lane.hidden = all;
     ui.metro.setAttribute('aria-pressed', String(metronome));
     if (ui.mute.getAttribute('aria-pressed') !== String(muted) || !ui.mute.firstChild) {
       ui.mute.setAttribute('aria-pressed', String(muted));
@@ -187,14 +253,9 @@ export class PlayerBar {
     this.parts = all ? [] : parts;
     this.partNow = null;
     this.bar.replaceChildren(...(this.parts.length > 0 ? this.parts.map((part) => this.partOf(part)) : segments), this.done, this.loopMark);
-    this.loopMark.hidden = !loopRange || all;
-    if (loopRange && !all) {
-      const width = this.span.to - this.span.from;
-      const at = (t) => (width > 0 ? Math.min(100, Math.max(0, ((t - this.span.from) / width) * 100)) : 0);
-      this.loopMark.style.left = `${at(loopRange.from)}%`;
-      this.loopMark.style.width = `${at(loopRange.to) - at(loopRange.from)}%`;
-      this.loopMark.title = `Repetindo ${selected}`;
-    }
+    this.drawLoop(range);
+    this.loopMark.classList.toggle('p-track__loop--off', !loop);
+    if (range) this.laneLoop.title = `${range.label}: puxe as alças para ajustar; duplo clique apaga`;
     ui.tags.hidden = this.parts.length === 0;
     ui.tags.replaceChildren(...this.parts.map((part) => this.tagOf(part)));
     ui.track.setAttribute('aria-label', all ? 'Posição no vídeo' : `Posição em ${song.name}`);

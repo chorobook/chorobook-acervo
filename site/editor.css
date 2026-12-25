@@ -510,6 +510,29 @@ input:focus-visible,
   color: var(--accent);
 }
 
+.round.p-loop--range {
+  position: relative;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+  box-shadow: 0 0 0 3px rgb(224 164 88 / 0.28);
+}
+
+.p-loop--range[data-badge]:not([data-badge=''])::after {
+  content: attr(data-badge);
+  position: absolute;
+  top: -7px;
+  right: -10px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--ground);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
 .round--big {
   width: 56px;
   height: 56px;
@@ -1750,7 +1773,8 @@ input:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-#sel-free[aria-pressed='true'] {
+#sel-free[aria-pressed='true'],
+#sel-loop[aria-pressed='true'] {
   border-color: var(--info);
   background: color-mix(in srgb, var(--info) 22%, var(--raised));
 }
@@ -1858,6 +1882,81 @@ input:focus-visible,
   grid-template-columns: auto 1fr auto;
   column-gap: 10px;
   align-items: center;
+}
+
+/* A faixa do loop, logo acima da trilha (como a faixa de ciclo das DAWs): arrastar nela marca o
+   trecho que o ↻ repete; as alças ajustam; duplo clique apaga. A trilha embaixo só move a agulha. */
+.p-lane {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  height: 14px;
+  margin-bottom: 2px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(90deg, transparent 0 6px, rgb(245 239 230 / 0.06) 6px 7px);
+  cursor: crosshair;
+  touch-action: none;
+  --cby-loop: var(--text);
+  --cby-ground: var(--panel);
+}
+
+.p-lane:hover {
+  background-color: rgb(245 239 230 / 0.05);
+}
+
+.p-lane__loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: rgb(245 239 230 / 0.85);
+  cursor: default;
+}
+
+.p-lane__loop[hidden] {
+  display: none;
+}
+
+.p-lane--off .p-lane__loop {
+  background: rgb(245 239 230 / 0.3);
+}
+
+.p-lane .cby-handle {
+  top: 50%;
+  width: 8px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+}
+
+.p-lane__loop .cby-handle--from {
+  left: 0;
+}
+
+.p-lane__loop .cby-handle--to {
+  left: 100%;
+}
+
+.p-track-row > .p-clock,
+.p-track-row > .p-track {
+  grid-row: 2;
+}
+
+.p-track-row > .p-tags {
+  grid-row: 3;
+}
+
+/* O trecho repetido também sobre a régua da grade, em Tempo: fica enquanto se editam outros compassos. */
+.tgrid__loop {
+  position: absolute;
+  top: 0;
+  height: 6px;
+  border-radius: 3px;
+  background: rgb(245 239 230 / 0.85);
+  pointer-events: none;
+}
+
+.tgrid__loop[hidden] {
+  display: none;
 }
 
 /* As etiquetas das partes, embaixo da trilha, cada uma no meio do trecho da sua cor. */

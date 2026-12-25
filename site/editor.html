@@ -203,6 +203,7 @@
                     <div id="sel-meters" class="meterpick--small"></div>
                   </div>
                   <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
+                  <button id="sel-loop" class="btn btn--small" type="button" title="Repete estes compassos no player; o trecho fica fixo enquanto você edita outros"><span data-icon="loop" data-size="14"></span>Repetir</button>
                   <button id="sel-lock" class="sq sq--small selbar__lock" type="button" aria-pressed="false" aria-label="Travar (L)" title="Travar (L)"><span data-icon="lock" data-size="14"></span></button>
                 </div>
               </div>
@@ -436,6 +437,7 @@
                 <button id="p-loop" class="round" type="button" aria-pressed="true" aria-label="Repetir a música" title="Repetir: no fim da música, volta ao início"><span data-icon="loop"></span></button>
               </div>
               <div class="p-track-row">
+                <div id="p-lane" class="p-lane" title="Arraste aqui para repetir um trecho; puxe as alças para ajustar; duplo clique apaga"></div>
                 <span id="p-from" class="p-clock p-clock--end"></span>
                 <div id="p-track" class="p-track" role="slider" tabindex="0" aria-label="Posição"></div>
                 <span id="p-to" class="p-clock"></span>

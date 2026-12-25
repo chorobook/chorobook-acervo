@@ -48,7 +48,7 @@ import { listText, namesFromText, performersFromText, performersText } from './e
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { loadModeration, pendingFor, pendingNote } from './moderation.js';
 import { NewComposerForm } from './editor/newcomposerform.js';
-import { crossedEnd, loopRange, startsOver } from './editor/loop.js';
+import { atLoopEnd, crossedEnd, loopBadge, loopInSong, loopLabel, loopRange, sameLoop, snapToMeasure, startsOver } from './editor/loop.js';
 import { proposalsFor, proposalsText, unlistedNames } from './editor/newcomposers.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
@@ -157,6 +157,7 @@ const ui = {
   compute: byId('compute'),
   computeText: byId('compute-text'),
   importButton: byId('import'),
+  selLoop: byId('sel-loop'),
   pending: byId('pending'),
   pendingText: byId('pending-text'),
   pendingLink: byId('pending-link'),
@@ -408,6 +409,8 @@ const playerBar = new PlayerBar({
     view.loop = !view.loop;
     renderPlayer();
   },
+  onLoopRange: (range) => setLoopRange(range),
+  snap: (time) => snapToMeasure(song().timing, time),
   onSeek: (time) => player.seek(time),
   onPickSong: (index) => {
     view.mode = 'song';
@@ -441,7 +444,7 @@ let doc = null;
  * O que é só da tela: modo do player, loop, batidas visíveis, velocidade, o rascunho retomado e os
  * compassos selecionados na grade ({ from, to } ou null), com o aviso da barra da seleção.
  */
-const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
+const view = { mode: 'song', loop: true, loopRange: null, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
 /**
  * O que é só da tela nas cifras: compassos selecionados ({ from, to }) ou a parte selecionada (o
  * compasso onde começa), se está escrevendo acordes, o que foi copiado, a cifra escolhida para
@@ -527,6 +530,8 @@ function open(videoId, envio = null, { correct = false } = {}) {
   view.mode = 'song';
   view.sel = null;
   view.selNote = '';
+  view.loopRange = null;
+  tempoGrid.setLoop(null);
   resetCifraView();
   view.resumedAt = draft?.savedAt ?? null;
   view.savedAt = draft?.savedAt ?? null;
@@ -769,6 +774,7 @@ function selectSong(index) {
   doc = { ...doc, current: index };
   view.sel = null;
   view.selNote = '';
+  setLoopRange(null);
   resetCifraView();
   openCurrentStep();
   save();
@@ -1123,6 +1129,11 @@ function renderSelection(scope = null) {
   ui.selLock.setAttribute('aria-label', lockText);
   ui.selLock.title = lockText;
   ui.selLock.disabled = listening;
+  const looping = sameLoop(loopRange(timing, sel), activeLoop());
+  ui.selLoop.setAttribute('aria-pressed', String(looping));
+  ui.selLoop.title = looping
+    ? 'O player está repetindo estes compassos. Duplo clique no trecho, acima da trilha, apaga'
+    : 'Repete estes compassos no player; o trecho fica fixo enquanto você edita outros';
   ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
   selMeter.set(meterAt(timing, sel.from));
   ui.selFree.setAttribute('aria-pressed', String(free));
@@ -1164,7 +1175,7 @@ function renderPlayer() {
     current: doc.current,
     duration: player.duration,
     loop: view.loop,
-    loopRange: activeLoop(),
+    loopRange: view.mode === 'song' && view.loopRange && song().range && loopInSong(view.loopRange, song().range) ? { ...view.loopRange, label: loopLabel(song().timing, view.loopRange), badge: loopBadge(song().timing, view.loopRange) } : null,
     metronome: metronome.on,
     muted: player.muted,
     rate: view.rate,
@@ -1234,20 +1245,30 @@ function whereText(time) {
   return `${clock} · ${measure < 0 ? 'anacruse' : `compasso ${measure + 1}`}`;
 }
 
-/**
- * O trecho que o ↻ repete agora: os compassos selecionados na etapa aberta (Tempo ou Cifras), ou
- * null (sem seleção, ele repete a música inteira).
- */
+/** O trecho que o ↻ repete agora ({ from, to }), ou null: sem trecho marcado, ele repete a música inteira. */
 function activeLoop() {
-  if (!view.loop || view.mode !== 'song') return null;
-  const selection = panels.current === 'tempo' ? view.sel : panels.current === 'cifras' ? cview.sel : null;
-  return loopRange(song().timing, selection);
+  const { range } = song();
+  if (!view.loop || view.mode !== 'song' || !view.loopRange || !range) return null;
+  return loopInSong(view.loopRange, range) ? view.loopRange : null;
 }
 
-/** A posição no quadro anterior, para ver o vídeo passar do fim da seleção repetida. */
+/** Marca (ou apaga, com null) o trecho do loop: liga o ↻ e mostra o trecho no player e na régua. */
+function setLoopRange(range) {
+  view.loopRange = range;
+  if (range) view.loop = true;
+  tempoGrid.setLoop(range);
+  renderPlayer();
+  if (view.sel) renderSelection();
+}
+
+/** "Repetir" na seleção (Tempo ou Cifras): os compassos selecionados viram o trecho fixo do loop. */
+function loopSelection(selection) {
+  const range = loopRange(song().timing, selection);
+  if (range) setLoopRange({ from: range.from, to: range.to });
+}
+
+/** A posição no quadro anterior, para ver o vídeo passar do fim do trecho repetido. */
 let previousTime = null;
-/** O trecho repetido no último desenho do player: muda com a seleção e a etapa aberta. */
-let shownLoop = '';
 
 /** No fim da seleção repetida volta ao início dela; no fim da música, volta ao início com o loop ligado, ou para. */
 function holdInSong(time, playing) {
@@ -1256,10 +1277,11 @@ function holdInSong(time, playing) {
   const { range } = song();
   if (view.mode !== 'song' || !range || !playing || job) return;
   const loop = activeLoop();
-  if (loop) {
-    if (crossedEnd(previous, time, loop)) player.seek(loop.from);
+  if (loop && crossedEnd(previous, time, loop)) {
+    player.seek(loop.from);
     return;
   }
+  // Fora do trecho (tocando depois dele), vale o fim da música: volta ao início e chega no trecho de novo.
   if (time < range.to) return;
   if (view.loop) player.seek(range.from);
   else player.pause();
@@ -1274,12 +1296,6 @@ function frame() {
     playerBar.follow({ time, playing, where: whereText(time) });
     ui.needleText.textContent = formatClock(time, tempoGrid.decimals);
     holdInSong(time, playing);
-    const loop = activeLoop();
-    const loopKey = loop ? `${loop.from}-${loop.to}` : '';
-    if (loopKey !== shownLoop) {
-      shownLoop = loopKey;
-      renderPlayer();
-    }
     const { timing } = song();
     if (timing) {
       const grid = gridOf(timing);
@@ -1298,9 +1314,8 @@ function togglePlay() {
     return;
   }
   const loop = activeLoop();
-  const { from, to } = loop ?? span();
   const time = currentTime();
-  if (startsOver(time, { from, to })) player.seek(from);
+  if (loop ? atLoopEnd(time, loop) : startsOver(time, span())) player.seek((loop ?? span()).from);
   player.play();
 }
 
@@ -1725,6 +1740,7 @@ async function recalcSelection() {
 }
 
 ui.selClear.addEventListener('click', clearSelection);
+ui.selLoop.addEventListener('click', () => loopSelection(view.sel));
 ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.sel)));
 ui.selApply.addEventListener('click', () => selStepper.commit());
 ui.selRecalc.addEventListener('click', recalcSelection);
@@ -2088,6 +2104,8 @@ function cifraMenu(x, y) {
   const has = (number) => endings.some((e) => e.measure === sel.from && e.number === number);
   menu.show(x, y, single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
     ...(single ? [{ label: 'Escrever acordes', key: 'Enter', run: () => startEditing(sel.from) }, 'sep'] : []),
+    { label: 'Repetir estes compassos', run: () => loopSelection(sel) },
+    'sep',
     { label: 'Copiar', key: 'Ctrl+C', run: () => copySelection() },
     { label: 'Recortar', key: 'Ctrl+X', run: () => copySelection(true) },
     { label: cview.clip ? `Colar (${clipText(cview.clip)})` : 'Colar', key: 'Ctrl+V', run: pasteSelection, disabled: !cview.clip },
@@ -2111,6 +2129,8 @@ function tempoMenu(x, y) {
   if (!sel || tempoDone()) return;
   renderSelection();
   menu.show(x, y, sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
+    { label: 'Repetir estes compassos', run: () => loopSelection(sel), title: 'O player repete estes compassos; o trecho fica fixo enquanto você edita outros' },
+    'sep',
     { label: 'Recalcular', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
     { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
     { label: ui.selLock.getAttribute('aria-pressed') === 'true' ? 'Tirar o cadeado' : 'Travar', key: 'L', run: toggleLock, disabled: ui.selLock.disabled },
