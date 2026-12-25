@@ -101,7 +101,7 @@ import {
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
-import { creditText, inLoop, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+import { creditText, decodeWave, inLoop, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
 import { loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
 
 // Fora do site publicado (localhost...): a fita "DEV" no canto, para não confundir com a produção.
@@ -1147,6 +1147,19 @@ function span() {
   return inTrechos() || !range ? { from: 0, to: videoDuration() } : range;
 }
 
+/**
+ * A onda do som de uma música, que a extensão manda ao calcular (fica no rascunho, junto da resposta
+ * do modelo). Decodificada uma vez por resposta; sem cálculo, ou de uma versão antiga da extensão,
+ * não há onda.
+ */
+const waves = new WeakMap();
+function waveOf(item) {
+  const result = item.model?.result;
+  if (!result?.wave) return null;
+  if (!waves.has(result)) waves.set(result, decodeWave(result.wave));
+  return waves.get(result);
+}
+
 /** O loop que vale agora: o trecho marcado, se ainda cabe na escala do player. */
 function shownLoop() {
   const { span: scale } = playerSpan({ trechos: inTrechos(), range: song().range, duration: player.duration });
@@ -1199,6 +1212,8 @@ function renderPlayer() {
     parts,
     // Em Tempo, as batidas da grade embaixo da régua.
     marks: panels.current === 'tempo' && timing ? gridOf(timing).beats : [],
+    // A onda do som: em Trechos, a de cada música calculada; nas outras etapas, a da música aberta.
+    waves: (trechos ? doc.songs : [song()]).map(waveOf).filter(Boolean),
   });
   videoTrack.setLoop(loop, view.loopOn);
   tempoGrid.setLoop(loop, view.loopOn);

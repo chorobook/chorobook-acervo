@@ -133,9 +133,9 @@ export class PlayerBar {
    * Estado que muda pouco. `songs`: [{ name, range }]; `current`: a música aberta; `trechos`: a
    * régua mostra o vídeo todo com as músicas (senão, a música aberta). `span`: a escala da régua;
    * `dim`: fora dele, apagado (a folga). `loop`: { from, to, label } ou null; `loopOn`: repetindo.
-   * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s).
+   * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s); `waves`: a onda do som (decodeWave), uma por música calculada.
    */
-  render({ trechos, songs, current, span, dim, loop, loopOn, metronome, muted, rate, parts = [], marks = [] }) {
+  render({ trechos, songs, current, span, dim, loop, loopOn, metronome, muted, rate, parts = [], marks = [], waves = [] }) {
     const { ui } = this;
     const song = songs[current];
     this.span = span;
@@ -176,6 +176,7 @@ export class PlayerBar {
       editable: true,
       ranges: trechos ? songs.filter((item) => item.range).map((item) => ({ label: item.name, ...item.range, current: item === song })) : [],
       marks,
+      waves,
       dim,
     });
     ui.tags.hidden = this.parts.length === 0;

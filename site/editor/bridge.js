@@ -83,7 +83,8 @@ export class Bridge {
     } else if (data.type === 'beats') {
       const job = this.jobs.get(data.id);
       this.jobs.delete(data.id);
-      job?.resolve({ beats: data.beats, downbeats: data.downbeats, analysis: data.analysis, millis: data.millis });
+      // A onda do som vem das versões novas da extensão (nas antigas, o player fica sem ela).
+      job?.resolve({ beats: data.beats, downbeats: data.downbeats, analysis: data.analysis, millis: data.millis, ...(data.wave && { wave: data.wave }) });
     } else if (data.type === 'error') {
       const job = this.jobs.get(data.id);
       this.jobs.delete(data.id);
