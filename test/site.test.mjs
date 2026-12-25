@@ -79,7 +79,7 @@ test('menu do site: os mesmos links em todas as páginas, com a atual marcada', 
   const { menuLinks, PROBLEM_URL } = await import('../site/menu.js');
   assert.deepEqual(menuLinks('guia').map((link) => [link.label, link.current]), [['Acervo', false], ['Transcreva', false], ['Guia', true], ['Relatar um problema', false]]);
   assert.equal(PROBLEM_URL, 'problema.html');
-  for (const [page, current] of [['index', 'acervo'], ['editor', 'transcreva'], ['guia', 'guia'], ['privacidade', 'privacidade'], ['problema', 'problema']]) {
+  for (const [page, current] of [['index', 'acervo'], ['editor', 'transcreva'], ['guia', 'guia'], ['privacidade', 'privacidade'], ['problema', 'problema'], ['termos', 'termos']]) {
     const html = readFileSync(`site/${page}.html`, 'utf8');
     assert.ok(html.includes(`<header data-menu="${current}"`), page);
     assert.ok(html.includes('<script type="module" src="menu.js"></script>') && html.includes('href="menu.css"'), page);

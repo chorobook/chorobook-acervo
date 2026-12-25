@@ -30,6 +30,9 @@ body:
     id: autorizacao
     attributes:
       label: Autorização
+      description: Veja a [licença e os termos](https://chorobook.github.io/chorobook-acervo/termos.html).
       options:
-        - label: A transcrição é minha, ou tenho permissão de quem fez, e pode ser publicada no acervo com o crédito que está no arquivo.
+        - label: A transcrição é minha, ou tenho permissão de quem fez, e pode ser publicada no acervo com o crédito que está no arquivo, sob a licença CC BY-SA 4.0.
+          required: true
+        - label: Autorizo também o ChoroBook a usar esta transcrição nos seus aplicativos e materiais, inclusive pagos, sempre com o meu crédito.
           required: true
