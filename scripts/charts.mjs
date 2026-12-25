@@ -1,6 +1,7 @@
 // Leitura e validação das transcrições em charts/.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { checkWavesFile, WAVES_SUFFIX } from '../site/editor/waves.js';
 import { beatsPerMeasure, gridOf, measureCount, meterAt, parseChart } from './vendor/chart.mjs';
 
 const SUFFIX = '.chart.json';
@@ -69,12 +70,24 @@ function songErrors(song) {
 /** Lê a pasta toda. Arquivo com outro nome também é erro: ficaria fora do índice sem ninguém notar. */
 export function readCharts(folder) {
   return readdirSync(folder)
-    .filter((name) => name !== '.gitkeep')
+    .filter((name) => name !== '.gitkeep' && !name.endsWith(WAVES_SUFFIX))
     .sort()
     .map((name) => {
       if (!name.endsWith(SUFFIX)) return { name, document: null, errors: [`só são aceitos arquivos ${SUFFIX}.`] };
       return { name, ...checkChart(name, readFileSync(join(folder, name), 'utf8')) };
     });
+}
+
+/**
+ * As ondas do som (charts/<vídeo>.wave.json, site/editor/waves.js), conferidas contra as transcrições
+ * já lidas (`entries`, de readCharts): [{ name, waves, errors }].
+ */
+export function readWaves(folder, entries) {
+  const charts = new Map(entries.filter((e) => e.document).map((e) => [e.document.videoId, e.document]));
+  return readdirSync(folder)
+    .filter((name) => name.endsWith(WAVES_SUFFIX))
+    .sort()
+    .map((name) => ({ name, ...checkWavesFile(name, readFileSync(join(folder, name), 'utf8'), charts.get(name.slice(0, -WAVES_SUFFIX.length)) ?? null) }));
 }
 
 /** Escreve os erros e diz se está tudo certo. */

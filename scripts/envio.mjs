@@ -2,7 +2,8 @@
 // da issue do formulário "Enviar transcrição" (.github/workflows/envio.yml):
 //
 // 1. acha o arquivo anexado (só anexos do próprio GitHub) e o valida como o acervo valida;
-// 2. se está certo, põe em charts/ num branch envio/<nº da issue> e abre um PR para a main (o
+// 2. se está certo, põe em charts/ num branch envio/<nº da issue> (a onda do som, se veio em
+//    "waves", vai para charts/<vídeo>.wave.json; site/editor/waves.js) e abre um PR para a main (o
 //    workflow então roda os testes do acervo nesse branch, que aparecem no PR);
 // 3. comenta na issue (um comentário só, atualizado a cada edição) com o resultado, o que mudou em
 //    relação à versão publicada ("só dados" quando tempos e cifras são os mesmos) e o link para
@@ -19,6 +20,7 @@ import { chartChanges, changesText } from './changes.mjs';
 import { checkChart } from './charts.mjs';
 import { COMPOSERS_FILE, withProposals } from './composers.mjs';
 import { parseProposals } from '../site/editor/newcomposers.js';
+import { checkWaves, splitUpload, wavesFile, wavesFileName } from '../site/editor/waves.js';
 import { checkCredit, creditNote, EMPTY_PEOPLE, peopleErrors, PEOPLE_FILE } from './people.mjs';
 import { creditText } from './vendor/chart.mjs';
 
@@ -168,13 +170,14 @@ async function putFile(api, branch, path, text, message) {
  * Põe o arquivo no branch do envio (refeito a partir da main), com a lista de quem transcreve quando
  * o envio registra alguém, e abre o PR se ainda não houver.
  */
-async function publishBranch(api, repo, issue, document, text, { changes = null, people = null, warning = [], composers = null, composersFile = null } = {}) {
+async function publishBranch(api, repo, issue, document, text, { changes = null, people = null, warning = [], composers = null, composersFile = null, waves = null } = {}) {
   const branch = branchOf(issue);
   const main = await api('GET', '/git/ref/heads/main');
   const existing = await api('GET', `/git/ref/heads/${branch}`);
   if (existing) await api('PATCH', `/git/refs/heads/${branch}`, { sha: main.object.sha, force: true });
   else await api('POST', '/git/refs', { ref: `refs/heads/${branch}`, sha: main.object.sha });
   await putFile(api, branch, `charts/${document.videoId}.chart.json`, text, `Envio #${issue}: ${songsText(document)}`);
+  if (waves) await putFile(api, branch, `charts/${wavesFileName(document.videoId)}`, wavesFile(document.videoId, waves), `Envio #${issue}: onda do som`);
   if (composersFile) await putFile(api, branch, COMPOSERS_FILE, composersFile, `Envio #${issue}: compositores novos`);
   if (people) await putFile(api, branch, PEOPLE_FILE, `${JSON.stringify({ ...EMPTY_PEOPLE, people }, null, 2)}\n`, `Envio #${issue}: crédito fixo de quem enviou`);
   const [owner] = repo.split('/');
@@ -220,8 +223,13 @@ export async function handle({ issue, author, body }, { api, repo, fetchImpl = f
   } catch (error) {
     return finish(api, issue, { kind: 'invalid', errors: [error.message] });
   }
+  // A onda do som vem junto, em "waves" (site/editor/waves.js): vai para um arquivo à parte. Uma onda
+  // errada não recusa o envio, só fica de fora.
+  const upload = splitUpload(text);
+  text = upload.chartText;
   const checked = checkUpload(text);
   if (checked.errors.length > 0) return finish(api, issue, { kind: 'invalid', errors: checked.errors });
+  const waves = upload.waves && checkWaves(upload.waves, checked.document.songs.length).length === 0 && upload.waves.some(Boolean) ? upload.waves : null;
   const published = await publishedChart(api, checked.document.videoId);
   const { document, people, credit } = checkCredit({ document: checked.document, published, author, people: await readPeopleFrom(api) });
   // Com o nome trocado, o arquivo vai como o editor baixa, com o nome registrado.
@@ -232,7 +240,7 @@ export async function handle({ issue, author, body }, { api, repo, fetchImpl = f
   const changes = chartChanges(published, document);
   const warning = versionWarning(published, document);
   const { composers, composersFile } = await newComposers(api, body);
-  const pull = await publishBranch(api, repo, issue, document, text, { changes, people, warning, composers, composersFile });
+  const pull = await publishBranch(api, repo, issue, document, text, { changes, people, warning, composers, composersFile, waves });
   return finish(api, issue, { kind: 'ok', document, issue, pull, changes, credit, warning, composers });
 }
 

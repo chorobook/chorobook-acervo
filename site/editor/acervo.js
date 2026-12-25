@@ -1,5 +1,6 @@
 // A transcrição do vídeo no acervo, se houver: o índice e os documentos são servidos pelo próprio site.
 
+import { checkWaves, wavesFileName } from './waves.js';
 import { parseChart } from '../vendor/chorobook.js';
 
 /** Os envios ficam em branches envio/<nº da issue> (scripts/envio.mjs); daqui dá para lê-los de outra página. */
@@ -34,6 +35,20 @@ export async function loadFromAcervo(videoId, fetchJson = defaultFetch) {
   return parseChart(await fetchJson(`charts/${encodeURIComponent(videoId)}.chart.json`));
 }
 
+/**
+ * As ondas do som publicadas para o vídeo (site/editor/waves.js), uma por música, ou null: o arquivo é
+ * opcional (transcrições antigas não têm), e uma onda que não confere fica de fora.
+ */
+export async function loadWaves(videoId, songCount, { issue = null, fetchJson = defaultFetch } = {}) {
+  const base = issue === null ? '' : `${ENVIO_BASE}/envio/${issue}/`;
+  try {
+    const { songs } = await fetchJson(`${base}charts/${encodeURIComponent(wavesFileName(videoId))}`);
+    return checkWaves(songs, songCount).length === 0 ? songs : null;
+  } catch {
+    return null;
+  }
+}
+
 /** O documento de um envio em moderação, validado. */
 export async function loadEnvio(issue, videoId, fetchJson = defaultFetch) {
   return parseChart(await fetchJson(`${ENVIO_BASE}/envio/${issue}/charts/${encodeURIComponent(videoId)}.chart.json`));
@@ -43,8 +58,8 @@ export async function loadEnvio(issue, videoId, fetchJson = defaultFetch) {
  * As músicas do documento como o editor guarda. `keepCompleted`: com as etapas que vieram nele (um
  * envio a avaliar, já completo); sem, tudo volta a ficar em edição (uma versão nova).
  */
-export function songsFromDocument(document, { keepCompleted = false } = {}) {
-  return document.songs.map((song) => {
+export function songsFromDocument(document, { keepCompleted = false, waves = null } = {}) {
+  return document.songs.map((song, index) => {
     const timing = timingOf(song);
     const { title, composers, performers, arrangers, source, tracks, key } = song;
     return {
@@ -61,6 +76,8 @@ export function songsFromDocument(document, { keepCompleted = false } = {}) {
       model: null,
       cifra: cifraOf(song),
       completed: keepCompleted ? [...song.completed] : [],
+      // A onda publicada (leve), se houver; ao calcular de novo, vale a do cálculo.
+      wave: waves?.[index] ?? null,
     };
   });
 }
