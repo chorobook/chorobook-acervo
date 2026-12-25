@@ -17,7 +17,7 @@ const memory = () => {
   };
 };
 const timing = { beats: [0, 1], timeSignature: '2/4' };
-const song = ({ title = '', composers = [], timed = false, completed = [] } = {}) => ({ title, composers, artist: '', key: '', range: { from: 0, to: 10 }, timeSignature: '2/4', timing: timed ? timing : null, model: null, cifra: null, completed, locks: [] });
+const song = ({ title = '', composers = [], timed = false, completed = [] } = {}) => ({ title, composers, performers: [], arrangers: [], source: '', tracks: [], key: '', range: { from: 0, to: 10 }, timeSignature: '2/4', timing: timed ? timing : null, model: null, cifra: null, completed, locks: [] });
 
 test('a etapa da música segue o que já foi concluído', () => {
   assert.equal(stepOf(song()), 'trechos');

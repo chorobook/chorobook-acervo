@@ -6,15 +6,19 @@ import { emptyDocument, emptySong, parseChart } from '../vendor/chorobook.js';
 const STAGES = ['tempo', 'chart', 'review'];
 
 /**
- * Monta e valida o documento com as músicas do editor ({ title, composers, artist, key, range, timing, cifra,
- * completed }, em ordem; `cifra` opcional), quem transcreveu, a versão e quem corrigiu; lança erro com o
- * motivo se algo não estiver no formato.
+ * Monta e valida o documento com as músicas do editor ({ title, composers, performers, key, range,
+ * timing, cifra, completed }, em ordem; `cifra` opcional), quem transcreveu, a versão e quem corrigiu;
+ * lança erro com o motivo se algo não estiver no formato. O arranjo, a origem e as linhas de
+ * instrumentos, que o editor ainda não edita, passam como vieram (de uma transcrição corrigida).
  */
 export function chartDocument(videoId, songs, transcriber = '', version = 0, revisers = []) {
-  const toSong = ({ title, composers = [], artist = '', key = '', range, timing, cifra, completed = [] }) => ({
+  const toSong = ({ title, composers = [], performers = [], arrangers = [], source = '', tracks = [], key = '', range, timing, cifra, completed = [] }) => ({
     ...emptySong(title, timing.timeSignature),
     composers,
-    artist,
+    performers,
+    arrangers,
+    source,
+    tracks,
     key,
     start: range.from,
     end: range.to,

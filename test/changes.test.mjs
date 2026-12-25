@@ -40,3 +40,16 @@ test('sem versão publicada: transcrição nova', () => {
   assert.equal(chartChanges(null, published), null);
   assert.match(changesText(null)[0], /Transcrição nova/);
 });
+
+test('quem toca, arranjo e origem são dados; as linhas de instrumentos são cifras', () => {
+  const sent = copy();
+  sent.songs[0].performers = [{ name: 'Nailor Proveta', instrument: 'clarinete' }];
+  sent.songs[0].source = 'Songbook';
+  const changes = chartChanges(published, sent);
+  assert.equal(changes.dataOnly, true);
+  assert.match(changes.data[0], /^quem toca: Leandro Tigrão, .* → Nailor Proveta \(clarinete\)$/);
+  assert.equal(changes.data[1], 'origem da transcrição: — → Songbook');
+  const tracks = copy();
+  tracks.songs[0].tracks = [{ instrument: 'cavaquinho', chords: [{ measure: 2, beat: 0, shape: '0202' }] }];
+  assert.equal(chartChanges(published, tracks).dataOnly, false);
+});

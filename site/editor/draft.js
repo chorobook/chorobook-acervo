@@ -4,7 +4,7 @@ export const DRAFT_PREFIX = 'chorobook-editor:';
 const PREFIX = DRAFT_PREFIX;
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
-const SONG_FIELDS = ['title', 'composers', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
+const SONG_FIELDS = ['title', 'composers', 'performers', 'arrangers', 'source', 'tracks', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
 
 /**
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
@@ -43,7 +43,11 @@ function readSong(song) {
   return {
     title: typeof song.title === 'string' ? song.title : '',
     composers: Array.isArray(song.composers) ? song.composers.filter((name) => typeof name === 'string') : [],
-    artist: typeof song.artist === 'string' ? song.artist : '',
+    // Rascunhos de antes do formato 3 têm quem toca num texto só (`artist`): vira um item da lista.
+    performers: Array.isArray(song.performers) ? song.performers.filter((p) => typeof p?.name === 'string') : typeof song.artist === 'string' && song.artist.trim() ? [{ name: song.artist.trim() }] : [],
+    arrangers: Array.isArray(song.arrangers) ? song.arrangers.filter((name) => typeof name === 'string') : [],
+    source: typeof song.source === 'string' ? song.source : '',
+    tracks: Array.isArray(song.tracks) ? song.tracks : [],
     key: typeof song.key === 'string' ? song.key : '',
     range: validRange(song.range) ? song.range : null,
     timeSignature: song.timeSignature ?? song.timing?.timeSignature ?? null,

@@ -22,7 +22,7 @@ const ok = (n) => Array(n).fill('ok');
 test('revisão: trechos seguidos e dados que faltam', () => {
   assert.deepEqual(spansOf([2, 3, 4, 7]), [[2, 4], [7, 7]]);
   assert.deepEqual(spansOf([]), []);
-  assert.deepEqual(missingMeta({ artist: 'Conjunto', key: ' ', transcriber: undefined }), ['key', 'transcriber']);
+  assert.deepEqual(missingMeta({ performers: [{ name: 'Conjunto' }], key: ' ', transcriber: undefined }), ['key', 'transcriber']);
 });
 
 test('revisão: resumo e pontos do tempo', () => {

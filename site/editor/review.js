@@ -11,7 +11,7 @@ import { measuresOf } from './timing.js';
 
 /** Os dados que a revisão pede, com o nome para o aviso do que falta. */
 export const META_FIELDS = [
-  ['artist', 'quem toca no vídeo'],
+  ['performers', 'quem toca no vídeo'],
   ['key', 'o tom'],
   ['transcriber', 'quem transcreveu'],
 ];
@@ -21,7 +21,8 @@ const NEIGHBORS = 3;
 
 /** Os campos de META_FIELDS ainda vazios. */
 export function missingMeta(data) {
-  return META_FIELDS.filter(([field]) => !String(data[field] ?? '').trim()).map(([field]) => field);
+  const empty = (value) => (Array.isArray(value) ? value.length === 0 : !String(value ?? '').trim());
+  return META_FIELDS.filter(([field]) => empty(data[field])).map(([field]) => field);
 }
 
 /**
