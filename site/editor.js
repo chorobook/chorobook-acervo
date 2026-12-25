@@ -102,7 +102,7 @@ import {
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
 import { creditText, decodeWave, inLoop, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
-import { loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
+import { FALLBACK_MEASURES, loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
 
 // Fora do site publicado (localhost...): a fita "DEV" no canto, para não confundir com a produção.
 markDevelopment();
@@ -1210,19 +1210,26 @@ function renderPlayer() {
     muted: player.muted,
     rate: view.rate,
     parts,
-    // Em Tempo, as batidas da grade embaixo da régua.
-    marks: panels.current === 'tempo' && timing ? gridOf(timing).beats : [],
-    // A onda do som: em Trechos, a de cada música calculada; nas outras etapas, a da música aberta.
+    // Incremental (playerParts): a onda com a música calculada, as batidas com o tempo concluído e
+    // as partes com as cifras concluídas. Em Trechos, o vídeo todo: as músicas e as ondas delas.
     waves: (trechos ? doc.songs : [song()]).map(waveOf).filter(Boolean),
+    marks: !trechos && timing && tempoDone() ? gridOf(timing).beats : [],
+    // O que o ↻ repete sem trecho marcado (toggleLoop).
+    loopWhat: parts.length ? 'a parte que está tocando' : timing ? `${FALLBACK_MEASURES} compassos a partir daqui` : 'a música',
   });
   videoTrack.setLoop(loop, view.loopOn);
   tempoGrid.setLoop(loop, view.loopOn);
 }
 
 /** As partes da música de agora, em segundos, para a trilha do player (nenhuma sem cifra ou tempo). */
+/**
+ * As partes da música aberta, em segundos, para o player. O player é incremental: cada camada aparece
+ * quando o dado dela está confirmado (a etapa concluída); enquanto ele é editado, quem mostra é o
+ * painel da etapa. As partes, então, só com as cifras concluídas.
+ */
 function playerParts() {
   const { timing, cifra } = song();
-  if (!timing || !cifra) return [];
+  if (!timing || !cifra || !cifraDone()) return [];
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
   const count = measures.length;
   return partsOf(cifra, count)
