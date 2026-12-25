@@ -61,6 +61,12 @@
           <li><b>Cifras</b><span>Escreva os acordes parte por parte, ouvindo cada trecho.</span></li>
           <li><b>Revisão</b><span>Confira tudo com o vídeo e envie ao acervo. Toda transcrição é revisada antes de entrar.</span></li>
         </ol>
+        <div class="home__files" role="group" aria-label="Rascunhos num arquivo">
+          <button id="drafts-export" class="link" type="button" hidden title="Um arquivo com todos os rascunhos deste navegador, para abrir em outro computador ou guardar uma cópia">Baixar os rascunhos</button>
+          <button id="drafts-import" class="link" type="button" title="Traz os rascunhos de um arquivo baixado em outro computador ou navegador">Abrir rascunhos de um arquivo</button>
+          <input id="drafts-file" type="file" accept=".json,application/json" hidden />
+          <span id="drafts-note" class="small muted" role="status"></span>
+        </div>
       </section>
 
       <div id="work" class="work" hidden>
@@ -79,6 +85,7 @@
             <p id="preview-note" class="small muted preview-note" role="status"></p>
             <div class="state__line">
               <span id="state-text" class="state__text" aria-live="polite"></span>
+              <button id="draft-download" class="link" type="button" hidden title="Um arquivo com o rascunho deste vídeo, para continuar em outro computador ou navegador">Baixar o rascunho</button>
               <button id="discard" class="link" type="button" hidden>Descartar o rascunho</button>
             </div>
           </div>

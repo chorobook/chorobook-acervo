@@ -32,6 +32,7 @@ import {
 import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
 import { listDrafts, loadDraft, removeDraft, saveDraft, stepOf } from './editor/draft.js';
+import { draftsFile, importDrafts, importText } from './editor/draftfile.js';
 import { Busy } from './editor/busy.js';
 import { markDevelopment } from './editor/devribbon.js';
 import { extStatus, STORE_URL } from './editor/extstatus.js';
@@ -136,6 +137,11 @@ const ui = {
   sOpen: byId('s-open'),
   stateText: byId('state-text'),
   discard: byId('discard'),
+  draftDownload: byId('draft-download'),
+  draftsExport: byId('drafts-export'),
+  draftsImport: byId('drafts-import'),
+  draftsFile: byId('drafts-file'),
+  draftsNote: byId('drafts-note'),
   songNum: byId('song-num'),
   title: byId('title'),
   from: byId('from'),
@@ -606,7 +612,9 @@ ui.frame.addEventListener('load', () => {
 
 // A página inicial, antes de abrir um vídeo: primeiro o que está neste navegador; o acervo chega depois.
 function showHome() {
-  home.show({ drafts: listDrafts(localStorage), exports: listExports(localStorage) });
+  const drafts = listDrafts(localStorage);
+  ui.draftsExport.hidden = drafts.length === 0;
+  home.show({ drafts, exports: listExports(localStorage) });
   loadAcervoIndex().then((acervo) => home.show({ acervo }), () => {});
 }
 
@@ -904,6 +912,7 @@ function renderTop() {
       : 'Ainda não salvo';
   ui.stateText.textContent = `${saved} · ${progress}`;
   ui.discard.hidden = !view.savedAt;
+  ui.draftDownload.hidden = !view.savedAt || Boolean(doc.envio);
 }
 
 /** Painel 1: a faixa do vídeo e a linha da música em edição. */
@@ -2398,7 +2407,11 @@ function renderSend() {
 }
 
 function downloadDocument({ document, fileName }) {
-  const url = URL.createObjectURL(new Blob([`${JSON.stringify(document, null, 2)}\n`], { type: 'application/json' }));
+  downloadText(fileName, `${JSON.stringify(document, null, 2)}\n`);
+}
+
+function downloadText(fileName, content) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
   const link = Object.assign(window.document.createElement('a'), { href: url, download: fileName });
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -2445,6 +2458,31 @@ ui.discard.addEventListener('click', () => {
   disarmDiscard();
   removeDraft(localStorage, draftKey(doc));
   open(doc.videoId, doc.envio);
+});
+
+ui.draftDownload.addEventListener('click', () => {
+  const file = draftsFile(localStorage, { videoId: doc.videoId });
+  if (file) downloadText(file.fileName, file.content);
+});
+
+// Na página inicial: todos os rascunhos num arquivo, e o caminho de volta.
+ui.draftsExport.addEventListener('click', () => {
+  const file = draftsFile(localStorage);
+  if (!file) return;
+  downloadText(file.fileName, file.content);
+  ui.draftsNote.textContent = `Baixado: ${file.fileName}. No outro computador, use "Abrir rascunhos de um arquivo".`;
+});
+ui.draftsImport.addEventListener('click', () => ui.draftsFile.click());
+ui.draftsFile.addEventListener('change', async () => {
+  const [file] = ui.draftsFile.files;
+  ui.draftsFile.value = '';
+  if (!file) return;
+  try {
+    ui.draftsNote.textContent = importText(importDrafts(localStorage, await file.text()));
+    showHome();
+  } catch (error) {
+    ui.draftsNote.textContent = error.message;
+  }
 });
 
 function disarmDiscard() {
