@@ -10,7 +10,7 @@ const SONG_FIELDS = ['title', 'composers', 'performers', 'arrangers', 'source', 
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
  * devolve o instante salvo, ou null se não deu.
  */
-export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '', rangesDone = false }) {
+export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '', rangesDone = false, newComposers = {} }) {
   const savedAt = new Date().toISOString();
   const draft = {
     version: DRAFT_VERSION,
@@ -21,6 +21,7 @@ export function saveDraft(storage, videoId, { songs, current, transcriber = '', 
     revisers,
     reviser,
     rangesDone,
+    newComposers,
     songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
   };
   try {
@@ -62,7 +63,7 @@ function readSong(song) {
 
 /**
  * O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion, revisers, reviser,
- * rangesDone }), ou null se não houver um válido. `rangesDone` (os trechos concluídos): nos rascunhos
+ * rangesDone, newComposers }), ou null se não houver um válido. `rangesDone` (os trechos concluídos): nos rascunhos
  * de antes dele, concluídos se o tempo de todas as músicas já estava.
  */
 export function loadDraft(storage, videoId) {
@@ -86,7 +87,15 @@ export function loadDraft(storage, videoId) {
     revisers: Array.isArray(draft.revisers) ? draft.revisers.filter((name) => typeof name === 'string') : [],
     reviser: typeof draft.reviser === 'string' ? draft.reviser : '',
     rangesDone: typeof draft.rangesDone === 'boolean' ? draft.rangesDone : songs.every((song) => song.completed.includes('tempo')),
+    newComposers: readNewComposers(draft.newComposers),
   };
+}
+
+/** O cadastro dos compositores novos (nome → { aliases, link }, os dois em texto); {} se estragado. */
+function readNewComposers(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const text = (item) => (typeof item === 'string' ? item : '');
+  return Object.fromEntries(Object.entries(value).map(([name, record]) => [name, { aliases: text(record?.aliases), link: text(record?.link) }]));
 }
 
 export function removeDraft(storage, videoId) {

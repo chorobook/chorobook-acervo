@@ -2443,6 +2443,55 @@ input:focus-visible,
   margin: 0;
 }
 
+/* Compositor fora da lista do acervo: etiqueta tracejada, e o cadastro embaixo do campo. */
+.rcomposer--new {
+  border: 1px dashed var(--info);
+  background: transparent;
+}
+
+.rcomposers__help {
+  margin: 0;
+}
+
+.rnew {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--info) 50%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--info) 8%, transparent);
+}
+
+.rnew[hidden] {
+  display: none;
+}
+
+.rnew__head {
+  margin: 0;
+  color: var(--muted);
+}
+
+.rnew__head strong {
+  color: var(--text);
+}
+
+.rnew__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.rnew__name {
+  min-width: 140px;
+  font-weight: 600;
+}
+
+.rnew__input {
+  flex: 1 1 220px;
+}
+
 /* Sugestão para um dado vazio, embaixo do campo dele, com "Usar". */
 .rhint {
   display: flex;

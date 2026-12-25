@@ -159,3 +159,22 @@ test('envio de versão desatualizada: o PR e o comentário avisam que a publicad
   assert.match(calls.find(([m, p]) => m === 'POST' && p === '/issues/8/comments')[2].body, warning);
 });
 
+test('envio com compositor novo: entra em compositores.json no PR e o comentário avisa', async () => {
+  const composers = readFileSync('compositores.json', 'utf8');
+  const body = `${BODY}\n### Observações\n\nCompositores novos (cadastro para a lista do acervo):\n- Nome: Zeca do Bandolim | Referência: https://dicionariompb.com.br/zeca\n- Nome: Pixinguinha\n`;
+  const { api, calls } = fakeApi({
+    'GET /contents/compositores.json?ref=main': { content: Buffer.from(composers).toString('base64') },
+    'GET /git/ref/heads/main': { object: { sha: 'abc' } },
+    'POST /pulls': { number: 44 },
+  });
+  assert.equal(await handle({ issue: 9, author: 'ana', body }, { api, repo: 'dono/acervo', fetchImpl: fetchFile(CHART) }), 'ok');
+  const put = calls.find(([m, p]) => m === 'PUT' && p === '/contents/compositores.json');
+  assert.ok(put, 'grava compositores.json no branch');
+  assert.match(Buffer.from(put[2].content, 'base64').toString('utf8'), /"name": "Zeca do Bandolim"/);
+  const comment = calls.find(([m, p]) => m === 'POST' && p === '/issues/9/comments')[2].body;
+  assert.match(comment, /Compositores novos:\*\* entram em `compositores.json` neste PR/);
+  assert.match(comment, /- Zeca do Bandolim · referência: https:\/\/dicionariompb.com.br\/zeca/);
+  assert.match(comment, /- Pixinguinha: já está na lista; ficou de fora\./);
+  assert.match(calls.find(([m, p]) => m === 'POST' && p === '/pulls')[2].body, /Compositores novos/);
+});
+
