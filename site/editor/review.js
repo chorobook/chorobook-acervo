@@ -1,5 +1,6 @@
-// Revisão de uma música (painel 4): o resumo, os pontos a conferir e a música em leitura (linhas
-// por parte, com fórmulas, casas, acordes e o ♩ onde muda). Sem DOM, para ter testes.
+// Revisão de uma música (painel 4): o resumo e os pontos a conferir; e a música em leitura (linhas
+// por parte, com fórmulas, casas, acordes e o ♩ onde muda), que a faixa de Cifras mostra. Sem DOM,
+// para ter testes.
 //
 // Os pontos a conferir são sugestões: não impedem concluir. Cada um diz onde está (`where`: tempo,
 // cifras ou dados) e, quando é de compassos, quais (`from` e `to`, a partir de 0).

@@ -1,22 +1,31 @@
-// Player fixo embaixo, em três zonas, como no protótipo: à esquerda o que tocar (uma das músicas ou
-// o vídeo todo) e onde está a agulha; no centro voltar ao início, play, loop e a trilha; à direita
-// metrônomo, som do vídeo e velocidade.
+// Player fixo embaixo, em três zonas, como no protótipo: à esquerda a música e onde está a agulha; no
+// centro voltar ao início, play, loop e a régua de tempo; à direita metrônomo, som do vídeo e
+// velocidade.
+//
+// A régua (TimeRuler, da extensão) é o único lugar do editor onde se marca o loop: arrastar marca,
+// as alças ajustam com a lupa (Ctrl: fino), duplo clique apaga, um clique leva a agulha. O player é
+// o mesmo em todas as etapas; quem usa muda só a escala e as camadas: em Trechos, o vídeo todo com as
+// músicas; em Tempo e Cifras, a música aberta com uma folga apagada nas pontas, com as batidas ou o
+// acorde da vez (docs/EIXOS.md e o protótipo da régua, no repositório da extensão).
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { partClass } from './partcolor.js';
+import { clockText, TimeRuler } from '../vendor/chorobook.js';
 
 export const SPEEDS = [0.5, 0.75, 1];
-/** Quanto as setas andam na trilha (segundos). */
+/** Quanto as setas andam na régua (segundos). */
 const KEY_STEP_SECONDS = 5;
 
 const byId = (id) => document.getElementById(id);
 const speedText = (rate) => `${rate}x`.replace('.', ',');
+/** "0:33–0:47", o selo do ↻. */
+const loopBadge = ({ from, to }) => `${clockText(from, 0)}–${clockText(to, 0)}`;
 
 export class PlayerBar {
   /**
-   * Callbacks: onPlay(), onStart(), onLoop(), onSeek(time), onPickSong(index), onPickAll(),
-   * onMetronome(), onMute(), onSpeed(rate).
+   * Callbacks: onPlay(), onStart(), onLoop() (o ↻), onLoopRange(loop ou null) (marcado ou apagado na
+   * régua), onSeek(time), onPickSong(index), onMetronome(), onMute(), onSpeed(rate).
    */
   constructor(actions) {
     this.actions = actions;
@@ -26,8 +35,6 @@ export class PlayerBar {
       where: byId('p-where'),
       songs: byId('p-songs'),
       songList: byId('p-song-list'),
-      pickAll: byId('p-pick-all'),
-      pickAllSub: byId('p-pick-all-sub'),
       start: byId('p-start'),
       play: byId('p-play'),
       loop: byId('p-loop'),
@@ -42,20 +49,20 @@ export class PlayerBar {
       speeds: byId('p-speeds'),
     };
     this.span = { from: 0, to: 0 };
-    this.buildTrack();
+    this.time = 0;
+    this.loop = null;
+    this.loopOn = false;
+    this.ruler = new TimeRuler(
+      {
+        onSeek: (time) => actions.onSeek(time),
+        onLoop: (loop) => actions.onLoopRange(loop),
+        onPreview: (loop) => this.showBadge(loop),
+      },
+      { lens: 'above' },
+    );
+    this.ui.track.append(this.ruler.element);
     this.buildSpeeds();
     this.bind();
-  }
-
-  buildTrack() {
-    this.bar = document.createElement('div');
-    this.bar.className = 'p-track__bar';
-    this.done = document.createElement('span');
-    this.done.className = 'p-track__done';
-    this.bar.append(this.done);
-    this.head = document.createElement('span');
-    this.head.className = 'p-track__head';
-    this.ui.track.append(this.bar, this.head);
   }
 
   buildSpeeds() {
@@ -83,27 +90,12 @@ export class PlayerBar {
     ui.mute.addEventListener('click', () => actions.onMute());
     ui.song.addEventListener('click', () => this.toggleDrawer('songs'));
     ui.speed.addEventListener('click', () => this.toggleDrawer('speed'));
-    ui.pickAll.addEventListener('click', () => {
-      this.closeDrawers();
-      actions.onPickAll();
-    });
     // Fora das gavetas, um clique ou o Esc fecha as duas.
     document.addEventListener('pointerdown', (event) => {
       if (!event.target.closest('[data-drawer]')) this.closeDrawers();
     });
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') this.closeDrawers();
-    });
-    ui.track.addEventListener('pointerdown', (event) => {
-      this.dragging = true;
-      ui.track.setPointerCapture(event.pointerId);
-      actions.onSeek(this.timeAt(event.clientX));
-    });
-    ui.track.addEventListener('pointermove', (event) => {
-      if (this.dragging) actions.onSeek(this.timeAt(event.clientX));
-    });
-    ui.track.addEventListener('pointerup', () => {
-      this.dragging = false;
     });
     ui.track.addEventListener('keydown', (event) => this.key(event));
   }
@@ -120,12 +112,6 @@ export class PlayerBar {
     this.toggleDrawer('speed', false);
   }
 
-  timeAt(clientX) {
-    const box = this.ui.track.getBoundingClientRect();
-    const fraction = Math.min(1, Math.max(0, (clientX - box.left) / box.width));
-    return this.span.from + fraction * (this.span.to - this.span.from);
-  }
-
   key(event) {
     const steps = { ArrowLeft: -KEY_STEP_SECONDS, ArrowRight: KEY_STEP_SECONDS };
     let time = null;
@@ -137,27 +123,39 @@ export class PlayerBar {
     this.actions.onSeek(Math.min(this.span.to, Math.max(this.span.from, time)));
   }
 
+  /** O selo do ↻: o trecho repetindo ou, durante um arraste na régua, o que vai ficar. */
+  showBadge(preview = null) {
+    const shown = preview ?? (this.loopOn ? this.loop : null);
+    this.ui.loop.dataset.badge = shown ? loopBadge(shown) : '';
+  }
+
   /**
-   * Estado que muda pouco: modo, músicas, loop, metrônomo e velocidade. `songs`: [{ name, range }];
-   * a trilha vai da música `current` (modo 'song') ou do vídeo todo (modo 'all'). `parts`: as partes
-   * da música, [{ label, name, from, to }] em segundos; com elas, a trilha mostra as partes.
+   * Estado que muda pouco. `songs`: [{ name, range }]; `current`: a música aberta; `trechos`: a
+   * régua mostra o vídeo todo com as músicas (senão, a música aberta). `span`: a escala da régua;
+   * `dim`: fora dele, apagado (a folga). `loop`: { from, to, label } ou null; `loopOn`: repetindo.
+   * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s).
    */
-  render({ mode, songs, current, duration, loop, metronome, muted, rate, parts = [] }) {
+  render({ trechos, songs, current, span, dim, loop, loopOn, metronome, muted, rate, parts = [], marks = [] }) {
     const { ui } = this;
-    const all = mode === 'all';
     const song = songs[current];
-    this.span = all || !song?.range ? { from: 0, to: duration ?? 0 } : song.range;
+    this.span = span;
+    this.loop = loop;
+    this.loopOn = loopOn;
     const spanOf = ({ range }) => (range ? `${formatClock(range.from)}–${formatClock(range.to)}` : '');
-    ui.songText.textContent = all ? 'Vídeo todo' : song.name;
-    ui.songList.replaceChildren(...songs.map((item, index) => this.songItem(item, index, !all && index === current, spanOf(item))));
-    ui.pickAllSub.textContent = duration ? formatClock(duration) : '';
-    ui.pickAll.setAttribute('aria-pressed', String(all));
-    ui.from.textContent = formatClock(this.span.from);
-    ui.to.textContent = formatClock(this.span.to);
-    ui.start.setAttribute('aria-label', all ? 'Voltar ao início do vídeo' : `Voltar ao início de ${song.name}`);
+    ui.songText.textContent = trechos ? 'Vídeo todo' : song.name;
+    ui.songList.replaceChildren(...songs.map((item, index) => this.songItem(item, index, index === current, spanOf(item))));
+    ui.from.textContent = formatClock(span.from);
+    ui.to.textContent = formatClock(span.to);
+    ui.start.setAttribute('aria-label', trechos ? 'Voltar ao início do vídeo' : `Voltar ao início de ${song.name}`);
     ui.start.title = ui.start.getAttribute('aria-label');
-    ui.loop.setAttribute('aria-pressed', String(loop));
-    ui.loop.title = loop ? 'Repetir: no fim, volta ao início (ligado)' : 'Repetir: desligado, para no fim';
+    ui.loop.setAttribute('aria-pressed', String(loopOn));
+    ui.loop.classList.toggle('p-loop--range', loopOn && loop !== null);
+    ui.loop.title = !loop
+      ? 'Repetir a parte que está tocando. Para outro trecho, arraste na régua (Ctrl: fino).'
+      : loopOn
+        ? `Repetindo ${loop.label}: clique para parar (o trecho fica marcado na régua; duplo clique nele apaga)`
+        : `Repetir ${loop.label} de novo`;
+    this.showBadge();
     ui.metro.setAttribute('aria-pressed', String(metronome));
     if (ui.mute.getAttribute('aria-pressed') !== String(muted) || !ui.mute.firstChild) {
       ui.mute.setAttribute('aria-pressed', String(muted));
@@ -167,17 +165,24 @@ export class PlayerBar {
     ui.speedText.textContent = speedText(rate);
     ui.speed.classList.toggle('p-speed--changed', rate !== 1);
     for (const { rate: value, button } of this.speedButtons) button.setAttribute('aria-pressed', String(value === rate));
-    // Na trilha: a música (no modo música) ou todas elas, no lugar de cada uma no vídeo.
-    const shown = all ? songs.map((item, index) => ({ ...item, index })) : [{ ...song, index: current }];
-    const segments = shown.filter((item) => item.range).map((item) => this.segmentOf(item, item.index === current, spanOf(item)));
-    this.parts = all ? [] : parts;
+    // Em Trechos, as músicas como intervalos; nas outras etapas, as partes da música aberta.
+    this.parts = trechos ? [] : parts;
     this.partNow = null;
-    this.bar.replaceChildren(...(this.parts.length > 0 ? this.parts.map((part) => this.partOf(part)) : segments), this.done);
+    this.ruler.render({
+      span,
+      parts: this.parts.map(({ label, from, to }) => ({ label, from, to })),
+      loop,
+      loopOn,
+      editable: true,
+      ranges: trechos ? songs.filter((item) => item.range).map((item) => ({ label: item.name, ...item.range, current: item === song })) : [],
+      marks,
+      dim,
+    });
     ui.tags.hidden = this.parts.length === 0;
     ui.tags.replaceChildren(...this.parts.map((part) => this.tagOf(part)));
-    ui.track.setAttribute('aria-label', all ? 'Posição no vídeo' : `Posição em ${song.name}`);
-    ui.track.setAttribute('aria-valuemin', String(Math.round(this.span.from)));
-    ui.track.setAttribute('aria-valuemax', String(Math.round(this.span.to)));
+    ui.track.setAttribute('aria-label', trechos ? 'Posição no vídeo' : `Posição em ${song.name}`);
+    ui.track.setAttribute('aria-valuemin', String(Math.round(span.from)));
+    ui.track.setAttribute('aria-valuemax', String(Math.round(span.to)));
   }
 
   songItem({ name }, index, pressed, sub) {
@@ -201,19 +206,7 @@ export class PlayerBar {
     return button;
   }
 
-  /** Uma parte na trilha, na cor dela (o nome fica na etiqueta embaixo); a da agulha fica acesa (em follow). */
-  partOf({ label, name, from, to }) {
-    const width = this.span.to - this.span.from;
-    const at = (t) => (width > 0 ? ((t - this.span.from) / width) * 100 : 0);
-    const segment = document.createElement('span');
-    segment.className = `p-track__seg p-track__seg--part ${partClass(label)}`;
-    segment.style.left = `${at(from)}%`;
-    segment.style.width = `${at(to) - at(from)}%`;
-    segment.title = `${name}: ${formatClock(from)}–${formatClock(to)}`;
-    return segment;
-  }
-
-  /** A etiqueta de uma parte, embaixo da trilha, no meio do trecho dela: um clique vai ao começo. */
+  /** A etiqueta de uma parte, embaixo da régua, no meio do trecho dela: um clique vai ao começo. */
   tagOf({ label, name, from, to }) {
     const width = this.span.to - this.span.from;
     const tag = document.createElement('button');
@@ -226,36 +219,17 @@ export class PlayerBar {
     return tag;
   }
 
-  segmentOf({ name, range }, current, title) {
-    const width = this.span.to - this.span.from;
-    const at = (t) => (width > 0 ? ((t - this.span.from) / width) * 100 : 0);
-    const segment = document.createElement('span');
-    segment.className = current ? 'p-track__seg' : 'p-track__seg p-track__seg--other';
-    segment.style.left = `${at(range.from)}%`;
-    segment.style.width = `${at(range.to) - at(range.from)}%`;
-    segment.textContent = name;
-    segment.title = `${name}: ${title}`;
-    return segment;
-  }
-
-  /** A cada quadro: posição, onde está e o botão de play. */
-  follow({ time, playing, where }) {
+  /** A cada quadro: posição, onde está, o acorde da vez (`badge`, em Cifras) e o botão de play. */
+  follow({ time, playing, where, badge = null }) {
     const { ui } = this;
     this.time = time;
+    this.ruler.follow(time, badge);
     const now = this.parts?.findIndex((p) => p.from <= time && time < p.to) ?? -1;
     if (now !== this.partNow) {
-      this.bar.children[this.partNow]?.classList.remove('p-track__seg--now');
       ui.tags.children[this.partNow]?.classList.remove('p-tag--now');
-      if (now >= 0) {
-        this.bar.children[now].classList.add('p-track__seg--now');
-        ui.tags.children[now].classList.add('p-tag--now');
-      }
+      if (now >= 0) ui.tags.children[now]?.classList.add('p-tag--now');
       this.partNow = now;
     }
-    const width = this.span.to - this.span.from;
-    const percent = width > 0 ? Math.min(100, Math.max(0, ((time - this.span.from) / width) * 100)) : 0;
-    this.head.style.left = `${percent}%`;
-    this.done.style.width = `${percent}%`;
     ui.track.setAttribute('aria-valuenow', String(Math.round(time)));
     ui.track.setAttribute('aria-valuetext', formatClock(time));
     ui.where.textContent = where;

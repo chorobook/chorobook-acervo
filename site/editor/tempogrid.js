@@ -12,7 +12,7 @@ import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { Reclick } from './reclick.js';
-import { handleEdge, loopHandle, NeedleFollow, OverviewBrowse, OverviewSelect, OverviewView } from '../vendor/chorobook.js';
+import { handleEdge, rangeHandle, NeedleFollow, OverviewBrowse, OverviewSelect, OverviewView } from '../vendor/chorobook.js';
 
 /** Pixels por segundo com zoom 1×. */
 const BASE_PX_PER_SECOND = 60;
@@ -207,6 +207,11 @@ export class TempoGrid {
     this.scrub = node('div', 'tgrid__scrub', this.inner);
     this.marks = node('div', 'tgrid__marks', this.scrub);
     this.pulses = node('div', 'tgrid__pulses', this.scrub);
+    // O loop: só uma linha fina em cima da régua (ele se marca na régua do player).
+    this.loopLine = node('span', 'tgrid__loop', this.scrub);
+    this.loopLine.hidden = true;
+    this.loop = null;
+    this.loopOn = false;
     this.pulsesNote = node('span', 'tgrid__pulses-note', this.scrub, NOT_HEARD);
     this.pulsesNote.hidden = true;
     this.cells = node('div', 'tgrid__cells', this.inner);
@@ -231,7 +236,7 @@ export class TempoGrid {
     // As alças da seleção (as mesmas da linear e da extensão): só as bordas dela se puxam, para não
     // esticar o compasso vizinho sem querer.
     this.handles = ['from', 'to'].map((edge) => {
-      const handle = loopHandle(edge);
+      const handle = rangeHandle(edge);
       handle.hidden = true;
       return handle;
     });
@@ -588,6 +593,7 @@ export class TempoGrid {
     const width = `${this.x(this.view.to)}px`;
     for (const part of [this.inner, this.scrub, this.cells]) part.style.width = width;
     this.drawRuler();
+    this.drawLoop();
     this.drawPulses(showBeats ? pulses : []);
     // Refazer as células tira o campo aberto da página: o fechamento que isso dispara não conta.
     this.drawing = true;
@@ -597,6 +603,23 @@ export class TempoGrid {
     this.drawOverview(measures, statuses);
     if (this.editing !== null) this.drawEditor();
     else this.editor = null;
+  }
+
+  /** O loop ({ from, to } em segundos, ou null) como uma linha fina em cima da régua; `on`: repetindo. */
+  setLoop(loop, on) {
+    this.loop = loop;
+    this.loopOn = on;
+    this.drawLoop();
+  }
+
+  drawLoop() {
+    const { loop } = this;
+    this.loopLine.hidden = !loop || !this.view;
+    if (this.loopLine.hidden) return;
+    this.loopLine.classList.toggle('tgrid__loop--on', this.loopOn);
+    this.loopLine.style.left = `${this.x(loop.from)}px`;
+    this.loopLine.style.width = `${Math.max(2, this.x(loop.to) - this.x(loop.from))}px`;
+    this.loopLine.title = 'O trecho do loop (ele se marca na régua do player)';
   }
 
   drawRuler() {

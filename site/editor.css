@@ -1422,6 +1422,28 @@ input:focus-visible,
   gap: 8px;
 }
 
+/* O loop, onde ele só aparece (Trechos e a régua de Tempo): uma linha fina em cima */
+.vtrack__loop,
+.tgrid__loop {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--text) 35%, transparent);
+  pointer-events: none;
+}
+
+.vtrack__loop--on,
+.tgrid__loop--on {
+  background: var(--text);
+}
+
+.vtrack__loop[hidden],
+.tgrid__loop[hidden] {
+  display: none;
+}
+
 .tgrid__scrub {
   position: relative;
   border-radius: 6px;
@@ -1784,7 +1806,7 @@ input:focus-visible,
   margin-left: auto;
 }
 
-/* Player fixo embaixo, em três zonas */
+/* Player fixo embaixo: os controles numa linha e, embaixo, a régua na largura toda */
 .dock {
   position: sticky;
   bottom: 16px;
@@ -1792,11 +1814,11 @@ input:focus-visible,
 }
 
 .player {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 24px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 22px;
   align-items: center;
-  padding: 10px 12px;
+  padding: 14px 14px 8px;
   border: 1px solid var(--edge);
   border-radius: 12px;
   background: var(--panel);
@@ -1805,8 +1827,7 @@ input:focus-visible,
 
 .player__left {
   position: relative;
-  flex: 1 1 180px;
-  min-width: 160px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1837,23 +1858,14 @@ input:focus-visible,
   text-overflow: ellipsis;
 }
 
-.player__center {
-  flex: 3 1 440px;
-  min-width: 280px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
 .player__buttons {
   display: flex;
-  gap: 20px;
+  gap: 10px;
   align-items: center;
 }
 
 .p-track-row {
-  align-self: stretch;
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: auto 1fr auto;
   column-gap: 10px;
@@ -1906,53 +1918,42 @@ input:focus-visible,
 }
 
 .p-track {
-  position: relative;
-  flex: 1;
   min-width: 0;
-  height: 28px;
-  cursor: pointer;
-  touch-action: none;
 }
 
-.p-track__bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 5px;
-  height: 18px;
-  border-radius: 6px;
-  background: var(--raised);
-  overflow: hidden;
+/* Na largura toda, a régua fica mais alta (cabem as partes, as batidas e a agulha com folga) */
+.p-track .cby-ruler__track {
+  height: 40px;
 }
 
-.p-track__seg {
+#p-loop {
+  position: relative;
+}
+
+/* O ↻ repetindo um trecho: preenchido, com o selo do tempo ("0:33–0:47") */
+.round.p-loop--range {
+  position: relative;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+  box-shadow: 0 0 0 3px rgb(224 164 88 / 0.28);
+}
+
+#p-loop[data-badge]:not([data-badge=''])::after {
+  content: attr(data-badge);
   position: absolute;
-  top: 0;
-  bottom: 0;
-  padding-left: 5px;
-  border-left: 2px solid var(--panel);
-  background: rgb(224 164 88 / 0.35);
-  color: var(--text);
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--ground);
   font-size: 10px;
   font-weight: 700;
-  line-height: 18px;
-  overflow: hidden;
+  line-height: 15px;
   white-space: nowrap;
-}
-
-.p-track__seg--part {
-  background: color-mix(in srgb, var(--part) 35%, transparent);
-  color: var(--part);
-}
-
-.p-track__seg--part.p-track__seg--now {
-  background: var(--part);
-  color: var(--ground);
-}
-
-.p-track__seg--other {
-  background: rgb(245 239 230 / 0.12);
-  color: var(--soft);
+  z-index: 2;
 }
 
 .drawer__list {
@@ -1960,29 +1961,7 @@ input:focus-visible,
   flex-direction: column;
 }
 
-.p-track__done {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  background: rgb(245 239 230 / 0.1);
-  pointer-events: none;
-}
-
-.p-track__head {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  margin-left: -1.5px;
-  border-radius: 2px;
-  background: var(--text);
-  box-shadow: 0 0 6px rgb(0 0 0 / 0.7);
-  pointer-events: none;
-}
-
 .player__right {
-  flex: 1 1 180px;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -2199,7 +2178,7 @@ input:focus-visible,
 }
 
 #chord-strip .cby-outline--sel {
-  --cby-loop: var(--info);
+  --cby-range: var(--info);
 }
 
 #chord-strip .cby-m__slot--editing {
@@ -2306,21 +2285,6 @@ input:focus-visible,
 }
 
 
-
-.rsheet__head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-  margin-bottom: 8px;
-}
-
-/* A grade em leitura vem do vendor (reading.css), a mesma da extensão; aqui, a altura e a largura:
-   mesmo com a largura total, a grade fica do tamanho de antes (8 compassos por linha), à esquerda. */
-#r-sheet {
-  --cby-sheet-height: 460px;
-  max-width: 1132px;
-}
 
 .rissues {
   display: flex;
@@ -3100,8 +3064,8 @@ input:focus-visible,
   margin: 0 0 8px;
   padding: 6px 2px 7px;
   background: transparent;
-  --cby-loop: var(--info);
-  --cby-loop-soft: color-mix(in srgb, var(--info) 55%, transparent);
+  --cby-range: var(--info);
+  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
 }
 
 .tgrid__overview .cby-ov__label--none {
@@ -3136,7 +3100,7 @@ input:focus-visible,
   background: color-mix(in srgb, var(--cby-part) 50%, transparent);
 }
 
-.tgrid__overview.cby-ov--loop .cby-ov__m:not(.cby-ov__m--loop) {
+.tgrid__overview.cby-ov--range .cby-ov__m:not(.cby-ov__m--range) {
   opacity: 0.7;
 }
 
@@ -3144,7 +3108,7 @@ input:focus-visible,
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 2px, transparent 2px 4px);
 }
 
-.tgrid__overview .cby-ov__m--loop:not([data-tone='free']) {
+.tgrid__overview .cby-ov__m--range:not([data-tone='free']) {
   background: color-mix(in srgb, var(--cby-part, var(--info)) 85%, transparent);
 }
 
@@ -3160,7 +3124,7 @@ input:focus-visible,
 /* As alças da seleção na grade (as da linear): no meio da borda da ponta, em azul; só elas puxam a
    borda (sem o contorno nem o achatamento da linear: aqui a largura é a duração do compasso) */
 .tgrid__cells {
-  --cby-loop: var(--info);
+  --cby-range: var(--info);
   --cby-ground: var(--ground);
 }
 
@@ -3172,8 +3136,8 @@ input:focus-visible,
 
 /* Cifras: a seleção também na visão geral (arrastar nela seleciona), no azul da seleção */
 [data-panel="cifras"] .cby-ov {
-  --cby-loop: var(--info);
-  --cby-loop-soft: color-mix(in srgb, var(--info) 55%, transparent);
+  --cby-range: var(--info);
+  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
 }
 
 /* Importar, com a cifra começada: uma linha que abre o importador no mesmo lugar, no topo das Cifras */

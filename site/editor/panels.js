@@ -56,6 +56,7 @@ export class Panels {
   open(name, open = true) {
     if (!open) return;
     this.current = name;
+    this.onOpen?.(name);
     for (const [key, panel] of this.panels) {
       panel.section.hidden = key !== name;
       panel.body.hidden = key !== name;
