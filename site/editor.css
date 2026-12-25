@@ -2392,21 +2392,34 @@ input:focus-visible,
   margin: 0;
 }
 
-/* Sugestões para os dados vazios: cada uma com "Usar", e "Usar todas". */
-.rsuggest {
+/* Sugestão para um dado vazio, embaixo do campo dele, com "Usar". */
+.rhint {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  align-items: center;
-  padding: 8px 10px;
-  border: 1px dashed var(--edge);
-  border-radius: 8px;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  color: var(--soft);
 }
 
-.rsuggest__item {
-  display: inline-flex;
-  gap: 8px;
+.rhint__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
   align-items: center;
+}
+
+.rhint__item strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.rhint__item .btn {
+  margin-left: 2px;
+}
+
+/* Quando há várias sugestões certas, um botão para usar todas. */
+.rsuggest {
+  display: flex;
 }
 
 .rmeta .field[aria-invalid='true'] {
@@ -3091,4 +3104,13 @@ input:focus-visible,
 
 .disclosure[hidden] {
   display: none;
+}
+
+.cimport__row .rhint {
+  max-width: 240px;
+}
+
+/* Os campos da linha alinhados por cima: a sugestão embaixo de um não empurra os outros. */
+.rmeta .cimport__row {
+  align-items: flex-start;
 }
