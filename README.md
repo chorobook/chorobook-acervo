@@ -8,6 +8,10 @@ Transcrições de choro sincronizadas com vídeos do YouTube, feitas no editor d
 
 No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/chorobook/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/chorobook/chorobook-acervo/issues/new?template=correcao.yml). Problemas e sugestões sobre a extensão, o editor ou o site vão pelo formulário [sugerir ou relatar um problema](https://github.com/chorobook/chorobook-acervo/issues/new?template=problema.yml), que a extensão abre já com a versão preenchida. Quem usa git pode abrir um pull request direto. Sem conta no GitHub, o arquivo pode ir por e-mail para chorobook.contact@gmail.com.
 
+## Licença
+
+As transcrições (`charts/`) estão sob a licença [Creative Commons Atribuição-CompartilhaIgual 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br) (CC BY-SA 4.0): dá para usar, copiar e adaptar, inclusive para fins comerciais, dando o crédito de quem transcreveu e compartilhando as adaptações na mesma licença. Quem envia também autoriza o ChoroBook a usar a transcrição nos seus aplicativos e materiais, inclusive pagos, sempre com o crédito. A licença cobre o trabalho de transcrever, não a composição nem a gravação. Detalhes em [Licença e termos](https://chorobook.github.io/chorobook-acervo/termos.html).
+
 ## Para quem mantém
 
 Ninguém publica sozinho: o envio vira uma issue, e só quem tem permissão de escrita põe o arquivo na `main`.
