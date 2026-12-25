@@ -17,7 +17,7 @@ import { chartChanges, changesText } from './changes.mjs';
 import { checkChart } from './charts.mjs';
 import { creditText } from './vendor/chart.mjs';
 
-export const SITE = 'https://ricardo-kowalski.github.io/chorobook-acervo';
+export const SITE = 'https://chorobook.github.io/chorobook-acervo';
 export const LABEL = 'envio';
 export const FIRST_LABEL = 'primeiro envio';
 /** Envios abertos por conta, contando o novo. */
