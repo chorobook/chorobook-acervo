@@ -37,6 +37,8 @@ export class Player {
     this.time = 0;
     /** Quando chegou o último `time` (performance.now()), para estimar a posição entre avisos. */
     this.timeAt = null;
+    /** Pulo pedido antes do primeiro play, para refazer quando o vídeo começar (veja `goTo`). */
+    this.pendingSeek = null;
     this.duration = null;
     this.author = '';
     this.title = '';
@@ -67,11 +69,32 @@ export class Player {
 
   /** Leva a agulha a `seconds`. Num vídeo que ainda não tocou, seekTo dá play: pausa de novo. */
   seek(seconds) {
+    this.goTo(seconds);
+    if (NOT_STARTED.has(this.state)) this.pause();
+  }
+
+  /**
+   * Pede ao player para ir a `seconds`. Num vídeo que ainda não começou, o player esquece o pulo
+   * quando recebe o play logo depois e começa do 0:00 (com um rascunho, o play pula para o início da
+   * música, e o vídeo tocava a introdução inteira antes). Por isso o pulo fica guardado e é refeito
+   * quando o vídeo começa a tocar. `optimistic`: a agulha já vai para lá, antes do aviso do player
+   * (quem espera o player chegar, como `cue`, não usa).
+   */
+  goTo(seconds, { optimistic = true } = {}) {
     this.command('seekTo', [seconds, true]);
-    // A agulha já vai para lá; o aviso do player confirma depois.
+    if (NOT_STARTED.has(this.state)) this.pendingSeek = seconds;
+    if (!optimistic) return;
     this.time = seconds;
     this.timeAt = performance.now();
-    if (NOT_STARTED.has(this.state)) this.pause();
+  }
+
+  /** O vídeo começou a tocar: refaz o pulo pedido antes, se o player o esqueceu. */
+  resumePendingSeek() {
+    if (this.pendingSeek === null || this.state !== PLAYING) return;
+    const target = this.pendingSeek;
+    this.pendingSeek = null;
+    // A posição fica a do aviso: quem espera o player chegar (`cue`) confere pelo próximo.
+    if (Math.abs(this.time - target) > CUE_SLACK_SECONDS) this.command('seekTo', [target, true]);
   }
 
   setRate(rate) {
@@ -130,6 +153,7 @@ export class Player {
     } else if (data?.event !== 'onReady') {
       return true;
     }
+    this.resumePendingSeek();
     this.onChange(this);
     return true;
   }
@@ -143,7 +167,7 @@ export class Player {
     const there = () => this.state === PLAYING && this.time >= seconds - CUE_SLACK_SECONDS;
     const wasMuted = this.muted;
     this.command('mute');
-    this.command('seekTo', [seconds, true]);
+    this.goTo(seconds, { optimistic: false });
     this.play();
     const started = Date.now();
     while (!there() && Date.now() - started < timeout) await wait(100);
