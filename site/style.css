@@ -645,6 +645,61 @@ input::placeholder {
   text-align: right;
 }
 
+/* Em moderação: um selo na linha da música (correção a caminho) e, embaixo da lista, os vídeos que
+   ainda não estão no acervo mas já foram enviados. */
+.badge-moderation {
+  display: inline-block;
+  margin: 4px 0 2px;
+  padding: 1px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--soft);
+  text-decoration: none;
+}
+
+a.badge-moderation:hover {
+  color: var(--needle-text);
+}
+
+.moderation {
+  margin-top: 28px;
+}
+
+.moderation__title {
+  margin: 0;
+  font-size: 18px;
+}
+
+.moderation__text {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.moderation__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moderation__list li {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.moderation__list a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.moderation__when {
+  margin-left: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
 .pager {
   display: flex;
   flex-wrap: wrap;

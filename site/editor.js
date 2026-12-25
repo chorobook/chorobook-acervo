@@ -46,6 +46,7 @@ import { looksLikeVideoTitle, readVideoTitle } from './editor/videotitle.js';
 import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf } from './editor/review.js';
 import { listText, namesFromText, performersFromText, performersText } from './editor/performers.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
+import { loadModeration, pendingFor, pendingNote } from './moderation.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
 import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
@@ -153,6 +154,9 @@ const ui = {
   compute: byId('compute'),
   computeText: byId('compute-text'),
   importButton: byId('import'),
+  pending: byId('pending'),
+  pendingText: byId('pending-text'),
+  pendingLink: byId('pending-link'),
   importText: byId('import-text'),
   tConcludeNote: byId('t-conclude-note'),
   noAcervo: byId('no-acervo'),
@@ -530,6 +534,7 @@ function open(videoId, envio = null, { correct = false } = {}) {
   else window.history.pushState(null, '', url);
   if (envio && !draft) fetchEnvio();
   checkAcervo(videoId, { correct: correct && !envio });
+  checkModeration(videoId, envio);
   render();
   openCurrentStep();
 }
@@ -587,6 +592,16 @@ function downloadEnvio() {
 }
 
 ui.envioLeave.addEventListener('click', () => open(doc.videoId));
+
+/** Avisa se o vídeo já tem um envio esperando moderação (fora o que está sendo avaliado, `envio`). */
+async function checkModeration(videoId, envio) {
+  ui.pending.hidden = true;
+  const entries = pendingFor(await loadModeration(), videoId, envio);
+  if (doc?.videoId !== videoId || entries.length === 0) return;
+  ui.pendingText.textContent = pendingNote(entries);
+  ui.pendingLink.href = `${ISSUES_URL}/${entries[0].issue}`;
+  ui.pending.hidden = false;
+}
 
 async function checkAcervo(videoId, { correct = false } = {}) {
   acervoEntry = null;

@@ -5,6 +5,7 @@ import { buildFeatured } from './featured.js';
 import { buildNews } from './news.js';
 import { lettersOf, namesText, pageOf, select, songName, valuesOf } from './search.js';
 import { creditText } from './vendor/chorobook.js';
+import { dateText, ISSUES_URL, loadModeration } from './moderation.js';
 
 /** Músicas por página da lista. */
 const PER_PAGE = 25;
@@ -16,6 +17,8 @@ const fields = { query: byId('query'), key: byId('key'), time: byId('time'), ord
 const status = byId('status');
 const list = byId('list');
 let charts = [];
+/** Os envios esperando moderação (moderacao.json). */
+let pending = [];
 let letter = '';
 let page = 1;
 
@@ -69,6 +72,12 @@ function row(chart) {
   const credit = creditText({ transcriber: chart.transcriber, revisers: chart.revisers ?? [] });
   const details = [chart.artist, credit && `${credit}, ${date}`].filter(Boolean).join(' · ');
   name.append(el('span', 'songs__detail', details));
+  const fix = pending.find((item) => item.videoId === chart.videoId);
+  if (fix) {
+    const badge = issueLink(fix, 'badge-moderation', 'correção em moderação');
+    badge.title = `Envio nº ${fix.issue}${fix.openedAt ? `, de ${dateText(fix.openedAt)}` : ''}: esperando a moderação`;
+    name.querySelector('.songs__name').after(badge);
+  }
   const play = videoLink(chart, 'button button--dark button--small', 'Tocar');
   play.prepend(playIcon(12));
   play.setAttribute('aria-label', `Tocar ${songName(chart.title)} no YouTube`);
@@ -77,6 +86,30 @@ function row(chart) {
   playCell.append(play);
   tr.append(name, cell(namesText(chart.composers)), cell(chart.key, 'songs__key'), cell(chart.timeSignature), playCell);
   return tr;
+}
+
+/** Link para a issue do envio, numa aba nova. */
+function issueLink(item, className, text) {
+  const link = el('a', className, text);
+  link.href = ISSUES_URL + item.issue;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  return link;
+}
+
+/** Embaixo da lista: os vídeos enviados que ainda não estão no acervo. */
+function renderModeration() {
+  const published = new Set(charts.map((chart) => chart.videoId));
+  const fresh = pending.filter((item) => !published.has(item.videoId));
+  byId('moderacao').hidden = fresh.length === 0;
+  byId('moderacao-list').replaceChildren(
+    ...fresh.map((item) => {
+      const li = el('li');
+      li.append(issueLink(item, '', item.title || `Envio nº ${item.issue}`));
+      li.append(el('span', 'moderation__when', `envio nº ${item.issue}${item.openedAt ? `, de ${dateText(item.openedAt)}` : ''}`));
+      return li;
+    }),
+  );
 }
 
 function renderLetters() {
@@ -224,6 +257,14 @@ async function init() {
   byId('prev').addEventListener('click', () => turn(-1));
   byId('next').addEventListener('click', () => turn(1));
   render();
+  // A marca de moderação chega depois da lista: sem ela, a lista já está completa.
+  loadModeration()
+    .then((items) => {
+      pending = items;
+      render();
+      renderModeration();
+    })
+    .catch(console.error);
   showFeatured().catch(console.error);
   showNews().catch(console.error);
 }
