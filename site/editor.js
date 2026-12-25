@@ -2276,8 +2276,10 @@ function suggestionsFor(current) {
   const title = read?.title && read.title !== current.title ? read.title : '';
   return [
     title && { text: `Nome (sem o resto do título do vídeo): ${title}`, apply: () => ({ song: { title } }) },
-    // Um título com homônimos sugere cada obra; a pessoa escolhe a do vídeo.
-    ...(composers ?? []).map((names) => ({ text: `Compositores (pelo título): ${names.join(' e ')}`, apply: () => ({ song: { composers: names } }) })),
+    // Um título com homônimos sugere cada obra; a pessoa escolhe a do vídeo (o "Usar todas" pula).
+    ...(composers ?? []).map((names) => (composers.length > 1
+      ? { text: `Compositores (uma das obras com esse nome): ${names.join(' e ')}`, choice: true, apply: () => ({ song: { composers: names } }) }
+      : { text: `Compositores (pelo título): ${names.join(' e ')}`, apply: () => ({ song: { composers: names } }) })),
     key && { text: `Tom (pela cifra): ${key}`, apply: () => ({ song: { key } }) },
     artist && { text: `Quem toca (canal do vídeo): ${artist}`, apply: () => ({ song: { artist } }) },
     transcriber && { text: `Quem transcreveu: ${transcriber}`, apply: () => ({ transcriber }) },
@@ -2289,6 +2291,7 @@ function renderSuggestions(current) {
   const items = suggestionsFor(current);
   ui.rSuggest.hidden = items.length === 0;
   if (items.length === 0) return;
+  const sure = items.filter((item) => !item.choice);
   const use = (list, text) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small', textContent: text });
     button.addEventListener('click', () => applySuggestions(list));
@@ -2301,7 +2304,7 @@ function renderSuggestions(current) {
       row.append(item.text, use([item], 'Usar'));
       return row;
     }),
-    ...(items.length > 1 ? [use(items, 'Usar todas')] : []),
+    ...(sure.length > 1 ? [use(sure, 'Usar todas')] : []),
   );
 }
 
