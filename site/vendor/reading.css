@@ -11,10 +11,12 @@
   --cby-soft: #d9cfc0;
   --cby-muted: #a59c8f;
   --cby-accent: #e0a458;
-  /* O loop (e o contorno, as alças e a visão geral) é branco; enquanto o trecho está sendo
-     escolhido, um branco mais fraco */
+  /* Um trecho de compassos (o contorno, as alças e a visão geral): branco; enquanto está sendo
+     escolhido, um branco mais fraco. O editor troca pela cor da seleção. */
+  --cby-range: var(--cby-text);
+  --cby-range-soft: color-mix(in srgb, var(--cby-range) 55%, var(--cby-ground));
+  /* O loop, um trecho de tempo na régua (timeruler.ts) */
   --cby-loop: var(--cby-text);
-  --cby-loop-soft: color-mix(in srgb, var(--cby-loop) 55%, var(--cby-ground));
 }
 
 /* A fonte das cifras, a do app (MuseJazzText, licença OFL em fonts/). O caminho é o do acervo
@@ -810,16 +812,16 @@
   background: color-mix(in srgb, var(--cby-part, var(--cby-muted)) 60%, transparent);
 }
 
-.cby-ov--loop .cby-ov__m:not(.cby-ov__m--loop) {
+.cby-ov--range .cby-ov__m:not(.cby-ov__m--range) {
   opacity: 0.45;
 }
 
-.cby-ov .cby-ov__m--loop {
-  background: var(--cby-loop);
+.cby-ov .cby-ov__m--range {
+  background: var(--cby-range);
 }
 
 .cby-ov .cby-ov__m--drag {
-  background: var(--cby-loop-soft);
+  background: var(--cby-range-soft);
 }
 
 /* Tom por compasso (OverviewView.setTones): quem usa dá a cor pondo --cby-part no data-tone, e as
@@ -844,9 +846,9 @@
   position: absolute;
   bottom: 3px;
   height: 22px;
-  border: 1.5px solid color-mix(in srgb, var(--cby-loop) 65%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--cby-range) 65%, transparent);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--cby-loop) 6%, transparent);
+  background: color-mix(in srgb, var(--cby-range) 6%, transparent);
   pointer-events: none;
   box-sizing: border-box;
 }
@@ -867,11 +869,11 @@
   height: 3px;
   margin-left: -9px;
   border-radius: 2px;
-  background: color-mix(in srgb, var(--cby-loop) 65%, transparent);
+  background: color-mix(in srgb, var(--cby-range) 65%, transparent);
 }
 
 .cby-ov__grip:hover::after {
-  background: var(--cby-loop);
+  background: var(--cby-range);
 }
 
 .cby-ov__tip {
@@ -912,7 +914,7 @@
 .cby-outline__box {
   position: absolute;
   box-sizing: border-box;
-  border: 3px solid var(--cby-loop);
+  border: 3px solid var(--cby-range);
   border-radius: 6px;
 }
 
@@ -943,7 +945,7 @@
   width: 10px;
   height: 24px;
   border-radius: 4px;
-  background: var(--cby-loop);
+  background: var(--cby-range);
   box-shadow: 0 0 0 2px var(--cby-ground);
   cursor: ew-resize;
   box-sizing: border-box;
@@ -972,7 +974,7 @@
 /* Enquanto o trecho está sendo escolhido, no mesmo branco mais fraco */
 .cby-ov--drag .cby-handle,
 .cby-outline--drag .cby-handle {
-  background: var(--cby-loop-soft);
+  background: var(--cby-range-soft);
 }
 
 /* No contorno (linear e grade): centrada em cima da linha (left e top vêm do outline.ts) */
@@ -1080,4 +1082,268 @@
   color: var(--cby-muted);
   font: 500 9px/1.2 Roboto, Arial, sans-serif;
   white-space: nowrap;
+}
+
+/* A régua de tempo (timeruler.ts): o vídeo inteiro numa escala fixa. Em cima, as marcas com o tempo;
+   embaixo, uma faixa fina com as partes; a agulha em âmbar; o loop é um trecho claro com alças
+   (editável) ou só uma linha fina em cima (onde ele não se marca). Puxando uma alça ou marcando,
+   uma lupa de 4 s aparece em cima. */
+.cby-ruler {
+  position: relative;
+  user-select: none;
+}
+
+.cby-ruler__track {
+  position: relative;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--cby-inset);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.cby-ruler--edit .cby-ruler__track {
+  overflow: visible;
+  cursor: crosshair;
+}
+
+.cby-ruler__ticks,
+.cby-ruler__parts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cby-ruler__tick {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 4px;
+  background: color-mix(in srgb, var(--cby-muted) 45%, transparent);
+}
+
+.cby-ruler__tick--major {
+  height: 7px;
+  background: color-mix(in srgb, var(--cby-muted) 80%, transparent);
+}
+
+.cby-ruler__label {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  color: var(--cby-muted);
+  font: 10.5px/1 Roboto, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cby-ruler__part {
+  position: absolute;
+  bottom: 0;
+  height: 5px;
+  border-left: 1px solid var(--cby-inset);
+  background: color-mix(in srgb, var(--cby-part, var(--cby-muted)) 70%, transparent);
+  box-sizing: border-box;
+}
+
+.cby-ruler__ranges,
+.cby-ruler__marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Intervalos com nome (as músicas do vídeo): um contorno com o nome; o atual aceso */
+.cby-ruler__range {
+  position: absolute;
+  top: 11px;
+  bottom: 7px;
+  overflow: hidden;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--cby-accent) 35%, transparent);
+  border-radius: 3px;
+  color: color-mix(in srgb, var(--cby-accent) 60%, transparent);
+  font: 600 10px/10px Roboto, Arial, sans-serif;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.cby-ruler__range--current {
+  border-color: var(--cby-accent);
+  color: var(--cby-accent);
+}
+
+/* Marcas finas (as batidas da grade), embaixo, sobre a faixa das partes */
+.cby-ruler__mark {
+  position: absolute;
+  bottom: 5px;
+  width: 1px;
+  height: 5px;
+  background: color-mix(in srgb, var(--cby-soft) 55%, transparent);
+}
+
+/* A folga fora da música aberta: apagada */
+.cby-ruler__dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: color-mix(in srgb, var(--cby-ground) 65%, transparent);
+  pointer-events: none;
+}
+
+.cby-ruler__dim[hidden],
+.cby-ruler__badge[hidden] {
+  display: none;
+}
+
+/* A etiqueta junto à agulha (o acorde da vez) */
+.cby-ruler__badge {
+  position: absolute;
+  top: 11px;
+  z-index: 2;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cby-ground) 85%, transparent);
+  color: var(--cby-text);
+  font: 700 11px/14px Roboto, Arial, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cby-ruler__needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--cby-accent);
+  pointer-events: none;
+}
+
+/* O loop onde ele não se marca: uma linha fina em cima */
+.cby-ruler__loop {
+  position: absolute;
+  top: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--cby-loop) 35%, transparent);
+  pointer-events: none;
+}
+
+.cby-ruler__loop.cby-ruler__loop--on {
+  background: var(--cby-loop);
+}
+
+.cby-ruler__loop[hidden] {
+  display: none;
+}
+
+.cby-ruler__loop .cby-handle {
+  display: none;
+}
+
+/* Onde ele se marca: o trecho inteiro, com as alças nas pontas; desligado, apagado */
+.cby-ruler--edit .cby-ruler__loop {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  border: 1.5px solid color-mix(in srgb, var(--cby-loop) 35%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cby-loop) 5%, transparent);
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+
+.cby-ruler--edit .cby-ruler__loop--on {
+  border-color: var(--cby-loop);
+  background: color-mix(in srgb, var(--cby-loop) 16%, transparent);
+}
+
+.cby-ruler--edit .cby-ruler__loop--drag {
+  border-style: dashed;
+}
+
+.cby-ruler--edit .cby-ruler__loop .cby-handle {
+  display: grid;
+  top: 50%;
+  height: 22px;
+  background: var(--cby-loop);
+  cursor: ew-resize;
+}
+
+.cby-ruler--edit .cby-ruler__loop:not(.cby-ruler__loop--on) .cby-handle {
+  background: color-mix(in srgb, var(--cby-loop) 45%, var(--cby-ground));
+}
+
+.cby-ruler__loop .cby-handle--from {
+  left: 0;
+  transform: translate(-50%, -50%);
+}
+
+.cby-ruler__loop .cby-handle--to {
+  left: 100%;
+  transform: translate(-50%, -50%);
+}
+
+.cby-ruler--dragging,
+.cby-ruler--dragging * {
+  cursor: ew-resize;
+}
+
+/* A lupa: 4 s em volta da ponta, com décimos de segundo */
+.cby-ruler__lens {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 6;
+  width: min(340px, 70%);
+  padding: 4px 4px 3px;
+  border: 1px solid var(--cby-edge);
+  border-radius: 8px;
+  background: var(--cby-ground);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.cby-ruler--lens-below .cby-ruler__lens {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
+
+.cby-ruler__lens[hidden] {
+  display: none;
+}
+
+.cby-ruler__lens-track {
+  position: relative;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--cby-inset);
+}
+
+.cby-ruler__lens-loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--cby-loop) 16%, transparent);
+}
+
+.cby-ruler__lens-center {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed var(--cby-loop);
+}
+
+.cby-ruler__lens-time {
+  display: block;
+  margin-top: 2px;
+  color: var(--cby-text);
+  font: 600 11px/1.2 Roboto, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }

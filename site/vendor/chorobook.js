@@ -875,6 +875,13 @@ function partSpans(parts, measureCount2) {
     };
   });
 }
+function spanIndexAt(measure, spans) {
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const span = spans[i];
+    if (span.start <= measure) return measure < span.end ? i : -1;
+  }
+  return -1;
+}
 function spanName(span) {
   return span.occurrence > 1 ? `${span.label} (${span.occurrence}ª)` : span.label;
 }
@@ -6256,7 +6263,7 @@ var LinearView = class {
   visibleRange() {
     return this.strip.visibleRange();
   }
-  /** Onde ficam os compassos (o contorno do loop é desenhado aqui e anda junto com eles). */
+  /** Onde ficam os compassos (o contorno de um trecho é desenhado aqui e anda junto com eles). */
   get measuresElement() {
     return this.strip.measures;
   }
@@ -6367,7 +6374,7 @@ function extendRange(current, measure) {
 }
 
 // src/reading/handle.ts
-function loopHandle(edge, parent) {
+function rangeHandle(edge, parent) {
   const handle = el("span", `cby-handle cby-handle--${edge}`, void 0, parent);
   handle.dataset.edge = edge;
   handle.title = edge === "from" ? "Puxe para mudar o primeiro compasso" : "Puxe para mudar o último compasso";
@@ -6403,7 +6410,7 @@ var OverviewView = class {
     this.grip = el("span", "cby-ov__grip", void 0, this.element);
     this.grip.title = "Arraste para ver outro trecho na faixa";
     this.needle = el("span", "cby-ov__needle", void 0, this.element);
-    this.handles = ["from", "to"].map((edge) => loopHandle(edge, this.element));
+    this.handles = ["from", "to"].map((edge) => rangeHandle(edge, this.element));
     this.tip = el("span", "cby-ov__tip", void 0, this.element);
     for (const node2 of [this.window, this.grip, this.needle, this.tip, ...this.handles]) node2.hidden = true;
     this.element.addEventListener("click", (event) => {
@@ -6513,7 +6520,7 @@ var OverviewView = class {
     this.placeNeedle();
   }
   /**
-   * O trecho do loop, em branco e com as alças. `moving`: a ponta que está sendo arrastada (aqui, na
+   * O trecho de compassos, em branco e com as alças. `moving`: a ponta que está sendo arrastada (aqui, na
    * linear ou na grade); com ela, a etiqueta mostra o trecho ("compassos 33–36") em cima dessa ponta.
    */
   setRange(range, dragging, moving = null) {
@@ -6548,14 +6555,14 @@ var OverviewView = class {
     for (const { cell, node: node2 } of this.cells) {
       const inside = range !== null && cell.to >= range.from && cell.from <= range.to;
       node2.classList.toggle("cby-ov__m--played", measure !== null && cell.to < measure);
-      node2.classList.toggle("cby-ov__m--loop", inside);
+      node2.classList.toggle("cby-ov__m--range", inside);
       node2.classList.toggle("cby-ov__m--drag", inside && dragging);
     }
     for (const { node: node2, start, end, tag } of this.segments) {
       node2.classList.toggle("cby-ov__segment--active", measure !== null && measure >= start && measure < end);
       if (tag) fillTag(tag, tagFill(measure === null ? null : measure + 1, start, end));
     }
-    this.element.classList.toggle("cby-ov--loop", range !== null);
+    this.element.classList.toggle("cby-ov--range", range !== null);
     this.element.classList.toggle("cby-ov--drag", dragging);
   }
   place() {
@@ -6612,7 +6619,7 @@ var RangeOutline = class {
     this.element.hidden = true;
   }
   element = el("div", "cby-outline");
-  handles = [loopHandle("from"), loopHandle("to")];
+  handles = [rangeHandle("from"), rangeHandle("to")];
   /** Desenha os pedaços dentro de `container` (que pode ter sido redesenhado); vazio esconde. */
   show(container, boxes, dragging) {
     if (this.element.parentElement !== container) container.append(this.element);
@@ -6740,6 +6747,289 @@ var OverviewSelect = class {
   }
 };
 var rangeOf = (d) => ({ from: Math.min(d.anchor, d.to), to: Math.max(d.anchor, d.to) });
+
+// src/chart/loop.ts
+var MIN_LOOP_S = 0.2;
+var LOOP_FALLBACK_MEASURES = 4;
+var END_SLACK_S = 0.75;
+var START_SLACK_S = 0.5;
+var ON_MEASURE_S = 0.04;
+function partLoop(measure, spans, count, grid) {
+  if (count <= 0) return null;
+  const at = Math.min(Math.max(measure ?? 0, 0), count - 1);
+  const span = spans[spanIndexAt(at, spans)];
+  const [first, last] = span && span.end > span.start ? [span.start, Math.min(span.end, count) - 1] : [at, Math.min(at + LOOP_FALLBACK_MEASURES, count) - 1];
+  const from = timeOfMeasure2(first, grid);
+  const to = timeOfMeasure2(last + 1, grid);
+  return from === null || to === null || to <= from ? null : { from, to };
+}
+function loopBetween(a, b, span) {
+  const clamp = (t) => Math.min(Math.max(t, span.from), span.to);
+  const from = clamp(Math.min(a, b));
+  const to = clamp(Math.max(a, b));
+  return to - from >= MIN_LOOP_S ? { from, to } : null;
+}
+function loopStep(time, loop) {
+  if (time >= loop.to && time < loop.to + END_SLACK_S) return "wrap";
+  if (time < loop.from - START_SLACK_S || time >= loop.to) return "leave";
+  return "stay";
+}
+var inLoop = (time, loop) => time >= loop.from - START_SLACK_S && time < loop.to;
+function loopMeasure(loop, grid, count) {
+  for (let m = 0; m < count; m++) {
+    const start = timeOfMeasure2(m, grid);
+    if (start === null) continue;
+    if (Math.abs(start - loop.from) <= ON_MEASURE_S) return m;
+    if (start > loop.from) break;
+  }
+  return null;
+}
+function clockText(seconds, decimals = 1) {
+  const total = Math.max(0, seconds);
+  const minutes = Math.floor(total / 60);
+  const rest = total - minutes * 60;
+  return `${minutes}:${rest.toFixed(decimals).padStart(decimals > 0 ? 3 + decimals : 2, "0").replace(".", ",")}`;
+}
+function loopLabel(loop, spans, grid) {
+  const near = (a, b) => a !== null && Math.abs(a - b) <= ON_MEASURE_S;
+  const span = spans.find((s) => near(timeOfMeasure2(s.start, grid), loop.from) && near(timeOfMeasure2(s.end, grid), loop.to));
+  if (span) return `a parte ${spanName(span)}`;
+  return `${clockText(loop.from)}–${clockText(loop.to)}`;
+}
+
+// src/reading/timeruler.ts
+var TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
+var TICK_MIN_PX = 64;
+var LENS_SECONDS = 4;
+var FINE_FACTOR = 10;
+var DRAG_PX = 3;
+var TimeRuler = class {
+  constructor(handlers, options = {}) {
+    this.handlers = handlers;
+    this.element.classList.toggle("cby-ruler--lens-below", options.lens === "below");
+    this.lens.hidden = true;
+    this.loop.hidden = true;
+    this.badge.hidden = true;
+    for (const edge of ["from", "to"]) {
+      rangeHandle(edge, this.loop).title = edge === "from" ? "Puxe para mudar o começo (Ctrl: fino)" : "Puxe para mudar o fim (Ctrl: fino)";
+    }
+    this.track.addEventListener("pointerdown", (event) => this.down(event));
+    this.track.addEventListener("pointermove", (event) => this.move(event));
+    this.track.addEventListener("pointerup", () => this.up(true));
+    this.track.addEventListener("pointercancel", () => this.up(false));
+    this.track.addEventListener("dblclick", (event) => this.dblclick(event));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && this.drag?.moved) {
+        event.stopPropagation();
+        this.up(false);
+      }
+    }, true);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.drawTicks()).observe(this.track);
+  }
+  element = el("div", "cby-ruler");
+  lens = el("div", "cby-ruler__lens", void 0, this.element);
+  lensTrack = el("div", "cby-ruler__lens-track", void 0, this.lens);
+  lensTime = el("span", "cby-ruler__lens-time", void 0, this.lens);
+  track = el("div", "cby-ruler__track", void 0, this.element);
+  ticks = el("div", "cby-ruler__ticks", void 0, this.track);
+  dimBefore = el("div", "cby-ruler__dim", void 0, this.track);
+  dimAfter = el("div", "cby-ruler__dim", void 0, this.track);
+  ranges = el("div", "cby-ruler__ranges", void 0, this.track);
+  marks = el("div", "cby-ruler__marks", void 0, this.track);
+  parts = el("div", "cby-ruler__parts", void 0, this.track);
+  loop = el("div", "cby-ruler__loop", void 0, this.track);
+  needle = el("div", "cby-ruler__needle", void 0, this.track);
+  badge = el("span", "cby-ruler__badge", void 0, this.track);
+  view = { span: { from: 0, to: 0 }, parts: [], loop: null, loopOn: false, editable: false };
+  drag = null;
+  shownTicks = "";
+  shownParts = "";
+  shownLayers = "";
+  render(view) {
+    this.view = view;
+    this.element.classList.toggle("cby-ruler--edit", view.editable);
+    this.drawTicks();
+    this.drawParts();
+    this.drawLayers();
+    if (!this.drag?.moved) this.drawLoop(view.loop);
+  }
+  /** A agulha (a cada quadro) e, se houver, a etiqueta junto dela (o acorde da vez). */
+  follow(time, badge = null) {
+    const left = `${this.percent(time)}%`;
+    if (this.needle.style.left !== left) {
+      this.needle.style.left = left;
+      this.badge.style.left = left;
+    }
+    const hide = !badge;
+    if (this.badge.hidden !== hide) this.badge.hidden = hide;
+    if (badge && this.badge.textContent !== badge) this.badge.textContent = badge;
+  }
+  /** Se um arraste está marcando o trecho. */
+  get dragging() {
+    return this.drag?.moved ?? false;
+  }
+  // --- desenho
+  get length() {
+    return this.view.span.to - this.view.span.from;
+  }
+  percent(time) {
+    const length = this.length;
+    return length > 0 ? Math.min(100, Math.max(0, (time - this.view.span.from) / length * 100)) : 0;
+  }
+  drawTicks() {
+    const { span } = this.view;
+    const length = this.length;
+    const width = this.track.clientWidth;
+    const key = `${span.from}|${span.to}|${width}`;
+    if (key === this.shownTicks || length <= 0 || width === 0) return;
+    this.shownTicks = key;
+    const step = TICK_STEPS.find((s) => s / length * width >= TICK_MIN_PX) ?? TICK_STEPS.at(-1);
+    this.ticks.replaceChildren(...tickNodes(span.from, span.to, step, step / 5, (t) => this.percent(t)));
+  }
+  drawParts() {
+    const key = this.view.parts.map((p) => `${p.label}:${p.from.toFixed(2)}-${p.to.toFixed(2)}`).join() + `|${this.view.span.from}|${this.view.span.to}`;
+    if (key === this.shownParts) return;
+    this.shownParts = key;
+    this.parts.replaceChildren(...this.view.parts.map((part) => {
+      const node2 = el("span", "cby-ruler__part");
+      node2.dataset.part = partKey(part.label);
+      node2.style.left = `${this.percent(part.from)}%`;
+      node2.style.width = `${this.percent(part.to) - this.percent(part.from)}%`;
+      return node2;
+    }));
+  }
+  /** Os intervalos com nome, as marcas e a folga apagada: refeitos só quando mudam. */
+  drawLayers() {
+    const { ranges = [], marks = [], dim = null, span } = this.view;
+    const key = JSON.stringify([ranges, marks.length, marks[0], marks.at(-1), dim, span]);
+    if (key === this.shownLayers) return;
+    this.shownLayers = key;
+    this.ranges.replaceChildren(...ranges.map((range) => {
+      const node2 = el("span", range.current ? "cby-ruler__range cby-ruler__range--current" : "cby-ruler__range", range.label);
+      node2.style.left = `${this.percent(range.from)}%`;
+      node2.style.width = `${this.percent(range.to) - this.percent(range.from)}%`;
+      node2.title = `${range.label}: ${clockText(range.from)}–${clockText(range.to)}`;
+      return node2;
+    }));
+    this.marks.replaceChildren(...marks.filter((t) => t >= span.from && t <= span.to).map((t) => {
+      const node2 = el("span", "cby-ruler__mark");
+      node2.style.left = `${this.percent(t)}%`;
+      return node2;
+    }));
+    this.dimBefore.hidden = !dim || dim.from <= span.from;
+    this.dimAfter.hidden = !dim || dim.to >= span.to;
+    if (dim) {
+      this.dimBefore.style.left = "0";
+      this.dimBefore.style.width = `${this.percent(dim.from)}%`;
+      this.dimAfter.style.left = `${this.percent(dim.to)}%`;
+      this.dimAfter.style.width = `${100 - this.percent(dim.to)}%`;
+    }
+  }
+  drawLoop(range) {
+    this.loop.hidden = range === null;
+    if (!range) return;
+    this.loop.style.left = `${this.percent(range.from)}%`;
+    this.loop.style.width = `${this.percent(range.to) - this.percent(range.from)}%`;
+    this.loop.classList.toggle("cby-ruler__loop--on", this.view.loopOn || this.dragging);
+    this.loop.classList.toggle("cby-ruler__loop--drag", this.dragging);
+    this.loop.title = this.view.editable ? `${clockText(range.from)}–${clockText(range.to)}: duplo clique apaga` : "";
+  }
+  /** A lupa em volta da ponta `time`: 4 s com as marcas de décimo, o trecho e uma linha no meio. */
+  drawLens(time, fine) {
+    const half = LENS_SECONDS / 2;
+    const from = time - half;
+    const at = (t) => (t - from) / LENS_SECONDS * 100;
+    const nodes = tickNodes(Math.max(this.view.span.from, from), Math.min(this.view.span.to, time + half), 1, 0.1, at);
+    const range = this.drag?.range;
+    if (range) {
+      const band = el("span", "cby-ruler__lens-loop");
+      const a = Math.max(0, at(range.from));
+      band.style.left = `${a}%`;
+      band.style.width = `${Math.min(100, at(range.to)) - a}%`;
+      nodes.unshift(band);
+    }
+    nodes.push(el("span", "cby-ruler__lens-center"));
+    this.lensTrack.replaceChildren(...nodes);
+    this.lensTime.textContent = `${clockText(time, 2)}${fine ? " · fino" : ""}`;
+    this.lens.hidden = false;
+    const width = this.element.clientWidth;
+    const lensWidth = this.lens.offsetWidth;
+    const x = this.percent(time) / 100 * width - lensWidth / 2;
+    this.lens.style.left = `${Math.min(Math.max(0, x), Math.max(0, width - lensWidth))}px`;
+  }
+  // --- gestos
+  timeAt(clientX) {
+    const box = this.track.getBoundingClientRect();
+    const { span } = this.view;
+    if (box.width <= 0) return span.from;
+    return Math.min(Math.max(span.from, span.from + (clientX - box.left) / box.width * this.length), span.to);
+  }
+  down(event) {
+    if (event.button !== 0 || this.length <= 0) return;
+    const edge = this.view.editable && this.view.loop ? handleEdge(event.target) : null;
+    const loop = this.view.loop;
+    const time = edge && loop ? loop[edge] : this.timeAt(event.clientX);
+    const anchor = edge && loop ? loop[edge === "from" ? "to" : "from"] : time;
+    this.drag = { anchor, time, x: event.clientX, startX: event.clientX, moved: edge !== null, edge, range: edge ? loop : null };
+    this.track.setPointerCapture(event.pointerId);
+    if (edge) this.preview(event.ctrlKey);
+    event.preventDefault();
+  }
+  move(event) {
+    const drag = this.drag;
+    if (!drag) return;
+    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX) return;
+    if (!this.view.editable) return;
+    drag.moved = true;
+    const width = this.track.clientWidth || 1;
+    const { span } = this.view;
+    drag.time = event.ctrlKey ? Math.min(Math.max(span.from, drag.time + (event.clientX - drag.x) / width * this.length / FINE_FACTOR), span.to) : this.timeAt(event.clientX);
+    drag.x = event.clientX;
+    drag.range = loopBetween(drag.anchor, drag.time, span);
+    this.preview(event.ctrlKey);
+  }
+  preview(fine) {
+    const drag = this.drag;
+    this.element.classList.add("cby-ruler--dragging");
+    this.drawLoop(drag.range);
+    this.drawLens(drag.time, fine);
+    this.handlers.onPreview?.(drag.range);
+  }
+  up(apply) {
+    const drag = this.drag;
+    this.drag = null;
+    if (!drag) return;
+    this.lens.hidden = true;
+    this.element.classList.remove("cby-ruler--dragging");
+    if (!drag.moved) {
+      if (apply) this.handlers.onSeek(drag.anchor);
+      return;
+    }
+    this.handlers.onPreview?.(null);
+    this.drawLoop(this.view.loop);
+    if (apply && drag.range) this.handlers.onLoop?.(drag.range);
+  }
+  dblclick(event) {
+    const loop = this.view.loop;
+    if (!this.view.editable || !loop || handleEdge(event.target)) return;
+    const time = this.timeAt(event.clientX);
+    if (time > loop.from && time < loop.to) this.handlers.onLoop?.(null);
+  }
+};
+function tickNodes(from, to, step, minor, at) {
+  const nodes = [];
+  const decimals = step < 1 ? 1 : 0;
+  const first = Math.ceil(from / minor - 1e-6);
+  for (let i = first; i * minor <= to + 1e-6; i++) {
+    const t = i * minor;
+    const major = Math.abs(t / step - Math.round(t / step)) < 1e-6;
+    const tick = el("span", major ? "cby-ruler__tick cby-ruler__tick--major" : "cby-ruler__tick");
+    tick.style.left = `${at(t)}%`;
+    if (major) el("span", "cby-ruler__label", clockText(t, decimals), tick);
+    nodes.push(tick);
+  }
+  return nodes;
+}
 export {
   CHART_SCHEMA_VERSION,
   INSTRUMENTS,
@@ -6753,6 +7043,7 @@ export {
   ReadingStrip,
   TIME_SIGNATURES,
   TRACK_INSTRUMENTS,
+  TimeRuler,
   beatKind,
   beatsInMeasure,
   beatsPerMeasure,
@@ -6760,6 +7051,7 @@ export {
   chartOf,
   chordsFor,
   cleanModelBeats,
+  clockText,
   compactLines,
   creditText,
   decodeFloats,
@@ -6778,9 +7070,13 @@ export {
   gridOf,
   handleEdge,
   hasFixedMeter,
+  inLoop,
   irregularBeats,
   listText,
-  loopHandle,
+  loopBetween,
+  loopLabel,
+  loopMeasure,
+  loopStep,
   measureCount,
   measureWidth,
   meterAt,
@@ -6790,10 +7086,12 @@ export {
   parseChart,
   parseForm,
   parseSong,
+  partLoop,
   partSpans,
   partsFromSong,
   performersText,
   positionInGrid,
+  rangeHandle,
   readingLines,
   regionsOf,
   repairRange,

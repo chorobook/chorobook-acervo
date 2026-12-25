@@ -44,6 +44,10 @@ export class VideoTrack {
     this.edges = [el('vtrack__edge', root), el('vtrack__edge', root)];
     this.grips = [el('vtrack__grip', root), el('vtrack__grip', root)];
     this.head = el('vtrack__head', root);
+    // O loop: só uma linha fina em cima (ele se marca na régua do player).
+    this.loopLine = el('vtrack__loop', root);
+    this.loopLine.hidden = true;
+    this.loop = null;
     this.ticks = [];
     root.addEventListener('pointerdown', (event) => this.down(event));
     root.addEventListener('pointermove', (event) => this.move(event));
@@ -72,6 +76,7 @@ export class VideoTrack {
     if (duration !== this.duration) {
       this.duration = duration;
       this.renderTicks();
+      if (this.loop) this.setLoop(this.loop, this.loopLine.classList.contains('vtrack__loop--on'));
     }
     this.songs = songs;
     this.current = current;
@@ -121,6 +126,17 @@ export class VideoTrack {
   }
 
   /** A cada quadro: a agulha. */
+  /** O loop ({ from, to } em segundos, ou null) como uma linha fina em cima; `on`: repetindo. */
+  setLoop(loop, on) {
+    this.loop = loop;
+    this.loopLine.hidden = !loop || this.duration <= 0;
+    if (this.loopLine.hidden) return;
+    this.loopLine.classList.toggle('vtrack__loop--on', on);
+    this.loopLine.style.left = `${this.percent(loop.from)}%`;
+    this.loopLine.style.width = `${this.percent(loop.to) - this.percent(loop.from)}%`;
+    this.loopLine.title = 'O trecho do loop (ele se marca na régua do player)';
+  }
+
   follow(time) {
     this.head.hidden = this.duration <= 0;
     this.head.style.left = `${this.percent(time)}%`;

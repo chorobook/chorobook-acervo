@@ -49,7 +49,6 @@ import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { loadModeration, pendingFor, pendingNote } from './moderation.js';
 import { NewComposerForm } from './editor/newcomposerform.js';
 import { proposalsFor, proposalsText, unlistedNames } from './editor/newcomposers.js';
-import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
 import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
 import { Stepper } from './editor/stepper.js';
@@ -102,7 +101,8 @@ import {
   withTimeSignature,
 } from './editor/timing.js';
 import { VideoTrack } from './editor/videotrack.js';
-import { creditText, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+import { creditText, inLoop, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+import { loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
 
 // Fora do site publicado (localhost...): a fita "DEV" no canto, para não confundir com a produção.
 markDevelopment();
@@ -243,10 +243,7 @@ const ui = {
   rGate: byId('r-gate'),
   rArea: byId('r-area'),
   rStats: byId('r-stats'),
-  rSizes: byId('r-sizes'),
   rSuggest: byId('r-suggest'),
-  rViewHint: byId('r-view-hint'),
-  rSheet: byId('r-sheet'),
   rIssues: byId('r-issues'),
   rIssuesTitle: byId('r-issues-title'),
   rIssueList: byId('r-issue-list'),
@@ -297,6 +294,10 @@ const bridge = new Bridge(frameWindow, {
 const history = new History();
 const metronome = new Metronome();
 const panels = new Panels();
+// O player muda de escala e de camadas com a etapa (o vídeo todo em Trechos, a música nas outras).
+panels.onOpen = () => {
+  if (doc) renderPlayer();
+};
 const videoTrack = new VideoTrack(byId('video-track'), {
   onRange: (range) => setRange(range),
   onCreate: (range) => addSong(range),
@@ -364,7 +365,6 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
   onSeek: (time) => player.seek(time),
 });
 const menu = new ContextMenu();
-const reviewSheet = new ReviewSheet(byId('r-sheet'), { onSeek: (time) => player.seek(time) });
 /** A lista de compositores, publicada junto com o editor (dist/compositores.json). */
 const COMPOSERS_URL = 'compositores.json';
 /** O último nome em "quem transcreveu", neste navegador: vira sugestão nos vídeos seguintes. */
@@ -403,20 +403,13 @@ fetch(COMPOSERS_URL)
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
   onStart: () => player.seek(span().from),
-  onLoop: () => {
-    view.loop = !view.loop;
-    renderPlayer();
-  },
+  onLoop: toggleLoop,
+  onLoopRange: (loop) => setLoop(loop),
   onSeek: (time) => player.seek(time),
   onPickSong: (index) => {
-    view.mode = 'song';
     selectSong(index);
     const { range } = song();
     if (range && songIndexAt(doc.songs, currentTime()) !== index) player.seek(range.from);
-  },
-  onPickAll: () => {
-    view.mode = 'all';
-    renderPlayer();
   },
   onMetronome: () => {
     metronome.toggle();
@@ -437,10 +430,11 @@ const playerBar = new PlayerBar({
  */
 let doc = null;
 /**
- * O que é só da tela: modo do player, loop, batidas visíveis, velocidade, o rascunho retomado e os
- * compassos selecionados na grade ({ from, to } ou null), com o aviso da barra da seleção.
+ * O que é só da tela: o loop (um trecho de tempo, { from, to } em segundos, ou null) e se ele está
+ * repetindo, batidas visíveis, velocidade, o rascunho retomado e os compassos selecionados na grade
+ * ({ from, to } ou null), com o aviso da barra da seleção. A seleção só edita: não mexe no loop.
  */
-const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
+const view = { loop: null, loopOn: false, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
 /**
  * O que é só da tela nas cifras: compassos selecionados ({ from, to }) ou a parte selecionada (o
  * compasso onde começa), se está escrevendo acordes, o que foi copiado, a cifra escolhida para
@@ -449,11 +443,7 @@ const view = { mode: 'song', loop: true, showBeats: true, rate: 1, resumedAt: nu
 /** `importing`: o menu de importar aberto pelo botão (sem cifra, ele fica sempre à vista). */
 const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [] };
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
-const rview = { tried: false, compact: false };
-const VIEW_HINTS = {
-  grid: 'Clique num compasso para pôr a agulha nele. Tocando, o compasso da agulha acende.',
-  compact: 'Como num caderno de cifras: ritornelos, casas e partes repetidas uma vez só. O compasso aceso mostra o número de verdade.',
-};
+const rview = { tried: false };
 /** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
 let job = null;
 /** Cancelar pedido antes de a escuta começar (enquanto o vídeo se prepara). */
@@ -523,7 +513,8 @@ function open(videoId, envio = null, { correct = false } = {}) {
     newComposers: draft?.newComposers ?? {},
   };
   rview.tried = false;
-  view.mode = 'song';
+  view.loop = null;
+  view.loopOn = false;
   view.sel = null;
   view.selNote = '';
   resetCifraView();
@@ -768,6 +759,8 @@ function selectSong(index) {
   doc = { ...doc, current: index };
   view.sel = null;
   view.selNote = '';
+  view.loop = null;
+  view.loopOn = false;
   resetCifraView();
   openCurrentStep();
   save();
@@ -1145,10 +1138,40 @@ function clearSelection() {
   renderSelection();
 }
 
-/** O trecho que o player toca: a música em edição, ou o vídeo todo. */
+/** Em Trechos, o player mostra e toca o vídeo todo; nas outras etapas, a música aberta. */
+const inTrechos = () => panels.current === 'trechos';
+
+/** O trecho que o player toca: a música em edição, ou o vídeo todo (em Trechos). */
 function span() {
   const { range } = song();
-  return view.mode === 'all' || !range ? { from: 0, to: videoDuration() } : range;
+  return inTrechos() || !range ? { from: 0, to: videoDuration() } : range;
+}
+
+/** O loop que vale agora: o trecho marcado, se ainda cabe na escala do player. */
+function shownLoop() {
+  const { span: scale } = playerSpan({ trechos: inTrechos(), range: song().range, duration: player.duration });
+  return view.loop && loopFits(view.loop, scale) ? view.loop : null;
+}
+
+/** Marca o trecho na régua (ou apaga, com null) e liga a repetição; fora dele, o vídeo vai ao começo. */
+function setLoop(loop) {
+  view.loop = loop;
+  view.loopOn = loop !== null;
+  if (loop && !inLoop(currentTime(), loop)) player.seek(loop.from);
+  renderPlayer();
+}
+
+/** O ↻: sem trecho, marca a parte que está tocando; com trecho, liga ou desliga a repetição. */
+function toggleLoop() {
+  const loop = shownLoop();
+  if (loop && view.loopOn) {
+    view.loopOn = false;
+    renderPlayer();
+    return;
+  }
+  const { timing, range } = song();
+  const measures = timing ? measuresOf(timing).filter((m) => m.index >= 0) : [];
+  setLoop(loop ?? partLoopAt(currentTime(), { parts: playerParts(), measures, range }));
 }
 
 function toggleMute() {
@@ -1157,17 +1180,28 @@ function toggleMute() {
 }
 
 function renderPlayer() {
+  const trechos = inTrechos();
+  const { range, timing } = song();
+  const { span: scale, dim } = playerSpan({ trechos, range, duration: player.duration });
+  const parts = playerParts();
+  const loop = shownLoop();
   playerBar.render({
-    mode: view.mode,
+    trechos,
     songs: doc.songs.map((item, i) => ({ name: nameOf(i), range: item.range })),
     current: doc.current,
-    duration: player.duration,
-    loop: view.loop,
+    span: scale,
+    dim,
+    loop: loop && { ...loop, label: loopName(loop, parts) },
+    loopOn: view.loopOn && loop !== null,
     metronome: metronome.on,
     muted: player.muted,
     rate: view.rate,
-    parts: playerParts(),
+    parts,
+    // Em Tempo, as batidas da grade embaixo da régua.
+    marks: panels.current === 'tempo' && timing ? gridOf(timing).beats : [],
   });
+  videoTrack.setLoop(loop, view.loopOn);
+  tempoGrid.setLoop(loop, view.loopOn);
 }
 
 /** As partes da música de agora, em segundos, para a trilha do player (nenhuma sem cifra ou tempo). */
@@ -1221,7 +1255,7 @@ function isPlaying() {
 
 function whereText(time) {
   const clock = formatClock(time, 1);
-  if (view.mode === 'all') {
+  if (inTrechos()) {
     const index = songIndexAt(doc.songs, time);
     return `${clock} · ${index < 0 ? 'entre músicas' : `em ${nameOf(index)}`}`;
   }
@@ -1232,13 +1266,23 @@ function whereText(time) {
   return `${clock} · ${measure < 0 ? 'anacruse' : `compasso ${measure + 1}`}`;
 }
 
-/** No fim da música: volta ao início com o loop ligado, ou para. */
+/**
+ * Repetindo um trecho: no fim dele, volta ao começo; levado para fora, para de repetir (o trecho fica
+ * marcado). Sem repetir, o player para no fim da música (em Trechos, toca o vídeo todo).
+ */
 function holdInSong(time, playing) {
+  if (!playing || job) return;
+  const loop = view.loopOn ? shownLoop() : null;
+  if (loop) {
+    const step = loopStep(time, loop);
+    if (step === 'wrap') player.seek(loop.from);
+    if (step !== 'leave') return;
+    view.loopOn = false;
+    renderPlayer();
+  }
   const { range } = song();
-  if (view.mode !== 'song' || !range || !playing || job) return;
-  if (time < range.to) return;
-  if (view.loop) player.seek(range.from);
-  else player.pause();
+  if (inTrechos() || !range || time < range.to) return;
+  player.pause();
 }
 
 function frame() {
@@ -1247,7 +1291,7 @@ function frame() {
     const playing = isPlaying();
     videoTrack.follow(time);
     tempoGrid.follow(time, playing);
-    playerBar.follow({ time, playing, where: whereText(time) });
+    playerBar.follow({ time, playing, where: whereText(time), badge: panels.current === 'cifras' ? cview.nowChord : null });
     ui.needleText.textContent = formatClock(time, tempoGrid.decimals);
     holdInSong(time, playing);
     const { timing } = song();
@@ -1255,7 +1299,6 @@ function frame() {
       const grid = gridOf(timing);
       metronome.tick({ time, rate: bridgeTime?.rate ?? player.rate, playing, beats: grid.beats, kindOf: (i) => beatKind(i, grid) });
       if (song().cifra) followCifra(time, playing, grid);
-      reviewSheet.follow(time);
     }
   }
   requestAnimationFrame(frame);
@@ -1267,9 +1310,15 @@ function togglePlay() {
     player.pause();
     return;
   }
-  const { from, to } = span();
   const time = currentTime();
-  if (time < from || time >= to - 0.2) player.seek(from);
+  const loop = view.loopOn ? shownLoop() : null;
+  // Parado no fim do trecho que repete, ou fora da música, começa do início.
+  if (loop) {
+    if (time >= loop.to - 0.2 && time < loop.to + 0.75) player.seek(loop.from);
+  } else {
+    const { from, to } = span();
+    if (time < from || time >= to - 0.2) player.seek(from);
+  }
   player.play();
 }
 
@@ -1924,6 +1973,7 @@ function followCifra(time, playing, grid) {
   // O tempo contínuo dentro do compasso (os acordes podem cair no contratempo).
   const beat = position && position.measure >= 0 ? (position.offset - position.measure) * cview.beatsOf[position.measure] : 0;
   const { now, next } = position ? chordsAround(cifra, position.measure, beat) : { now: null, next: cifra.chords[0] ?? null };
+  cview.nowChord = now?.name ?? null;
   ui.cNow.textContent = now?.name ?? '—';
   ui.cNext.textContent = next?.name ?? '—';
   ui.cWhere.textContent = !position ? '' : position.measure < 0 ? 'anacruse' : `compasso ${position.measure + 1}`;
@@ -2253,20 +2303,12 @@ function renderReview() {
   }
   const doubts = doubtful(timing, model);
   const { stats, issues } = reviewOf(current, creditName(doc), withChecked(measureStatus(timing, model, doubts), current.locks ?? []), { correction: isCorrection(doc) });
-  renderReviewView(readingLines(current));
   ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   renderIssues(issues);
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
   ui.rHint.textContent = reviewHint(missing, issues);
   const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
   panels.set('revisao', { done, summary: open });
-}
-
-/** A grade, completa ou compacta. */
-function renderReviewView(lines) {
-  ui.rViewHint.textContent = rview.compact ? VIEW_HINTS.compact : VIEW_HINTS.grid;
-  for (const button of ui.rSizes.querySelectorAll('button')) button.setAttribute('aria-pressed', String((button.dataset.size === 'compact') === rview.compact));
-  reviewSheet.render(lines, rview.compact);
 }
 
 /** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
@@ -2347,12 +2389,6 @@ function setWide(wide) {
 }
 setWide(localStorage.getItem(WIDE_KEY) === '1');
 ui.wide.addEventListener('click', () => setWide(ui.wide.getAttribute('aria-pressed') !== 'true'));
-ui.rSizes.addEventListener('click', (event) => {
-  const size = event.target.closest('button')?.dataset.size;
-  if (!size || (size === 'compact') === rview.compact) return;
-  rview.compact = size === 'compact';
-  renderReview();
-});
 /**
  * O que dá para preencher sozinho nos dados vazios, cada sugestão ao lado do campo dela (`field`):
  * o nome sem o resto do título do vídeo, os compositores pelo título (lista do acervo), o tom pela
