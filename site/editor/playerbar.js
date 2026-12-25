@@ -133,9 +133,9 @@ export class PlayerBar {
    * Estado que muda pouco. `songs`: [{ name, range }]; `current`: a música aberta; `trechos`: a
    * régua mostra o vídeo todo com as músicas (senão, a música aberta). `span`: a escala da régua;
    * `dim`: fora dele, apagado (a folga). `loop`: { from, to, label } ou null; `loopOn`: repetindo.
-   * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s); `waves`: a onda do som (decodeWave), uma por música calculada.
+   * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s); `waves`: a onda do som (decodeWave), uma por música calculada; `loopWhat`: o que o ↻ repete sem trecho.
    */
-  render({ trechos, songs, current, span, dim, loop, loopOn, metronome, muted, rate, parts = [], marks = [], waves = [] }) {
+  render({ trechos, songs, current, span, dim, loop, loopOn, metronome, muted, rate, parts = [], marks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
     const { ui } = this;
     const song = songs[current];
     this.span = span;
@@ -151,7 +151,7 @@ export class PlayerBar {
     ui.loop.setAttribute('aria-pressed', String(loopOn));
     ui.loop.classList.toggle('p-loop--range', loopOn && loop !== null);
     ui.loop.title = !loop
-      ? 'Repetir a parte que está tocando. Para outro trecho, arraste na régua (Ctrl: fino).'
+      ? `Repetir ${loopWhat}. Para outro trecho, arraste na régua (Ctrl: fino).`
       : loopOn
         ? `Repetindo ${loop.label}: clique para parar (o trecho fica marcado na régua; duplo clique nele apaga)`
         : `Repetir ${loop.label} de novo`;
