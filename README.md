@@ -13,6 +13,7 @@ No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preench
 Ninguém publica sozinho: o envio vira uma issue, e só quem tem permissão de escrita põe o arquivo na `main`.
 
 1. Escolha um envio e rode a automação **Envio** com o número da issue: no GitHub, Actions → Envio → *Run workflow*, ou `gh workflow run envio.yml -f issue=<nº>`. Ela só roda quando você manda, para você escolher quantos envios avaliar. A automação (`scripts/envio.mjs`) baixa o arquivo anexado, confere como o `npm run validate` confere e, se estiver certo, põe em `charts/` num branch `envio/<nº da issue>` e abre um PR para a `main`. Ela comenta na issue o resultado, o que mudou em relação à versão publicada e o link **avaliar no editor**. Quando os tempos e as cifras são os mesmos da versão publicada, o PR vem marcado **(só dados)**, com a lista dos dados que mudaram (nome, compositores, quem toca, tom, créditos): basta conferir a lista, sem ouvir a música de novo. Envio sem arquivo, inválido ou de quem já tem 3 abertos é fechado com a explicação; quem envia pela primeira vez ganha o rótulo `primeiro envio`.
+   O crédito é fixo por conta (`transcritores.json`, conferido em `scripts/people.mjs`): no primeiro envio, o PR já traz a conta com o nome digitado em "Quem transcreveu" (ou em "Quem corrigiu", numa correção); nos seguintes, a automação troca o nome digitado pelo registrado e diz no comentário o que trocou. Se o nome digitado já é o crédito de outra conta, nada é registrado e o comentário avisa: confira com quem enviou. Para trocar o nome de alguém, edite `transcritores.json` (e, se quiser, os créditos já publicados). Envio por e-mail não passa pela automação: preencha o crédito à mão.
 2. Abra o link: o editor traz o envio já completo (`editor.html?v=<vídeo>&envio=<nº>`), num rascunho separado dos seus. Ouça e confira cada painel.
 3. Para publicar, faça o merge do PR: a página é publicada sozinha. Para recusar, feche o PR e a issue com um comentário. Para corrigir antes, reabra a etapa no editor, ajuste, clique em **Baixar o arquivo** e ponha o arquivo no branch do envio. Se quem enviou trocar o arquivo editando a issue, rode a automação de novo: o branch e o PR são atualizados.
 
@@ -43,6 +44,7 @@ Os destaques do alto da página são escolhidos à mão em `site/destaques.json`
 - A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.
 - `index.json`: a lista, com uma entrada por música: `videoId`, `song` (a posição dela no vídeo), `start` (onde ela começa, em segundos), `title`, `composers`, `artist`, `key`, `transcriber`, `revisers` (quem corrigiu, em ordem), `timeSignature`, `revision` e `updatedAt`.
 - `compositores.json`: a lista de compositores, um nome por pessoa (com as outras grafias como apelidos), e as obras conhecidas com os seus compositores. O editor busca os nomes nela e sugere os compositores pelo título; o validador confere que não há nome repetido. Para acrescentar um compositor ou uma obra, abra um PR mudando este arquivo.
+- `transcritores.json`: o crédito fixo de quem transcreve, um usuário do GitHub com o nome que vai no crédito. A automação Envio acrescenta quem envia pela primeira vez; o validador confere que não há usuário nem nome repetido.
 - `charts/<videoId>.chart.json`: cada transcrição, no formato 2 da extensão (um vídeo, com uma ou mais músicas).
 
 `revision` conta quantas vezes o arquivo mudou na `main`. Não reescreva o histórico da `main`: a contagem voltaria atrás e as extensões não veriam a mudança.
@@ -52,7 +54,7 @@ Os destaques do alto da página são escolhidos à mão em `site/destaques.json`
 Precisa do Node 22 ou mais novo, sem dependências.
 
 ```sh
-npm run validate   # confere charts/
+npm run validate   # confere charts/, compositores.json e transcritores.json
 npm run build      # gera dist/
 python3 -m http.server -d dist   # vê a página em http://localhost:8000
 npm test
