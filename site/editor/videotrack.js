@@ -47,6 +47,7 @@ export class VideoTrack {
     this.zoom = new RulerZoom({ label: 'Régua', onChange: () => this.redraw(), anchor: () => this.time });
     el('vtrack__gap', root);
     this.layer = el('vtrack__songs', root);
+    // A onda por cima do fundo das músicas; o nome delas sobe acima dela (z-index, no CSS).
     this.wave = document.createElement('canvas');
     this.wave.className = 'vtrack__wave';
     root.append(this.wave);

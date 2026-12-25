@@ -7196,6 +7196,8 @@ var TimeRuler = class {
     if (time > loop.from && time < loop.to) this.handlers.onLoop?.(null);
   }
 };
+var WAVE_PITCH = 2;
+var WAVE_LINE = 1.4;
 function paintWave(canvas, waves, from, to) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
@@ -7208,9 +7210,9 @@ function paintWave(canvas, waves, from, to) {
   context.fillStyle = getComputedStyle(canvas).color;
   const middle = height / 2;
   const half = height / 2;
-  const seconds = (to - from) / width;
-  for (let px = 0; px < width; px++) {
-    const a = from + px * seconds;
+  const seconds = (to - from) / width * WAVE_PITCH;
+  for (let px = 0; px < width; px += WAVE_PITCH) {
+    const a = from + px / WAVE_PITCH * seconds;
     let lo = 0;
     let hi = 0;
     let found = false;
@@ -7221,7 +7223,7 @@ function paintWave(canvas, waves, from, to) {
       lo = Math.min(lo, span.lo);
       hi = Math.max(hi, span.hi);
     }
-    if (found) context.fillRect(px, middle - hi * half, 1, Math.max(1, (hi - lo) * half));
+    if (found) context.fillRect(px, middle - hi * half, WAVE_LINE, Math.max(1, (hi - lo) * half));
   }
 }
 function tickNodes(from, to, step, minor, at) {

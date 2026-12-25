@@ -1078,11 +1078,14 @@ input:focus-visible,
 
 .vtrack__label {
   position: absolute;
-  top: 6px;
+  top: 12px;
   left: 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--accent);
+  z-index: 2;
+  /* Destaca o nome da onda que passa atrás dele */
+  text-shadow: 0 0 3px var(--ground), 0 0 6px var(--ground);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -1128,10 +1131,10 @@ input:focus-visible,
 .vtrack__wave {
   position: absolute;
   left: 0;
-  top: 22px;
+  top: 18px;
   width: 100%;
-  height: calc(100% - 42px);
-  color: color-mix(in srgb, var(--text) 50%, transparent);
+  height: calc(100% - 44px);
+  color: color-mix(in srgb, var(--text) 30%, transparent);
   pointer-events: none;
 }
 
