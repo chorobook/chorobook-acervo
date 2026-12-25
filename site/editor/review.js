@@ -4,6 +4,7 @@
 // Os pontos a conferir são sugestões: não impedem concluir. Cada um diz onde está (`where`: tempo,
 // cifras ou dados) e, quando é de compassos, quais (`from` e `to`, a partir de 0).
 
+import { looksLikeVideoTitle } from './videotitle.js';
 import { meterAt, normalizeKey, readingLines as songReadingLines } from '../vendor/chorobook.js';
 import { measureBeats, partsOf, textOfChords } from './cifras.js';
 import { measuresOf } from './timing.js';
@@ -146,7 +147,7 @@ export function reviewOf({ timing, cifra, title = '', locks = [] }, transcriber,
     cifra ? plural(cifra.chords.length, 'acorde', 'acordes') : '',
   ].filter(Boolean);
   const issues = [...tempoIssues(measures, statuses, locks), ...(cifra ? cifraIssues(cifra, beatsOf) : [])];
-  if (title.includes('|')) issues.push({ text: 'O nome da música tem "|": quem compôs vai em Quem compôs, e o nome fica só com o título.', where: 'dados', field: 'title', from: null, to: null });
+  if (looksLikeVideoTitle(title)) issues.push({ text: 'O nome da música parece o título do vídeo: quem compôs vai em Quem compôs, quem toca em Quem toca, e o nome fica só com o título.', where: 'dados', field: 'title', from: null, to: null });
   if (!String(transcriber ?? '').trim()) issues.push({ text: correction ? 'Falta dizer quem fez a correção.' : 'Falta dizer quem fez a transcrição.', where: 'dados', from: null, to: null });
   return { count, stats, issues };
 }
