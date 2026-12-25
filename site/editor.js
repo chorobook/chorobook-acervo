@@ -968,6 +968,11 @@ function renderSong() {
   // Numa correção o rascunho já veio do acervo: trazer de novo é voltar à versão publicada.
   const correcting = isCorrection(doc);
   ui.importText.textContent = correcting ? 'Voltar à versão publicada' : 'Trazer do acervo';
+  const importIcon = correcting ? 'undo' : 'download';
+  if (ui.importButton.dataset.shown !== importIcon) {
+    ui.importButton.dataset.shown = importIcon;
+    ui.importButton.querySelector('svg')?.replaceWith(icon(importIcon, 16));
+  }
   ui.importButton.title = correcting ? 'Troca o rascunho pela versão publicada no acervo; as suas mudanças saem' : 'Traz os tempos da versão publicada no acervo';
   ui.importButton.disabled = job !== null || frozen;
   ui.noAcervo.hidden = acervoEntry !== null;
