@@ -20,11 +20,26 @@
   --needle-text: #a8431a;
   --peach: #efc3a0;
   --title: 'ChoroBook Título', Georgia, serif;
+  --menu-bg: var(--paper);
+  --menu-ink: var(--ink);
+  --menu-accent: var(--needle-text);
+  --menu-line: var(--rule);
   color-scheme: light;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* O menu fica fixo no alto: os links para as seções não param embaixo dele. */
+html {
+  scroll-padding-top: 80px;
+}
+
+@media (max-width: 600px) {
+  html {
+    scroll-padding-top: 0;
+  }
 }
 
 body {
@@ -70,8 +85,7 @@ h2 {
 }
 
 h1 em,
-h2 em,
-.brand em {
+h2 em {
   font-style: normal;
   color: var(--needle);
 }
@@ -111,35 +125,6 @@ footer {
   gap: 12px 32px;
   align-items: center;
   justify-content: space-between;
-}
-
-.brand {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  color: var(--ink);
-  text-decoration: none;
-  font-family: var(--title);
-  font-size: 30px;
-  line-height: 1;
-}
-
-.top nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 24px;
-}
-
-.top nav a {
-  padding: 10px 0;
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 16px;
-  text-decoration: none;
-}
-
-.top nav a:hover {
-  color: var(--needle-text);
 }
 
 /* Páginas de texto (privacidade): o título no cabeçalho. */

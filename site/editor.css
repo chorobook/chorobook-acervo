@@ -14,6 +14,11 @@
   --ok: #9ccf7a;
   --off: #e57a6e;
   --info: #6fb3d2;
+  --menu-bg: var(--ground);
+  --menu-ink: var(--soft);
+  --menu-accent: var(--accent);
+  --menu-line: var(--line);
+  --menu-font: 'ChoroBook Cifra';
   color-scheme: dark;
 }
 

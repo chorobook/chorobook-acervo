@@ -74,3 +74,15 @@ test('destaques.json está no formato certo', () => {
     assert.ok(Array.isArray(item.videos) && item.videos.length > 0);
   }
 });
+
+test('menu do site: os mesmos links em todas as páginas, com a atual marcada', async () => {
+  const { menuLinks, PROBLEM_URL } = await import('../site/menu.js');
+  assert.deepEqual(menuLinks('guia').map((link) => [link.label, link.current]), [['Acervo', false], ['Transcreva', false], ['Guia', true], ['Relatar um problema', false]]);
+  assert.match(PROBLEM_URL, /chorobook\/chorobook-acervo\/issues\/new\?template=problema\.yml$/);
+  for (const [page, current] of [['index', 'acervo'], ['editor', 'transcreva'], ['guia', 'guia'], ['privacidade', 'privacidade']]) {
+    const html = readFileSync(`site/${page}.html`, 'utf8');
+    assert.ok(html.includes(`<header data-menu="${current}"`), page);
+    assert.ok(html.includes('<script type="module" src="menu.js"></script>') && html.includes('href="menu.css"'), page);
+    assert.match(html, /script-src 'self'/, `${page}: a CSP deixa o menu rodar`);
+  }
+});

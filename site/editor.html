@@ -10,9 +10,12 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="vendor/reading.css" />
     <link rel="stylesheet" href="editor.css" />
+    <link rel="stylesheet" href="menu.css" />
+    <script type="module" src="menu.js"></script>
     <script type="module" src="editor.js"></script>
   </head>
   <body>
+    <header data-menu="transcreva" data-compact></header>
     <div class="page">
       <header class="head">
         <div class="head__top">
@@ -20,10 +23,8 @@
             <p class="eyebrow">Editor do ChoroBook · prévia</p>
             <h1 id="home-title" class="home__title" hidden>Transcreva um <em>choro</em>.</h1>
           </div>
-          <nav class="head__links" aria-label="Ajuda e acervo">
+          <nav class="head__links" aria-label="Editor">
             <a id="go-home" class="head__back" href="editor.html" hidden>Seus choros</a>
-            <a class="head__back" href="guia.html" target="_blank" rel="noopener">Como transcrever</a>
-            <a class="head__back" href="./">Voltar ao acervo</a>
           </nav>
         </div>
         <form id="open" class="open" novalidate>
