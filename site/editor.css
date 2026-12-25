@@ -195,6 +195,14 @@ input:focus-visible,
   color: var(--soft);
 }
 
+.home__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-top: 22px;
+}
+
 .home__sub {
   display: flex;
   flex-wrap: wrap;

@@ -6,7 +6,8 @@
 import { exportedContent, exportFileName, nextExport } from '../vendor/chorobook.js';
 import { chartDocument } from './document.js';
 
-const PREFIX = 'chorobook-editor-export:';
+export const EXPORT_PREFIX = 'chorobook-editor-export:';
+const PREFIX = EXPORT_PREFIX;
 export const ISSUE_URL = 'https://github.com/chorobook/chorobook-acervo/issues/new';
 const ISSUE_TEMPLATE = 'transcricao.yml';
 

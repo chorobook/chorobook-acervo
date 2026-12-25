@@ -1,6 +1,7 @@
 // Rascunhos do editor no navegador (localStorage), um por vídeo. Nada sai do computador.
 
-const PREFIX = 'chorobook-editor:';
+export const DRAFT_PREFIX = 'chorobook-editor:';
+const PREFIX = DRAFT_PREFIX;
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
 const SONG_FIELDS = ['title', 'composers', 'artist', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks'];
