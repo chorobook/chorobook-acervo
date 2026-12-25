@@ -44,7 +44,7 @@ import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
 import { looksLikeVideoTitle, readVideoTitle } from './editor/videotitle.js';
 import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf } from './editor/review.js';
-import { performersFromText, performersText } from './editor/performers.js';
+import { listText, namesFromText, performersFromText, performersText } from './editor/performers.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
@@ -248,6 +248,8 @@ const ui = {
   rTitle: byId('r-title'),
   rTranscriber: byId('r-transcriber'),
   rReviser: byId('r-reviser'),
+  rArrangers: byId('r-arrangers'),
+  rSource: byId('r-source'),
   rReviserField: byId('r-reviser-field'),
   rCreditNote: byId('r-credit-note'),
   rConcludeRow: byId('r-conclude-row'),
@@ -2141,6 +2143,8 @@ function renderReview() {
     input.setAttribute('aria-invalid', String(rview.tried && missing.includes(field)));
   }
   if (document.activeElement !== ui.rTitle) ui.rTitle.value = song().title;
+  if (document.activeElement !== ui.rArrangers) ui.rArrangers.value = listText(current.arrangers);
+  if (document.activeElement !== ui.rSource) ui.rSource.value = current.source;
   ui.rTitle.placeholder = nameOf(doc.current);
   ui.rReviserField.hidden = !correction;
   ui.rCreditNote.hidden = !correction;
@@ -2356,6 +2360,12 @@ ui.rTranscriber.addEventListener('change', () => {
   if (doc.transcriber) localStorage.setItem(TRANSCRIBER_KEY, doc.transcriber);
   save();
 });
+// Arranjo e fonte da transcrição: opcionais, só da música em edição.
+ui.rArrangers.addEventListener('change', () => {
+  if (ui.rArrangers.value.trim() === listText(song().arrangers)) return;
+  updateSong({ arrangers: [...new Set(namesFromText(ui.rArrangers.value))] });
+});
+ui.rSource.addEventListener('change', () => updateSong({ source: ui.rSource.value.trim() }));
 ui.rReviser.addEventListener('change', () => {
   doc = { ...doc, reviser: ui.rReviser.value.trim() };
   if (doc.reviser) localStorage.setItem(TRANSCRIBER_KEY, doc.reviser);

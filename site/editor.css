@@ -2331,6 +2331,12 @@ input:focus-visible,
   max-width: 680px;
 }
 
+/* Quem toca: uma lista, da largura da caixa de quem compôs. */
+.cimport__field.rwide .field {
+  width: 100%;
+  max-width: 680px;
+}
+
 /* Quem compôs: as etiquetas dos nomes e a busca na lista do acervo, numa caixa só. */
 .rcomposers__box {
   display: flex;

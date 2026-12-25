@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { songsFromDocument } from '../site/editor/acervo.js';
 import { chartDocument } from '../site/editor/document.js';
 import { loadDraft } from '../site/editor/draft.js';
-import { performersFromText, performersText } from '../site/editor/performers.js';
+import { listText, namesFromText, performersFromText, performersText } from '../site/editor/performers.js';
 import { parseChart } from '../site/vendor/chorobook.js';
 
 test('quem toca: do texto para a lista e de volta', () => {
@@ -38,4 +38,9 @@ test('rascunho de antes do formato 3: quem toca vira a lista', () => {
   const storage = { getItem: () => JSON.stringify(old) };
   const [song] = loadDraft(storage, 'v').songs;
   assert.deepEqual([song.performers, song.arrangers, song.source, song.tracks], [[{ name: 'Regional' }], [], '', []]);
+});
+
+test('arranjo: nomes do texto e de volta', () => {
+  assert.deepEqual(namesFromText('Radamés Gnattali, Ana e Bruno'), ['Radamés Gnattali', 'Ana', 'Bruno']);
+  assert.equal(listText(namesFromText('Ana e Bruno')), 'Ana e Bruno');
 });
