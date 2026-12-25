@@ -1443,6 +1443,36 @@ input:focus-visible,
   border-top: 1px solid var(--line);
 }
 
+/* Sem batidas ouvidas (tempos do acervo): o aviso fica em cima da linha delas, preso à esquerda
+   da parte visível enquanto a grade rola. */
+.tgrid__pulses-note {
+  position: sticky;
+  left: 10px;
+  display: block;
+  width: max-content;
+  height: 32px;
+  margin-top: -32px;
+  line-height: 32px;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.tgrid__pulses-note[hidden] {
+  display: none;
+}
+
+.tgrid__beats-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tgrid__info {
+  color: var(--muted);
+  cursor: help;
+}
+
 .tgrid__pulse {
   position: absolute;
   bottom: 3px;

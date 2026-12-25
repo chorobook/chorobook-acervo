@@ -8,6 +8,7 @@ import {
   doubtful,
   firstMeasureTime,
   heardBeats,
+  withReheard,
   measureAt,
   measureStatus,
   measuresOf,
@@ -255,4 +256,24 @@ test('música que começa num compasso livre: a fórmula vai no primeiro compass
   const { timing } = placeAndRepair(newModel(bridgeResult()), '2/4');
   const measures = measuresOf({ ...timing, freeMeasures: [0] }).filter((m) => m.index >= 0);
   assert.deepEqual(measures.slice(0, 3).map((m) => m.meter), [null, '2/4', null]);
+});
+
+test('o trecho ouvido de novo substitui as batidas ouvidas nele, e anda com a sincronia', () => {
+  const model = { result: { beats: [1, 2, 3, 4, 5, 6], downbeats: [1, 5] }, beats: [], factor: null, shift: 0.5, estimated: [] };
+  // No vídeo, o trecho vai de 3,4 a 5,6 (2,9 a 5,1 sem a sincronia): cobre as batidas 3, 4 e 5.
+  const again = withReheard(model, { from: 3.4, to: 5.6 }, { beats: [3.45, 4.45, 5.45, 7], downbeats: [3.45] });
+  assert.deepEqual(heardBeats(again), [
+    { time: 1.5, down: true },
+    { time: 2.5, down: false },
+    { time: 3.45, down: true },
+    { time: 4.45, down: false },
+    { time: 5.45, down: false },
+    { time: 6.5, down: false },
+  ]);
+  // Ouvir de novo por cima de parte do trecho: o novo vale nele, o resto do anterior fica; a
+  // sincronia leva tudo junto.
+  const twice = withReheard(again, { from: 3.4, to: 4.6 }, { beats: [4], downbeats: [] });
+  assert.equal(twice.reheard.length, 2);
+  assert.deepEqual(heardBeats({ ...twice, shift: 0.6 }).map((b) => b.time), [1.6, 2.6, 4.1, 5.55, 6.6]);
+  assert.equal(withReheard(null, { from: 0, to: 1 }, { beats: [], downbeats: [] }), null, 'tempos do acervo seguem sem modelo');
 });
