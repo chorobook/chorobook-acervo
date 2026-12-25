@@ -1806,7 +1806,7 @@ input:focus-visible,
   margin-left: auto;
 }
 
-/* Player fixo embaixo, em três zonas */
+/* Player fixo embaixo: os controles numa linha e, embaixo, a régua na largura toda */
 .dock {
   position: sticky;
   bottom: 16px;
@@ -1814,11 +1814,11 @@ input:focus-visible,
 }
 
 .player {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 24px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 22px;
   align-items: center;
-  padding: 10px 12px;
+  padding: 14px 14px 8px;
   border: 1px solid var(--edge);
   border-radius: 12px;
   background: var(--panel);
@@ -1827,8 +1827,7 @@ input:focus-visible,
 
 .player__left {
   position: relative;
-  flex: 1 1 180px;
-  min-width: 160px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1859,23 +1858,14 @@ input:focus-visible,
   text-overflow: ellipsis;
 }
 
-.player__center {
-  flex: 3 1 440px;
-  min-width: 280px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
 .player__buttons {
   display: flex;
-  gap: 20px;
+  gap: 10px;
   align-items: center;
 }
 
 .p-track-row {
-  align-self: stretch;
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: auto 1fr auto;
   column-gap: 10px;
@@ -1931,6 +1921,11 @@ input:focus-visible,
   min-width: 0;
 }
 
+/* Na largura toda, a régua fica mais alta (cabem as partes, as batidas e a agulha com folga) */
+.p-track .cby-ruler__track {
+  height: 40px;
+}
+
 #p-loop {
   position: relative;
 }
@@ -1947,8 +1942,9 @@ input:focus-visible,
 #p-loop[data-badge]:not([data-badge=''])::after {
   content: attr(data-badge);
   position: absolute;
-  top: -8px;
-  left: 30px;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 0 6px;
   border-radius: 8px;
   background: var(--text);
@@ -1966,7 +1962,6 @@ input:focus-visible,
 }
 
 .player__right {
-  flex: 1 1 180px;
   display: flex;
   gap: 8px;
   align-items: center;

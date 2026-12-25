@@ -411,24 +411,16 @@
         <!-- Player fixo -->
         <div class="dock">
           <div class="player" role="region" aria-label="Player">
+            <div class="player__buttons">
+              <button id="p-start" class="round" type="button" aria-label="Voltar ao início" title="Voltar ao início"><span data-icon="toStart"></span></button>
+              <button id="p-play" class="round round--big" type="button" aria-label="Tocar" title="Tocar"></button>
+              <button id="p-loop" class="round" type="button" aria-pressed="false" aria-label="Repetir" title="Repetir a parte que está tocando"><span data-icon="loop"></span></button>
+            </div>
             <div class="player__left" data-drawer="songs">
               <button id="p-song" class="p-song" type="button" aria-expanded="false" title="Escolher a música"><span id="p-song-text" class="ellipsis"></span><span data-icon="chevronUp" data-size="12" data-stroke="2.4"></span></button>
               <span id="p-where" class="p-where"></span>
               <div id="p-songs" class="drawer drawer--left" role="group" aria-label="Músicas do vídeo" hidden>
                 <div id="p-song-list" class="drawer__list"></div>
-              </div>
-            </div>
-            <div class="player__center">
-              <div class="player__buttons">
-                <button id="p-start" class="round" type="button" aria-label="Voltar ao início" title="Voltar ao início"><span data-icon="toStart"></span></button>
-                <button id="p-play" class="round round--big" type="button" aria-label="Tocar" title="Tocar"></button>
-                <button id="p-loop" class="round" type="button" aria-pressed="false" aria-label="Repetir" title="Repetir a parte que está tocando"><span data-icon="loop"></span></button>
-              </div>
-              <div class="p-track-row">
-                <span id="p-from" class="p-clock p-clock--end"></span>
-                <div id="p-track" class="p-track cby-reading" role="slider" tabindex="0" aria-label="Posição"></div>
-                <span id="p-to" class="p-clock"></span>
-                <div id="p-tags" class="p-tags" role="group" aria-label="Ir para a parte" hidden></div>
               </div>
             </div>
             <div class="player__right" role="group" aria-label="Sons e velocidade">
@@ -438,6 +430,12 @@
                 <button id="p-speed" class="p-speed" type="button" aria-expanded="false" title="Velocidade"><span data-icon="speed"></span><span id="p-speed-text">1x</span><span data-icon="chevronUp" data-size="12" data-stroke="2.4"></span></button>
                 <div id="p-speeds" class="drawer drawer--right" role="group" aria-label="Velocidade" hidden></div>
               </div>
+            </div>
+            <div class="p-track-row">
+              <span id="p-from" class="p-clock p-clock--end"></span>
+              <div id="p-track" class="p-track cby-reading" role="slider" tabindex="0" aria-label="Posição"></div>
+              <span id="p-to" class="p-clock"></span>
+              <div id="p-tags" class="p-tags" role="group" aria-label="Ir para a parte" hidden></div>
             </div>
           </div>
         </div>
