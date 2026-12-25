@@ -35,13 +35,17 @@ function similarity(a, b) {
   return 1 - previous[b.length] / Math.max(a.length, b.length, 1);
 }
 
-/** A lista pronta para buscar: { names, byKey (nome ou apelido normalizado → nome), works }. */
+/**
+ * A lista pronta para buscar: { names, byKey (nome ou apelido normalizado → nome), works (título
+ * normalizado → compositores), titles (título normalizado → título como está na lista) }.
+ */
 export function catalogOf(data) {
   const names = data.composers.map((composer) => composer.name);
   const byKey = new Map();
   for (const { name, aliases = [] } of data.composers) for (const text of [name, ...aliases]) byKey.set(normalizeName(text), name);
   const works = new Map(data.works.map(({ title, composers }) => [normalizeName(title), composers]));
-  return { names, byKey, works };
+  const titles = new Map(data.works.map(({ title }) => [normalizeName(title), title]));
+  return { names, byKey, works, titles };
 }
 
 /** A lista vazia: o editor funciona sem ela (os nomes ficam como a pessoa escreve). */

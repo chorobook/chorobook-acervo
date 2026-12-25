@@ -41,6 +41,7 @@ import { Home } from './editor/home.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
+import { looksLikeVideoTitle, readVideoTitle } from './editor/videotitle.js';
 import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf } from './editor/review.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
@@ -353,11 +354,23 @@ const composerField = new ComposerField(
 );
 /** A lista de compositores do acervo; vazia até chegar (ou se não chegar: os nomes ficam como escritos). */
 let catalog = EMPTY_CATALOG;
+/** O nome e os compositores que o editor tirou do título do vídeo, enquanto ninguém os mudou. */
+let autoTitle = null;
 fetch(COMPOSERS_URL)
   .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
   .then((data) => {
     catalog = catalogOf(data);
-    if (doc) renderReview();
+    if (!doc) return;
+    // O título do vídeo chegou antes da lista: lê de novo, agora com as obras e os compositores.
+    const [first] = doc.songs;
+    if (autoTitle && doc.songs.length === 1 && first.title === autoTitle.title && first.composers.join() === autoTitle.composers.join()) {
+      const read = readVideoTitle(player.title, catalog);
+      autoTitle = read;
+      doc = { ...doc, songs: [{ ...first, title: read.title || first.title, composers: read.composers.length ? read.composers : first.composers }] };
+      render();
+    } else {
+      renderReview();
+    }
   })
   .catch(() => {});
 const playerBar = new PlayerBar({
@@ -624,13 +637,18 @@ ui.form.addEventListener('submit', (event) => {
 
 /**
  * O player avisou algo: duração e título chegam assim. Num vídeo ainda sem nada marcado, a música
- * vai do começo ao fim e leva o título do vídeo.
+ * vai do começo ao fim e leva o nome tirado do título do vídeo (sem o artista e os enfeites; com os
+ * compositores, se a lista conhece a obra).
  */
 function onPlayerChange() {
   if (!doc) return;
   const [first] = doc.songs;
   if (doc.songs.length === 1 && !first.range && player.duration) {
-    doc = { ...doc, songs: [{ ...first, range: { from: 0, to: player.duration }, title: first.title || player.title || '' }] };
+    const read = readVideoTitle(player.title, catalog);
+    const title = first.title || read.title;
+    const composers = first.composers.length ? first.composers : read.composers;
+    autoTitle = { title, composers };
+    doc = { ...doc, songs: [{ ...first, range: { from: 0, to: player.duration }, title, composers }] };
   }
   // Os avisos chegam várias vezes por segundo tocando; a tela só depende da duração e do título
   // (a posição e o play vão a cada quadro).
@@ -2245,7 +2263,10 @@ function suggestionsFor(current) {
   const saved = localStorage.getItem(TRANSCRIBER_KEY) ?? '';
   const transcriber = correction || doc.transcriber ? '' : saved;
   const reviser = correction && !doc.reviser && saved !== doc.transcriber ? saved : '';
+  const read = looksLikeVideoTitle(current.title) ? readVideoTitle(current.title, catalog) : null;
+  const title = read?.title && read.title !== current.title ? read.title : '';
   return [
+    title && { text: `Nome (sem o resto do título do vídeo): ${title}`, apply: () => ({ song: { title } }) },
     composers && { text: `Compositores (pelo título): ${composers.join(' e ')}`, apply: () => ({ song: { composers } }) },
     key && { text: `Tom (pela cifra): ${key}`, apply: () => ({ song: { key } }) },
     artist && { text: `Quem toca (canal do vídeo): ${artist}`, apply: () => ({ song: { artist } }) },
