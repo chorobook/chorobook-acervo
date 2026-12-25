@@ -153,6 +153,7 @@ const ui = {
   compute: byId('compute'),
   computeText: byId('compute-text'),
   importButton: byId('import'),
+  tConcludeNote: byId('t-conclude-note'),
   noAcervo: byId('no-acervo'),
   removeSong: byId('remove-song'),
   result: byId('result'),
@@ -970,6 +971,7 @@ function renderSong() {
   ui.tFrozen.hidden = !frozen;
   ui.tConcludeRow.hidden = frozen;
   ui.tConclude.disabled = job !== null || !doc.songs.every((item) => item.timing);
+  ui.tConcludeNote.textContent = trechosNote(locked);
   const songs = doc.songs.length > 1 ? `${doc.songs.length} músicas · ` : '';
   panels.set('trechos', {
     done: frozen,
@@ -1696,8 +1698,19 @@ ui.tConclude.addEventListener('click', () => {
 });
 ui.tReopen.addEventListener('click', () => {
   doc = { ...doc, rangesDone: false };
-  save('Trechos reabertos. Mudar o trecho de uma música calculada apaga os tempos e as cifras dela.');
+  save('Trechos reabertos: dá para mudar o início e o fim das músicas.');
 });
+
+/**
+ * A linha ao lado de "Concluir os trechos": o que falta para concluir ou, com tudo calculado, por que
+ * o Calcular de novo está apagado (tempo concluído) e o que mudar o trecho apaga.
+ */
+function trechosNote(locked) {
+  const missing = doc.songs.filter((item) => !item.timing).length;
+  if (missing > 0) return doc.songs.length > 1 ? `Calcule todas as músicas do vídeo para concluir (falta${missing > 1 ? 'm' : ''} ${missing}).` : 'Calcule a música para concluir.';
+  if (locked) return `Para calcular ${nameOf(doc.current)} de novo, reabra o tempo dela na etapa Tempo.`;
+  return 'Mudar o início ou o fim de uma música calculada apaga os tempos e as cifras dela.';
+}
 ui.reopen.addEventListener('click', async () => {
   const { cifra } = song();
   if (cifra?.chords.length && !(await ask.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição.', 'Reabrir o tempo'))) return;
