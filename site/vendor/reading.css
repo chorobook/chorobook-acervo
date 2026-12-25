@@ -1138,6 +1138,27 @@
   white-space: nowrap;
 }
 
+/* A onda do som: no meio da faixa, entre os números (em cima) e as batidas e partes (embaixo);
+   na lupa, a altura toda abaixo dos números */
+.cby-ruler__wave {
+  position: absolute;
+  left: 0;
+  top: 12px;
+  width: 100%;
+  height: calc(100% - 23px);
+  color: var(--cby-wave, color-mix(in srgb, var(--cby-soft) 55%, transparent));
+  pointer-events: none;
+}
+
+.cby-ruler__lens-track .cby-ruler__wave {
+  top: 10px;
+  height: calc(100% - 12px);
+}
+
+.cby-ruler__wave[hidden] {
+  display: none;
+}
+
 .cby-ruler__part {
   position: absolute;
   bottom: 0;
@@ -1265,12 +1286,30 @@
   border-style: dashed;
 }
 
+/* As alças do loop: finas, e a área de clique cresce só para fora do trecho (um clique dentro, perto
+   da ponta, leva a agulha em vez de pegar a alça) */
 .cby-ruler--edit .cby-ruler__loop .cby-handle {
   display: grid;
   top: 50%;
-  height: 22px;
+  width: 6px;
+  height: 18px;
+  border-radius: 3px;
   background: var(--cby-loop);
   cursor: ew-resize;
+}
+
+.cby-ruler--edit .cby-ruler__loop .cby-handle::after {
+  width: 2px;
+  height: 8px;
+  border-right: 0;
+}
+
+.cby-ruler--edit .cby-ruler__loop .cby-handle--from::before {
+  inset: -6px 0 -6px -9px;
+}
+
+.cby-ruler--edit .cby-ruler__loop .cby-handle--to::before {
+  inset: -6px -9px -6px 0;
 }
 
 .cby-ruler--edit .cby-ruler__loop:not(.cby-ruler__loop--on) .cby-handle {

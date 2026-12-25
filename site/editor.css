@@ -1921,9 +1921,9 @@ input:focus-visible,
   min-width: 0;
 }
 
-/* Na largura toda, a régua fica mais alta (cabem as partes, as batidas e a agulha com folga) */
+/* Na largura toda, a régua fica mais alta: a onda do som no meio, as batidas e as partes embaixo */
 .p-track .cby-ruler__track {
-  height: 40px;
+  height: 52px;
 }
 
 #p-loop {
