@@ -1,5 +1,7 @@
 // A lista de compositores do acervo (compositores.json, na raiz do repositório): um nome por
-// pessoa, com as outras grafias como apelidos, e as obras conhecidas com os seus compositores. O
+// pessoa, com as outras grafias como apelidos, o nome de registro (`fullName`, opcional) e o item
+// do Wikidata (`wikidata`, opcional, o link de referência), e as obras conhecidas com os seus
+// compositores. O
 // editor escolhe daqui para não duplicar ("Zequinha Abreu" e "Zequinha de Abreu"); o validador do
 // acervo confere a lista. Sem DOM, para ter testes.
 
@@ -42,7 +44,8 @@ function similarity(a, b) {
 export function catalogOf(data) {
   const names = data.composers.map((composer) => composer.name);
   const byKey = new Map();
-  for (const { name, aliases = [] } of data.composers) for (const text of [name, ...aliases]) byKey.set(normalizeName(text), name);
+  // O nome de registro também acha a pessoa ("Alfredo da Rocha Vianna Filho" → Pixinguinha).
+  for (const { name, aliases = [], fullName } of data.composers) for (const text of [name, ...aliases, fullName].filter(Boolean)) byKey.set(normalizeName(text), name);
   const works = new Map(data.works.map(({ title, composers }) => [normalizeName(title), composers]));
   const titles = new Map(data.works.map(({ title }) => [normalizeName(title), title]));
   return { names, byKey, works, titles };
@@ -74,12 +77,14 @@ export function catalogErrors(data) {
   const errors = [];
   if (data?.schemaVersion !== 1 || !Array.isArray(data.composers) || !Array.isArray(data.works)) return ['compositores.json: precisa de schemaVersion 1, composers e works.'];
   const owner = new Map();
-  for (const { name, aliases = [] } of data.composers) {
-    for (const text of [name, ...aliases]) {
-      const key = normalizeName(text);
+  for (const { name, aliases = [], fullName, wikidata } of data.composers) {
+    for (const text of [name, ...aliases, fullName].filter((text) => text !== undefined)) {
+      const key = normalizeName(String(text));
       if (owner.has(key)) errors.push(`"${text}" repete "${owner.get(key)}".`);
       else owner.set(key, name);
     }
+    if (fullName !== undefined && (typeof fullName !== 'string' || !fullName.trim())) errors.push(`${name}: "fullName" deve ser o nome de registro.`);
+    if (wikidata !== undefined && !/^Q\d+$/.test(String(wikidata))) errors.push(`${name}: "wikidata" deve ser o id do item, como Q281086.`);
   }
   const names = new Set(data.composers.map((composer) => composer.name));
   for (const { title, composers } of data.works) {
