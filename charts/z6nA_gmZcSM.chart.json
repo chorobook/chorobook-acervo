@@ -1,7 +1,8 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "videoId": "z6nA_gmZcSM",
   "transcriber": "chorobook",
+  "revisers": [],
   "version": 3,
   "songs": [
     {
@@ -10,7 +11,31 @@
         "Pixinguinha",
         "Benedito Lacerda"
       ],
-      "artist": "Leandro Tigrão, Nailor Proveta, Léo Maximo, Izaías Bueno, Israel Bueno, Getúlio Ribeiro e Allan Gaia",
+      "performers": [
+        {
+          "name": "Leandro Tigrão"
+        },
+        {
+          "name": "Nailor Proveta"
+        },
+        {
+          "name": "Léo Maximo"
+        },
+        {
+          "name": "Izaías Bueno"
+        },
+        {
+          "name": "Israel Bueno"
+        },
+        {
+          "name": "Getúlio Ribeiro"
+        },
+        {
+          "name": "Allan Gaia"
+        }
+      ],
+      "arrangers": [],
+      "source": "",
       "key": "F",
       "start": 6.506461524976859,
       "end": 253.41409700750881,
@@ -934,6 +959,7 @@
         }
       ],
       "endings": [],
+      "tracks": [],
       "completed": [
         "tempo",
         "chart",

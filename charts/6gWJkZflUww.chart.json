@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "videoId": "6gWJkZflUww",
   "transcriber": "chorobook",
   "revisers": [],
@@ -10,7 +10,13 @@
       "composers": [
         "Ernesto Nazareth"
       ],
-      "artist": "Água de Vintém",
+      "performers": [
+        {
+          "name": "Água de Vintém"
+        }
+      ],
+      "arrangers": [],
+      "source": "",
       "key": "G",
       "start": 0,
       "end": 162.243564282205,
@@ -893,6 +899,7 @@
         }
       ],
       "endings": [],
+      "tracks": [],
       "completed": [
         "tempo",
         "chart",
