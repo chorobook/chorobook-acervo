@@ -49,7 +49,7 @@ test('envio: a última exportação fica no navegador', () => {
 test('envio: formulário do GitHub preenchido', () => {
   const { document } = prepareSend(input, null);
   const url = new URL(issueUrl(document, { notes: ' Compasso 12 em dúvida. ' }));
-  assert.equal(url.origin + url.pathname, 'https://github.com/ricardo-kowalski/chorobook-acervo/issues/new');
+  assert.equal(url.origin + url.pathname, 'https://github.com/chorobook/chorobook-acervo/issues/new');
   assert.equal(url.searchParams.get('template'), 'transcricao.yml');
   assert.equal(url.searchParams.get('title'), 'Transcrição: Ingênuo, Conjunto');
   assert.equal(url.searchParams.get('musica'), 'Ingênuo, Conjunto');

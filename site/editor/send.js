@@ -7,7 +7,7 @@ import { exportedContent, exportFileName, nextExport } from '../vendor/chorobook
 import { chartDocument } from './document.js';
 
 const PREFIX = 'chorobook-editor-export:';
-export const ISSUE_URL = 'https://github.com/ricardo-kowalski/chorobook-acervo/issues/new';
+export const ISSUE_URL = 'https://github.com/chorobook/chorobook-acervo/issues/new';
 const ISSUE_TEMPLATE = 'transcricao.yml';
 
 /** A última exportação do vídeo ({ version, date, content }), ou null. */

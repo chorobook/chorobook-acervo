@@ -2,11 +2,11 @@
 
 Transcrições de choro sincronizadas com vídeos do YouTube, feitas no editor deste site e lidas no YouTube com a extensão ChoroBook Play.
 
-[Ver o acervo](https://ricardo-kowalski.github.io/chorobook-acervo/)
+[Ver o acervo](https://chorobook.github.io/chorobook-acervo/)
 
 ## Enviar ou corrigir
 
-No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/ricardo-kowalski/chorobook-acervo/issues/new?template=correcao.yml). Quem usa git pode abrir um pull request direto. Sem conta no GitHub, o arquivo pode ir por e-mail para chorobook.contact@gmail.com.
+No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/chorobook/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/chorobook/chorobook-acervo/issues/new?template=correcao.yml). Quem usa git pode abrir um pull request direto. Sem conta no GitHub, o arquivo pode ir por e-mail para chorobook.contact@gmail.com.
 
 ## Para quem mantém
 
