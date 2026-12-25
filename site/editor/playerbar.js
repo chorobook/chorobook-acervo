@@ -12,6 +12,8 @@ const KEY_STEP_SECONDS = 5;
 
 const byId = (id) => document.getElementById(id);
 const speedText = (rate) => `${rate}x`.replace('.', ',');
+/** "5 a 8" ou "5", dos compassos contados a partir de 0. */
+const measuresSpan = ({ from, to }) => (from === to ? `${from + 1}` : `${from + 1} a ${to + 1}`);
 
 export class PlayerBar {
   /**
@@ -55,6 +57,11 @@ export class PlayerBar {
     this.bar.append(this.done);
     this.head = document.createElement('span');
     this.head.className = 'p-track__head';
+    // O trecho que o ↻ repete (os compassos selecionados): um contorno branco na trilha.
+    this.loopMark = document.createElement('span');
+    this.loopMark.className = 'p-track__loop';
+    this.loopMark.hidden = true;
+    this.bar.append(this.loopMark);
     this.ui.track.append(this.bar, this.head);
   }
 
@@ -141,8 +148,9 @@ export class PlayerBar {
    * Estado que muda pouco: modo, músicas, loop, metrônomo e velocidade. `songs`: [{ name, range }];
    * a trilha vai da música `current` (modo 'song') ou do vídeo todo (modo 'all'). `parts`: as partes
    * da música, [{ label, name, from, to }] em segundos; com elas, a trilha mostra as partes.
+   * `loopRange`: o trecho que o ↻ repete ({ from, to, measures }), quando são os compassos selecionados.
    */
-  render({ mode, songs, current, duration, loop, metronome, muted, rate, parts = [] }) {
+  render({ mode, songs, current, duration, loop, loopRange = null, metronome, muted, rate, parts = [] }) {
     const { ui } = this;
     const all = mode === 'all';
     const song = songs[current];
@@ -157,7 +165,13 @@ export class PlayerBar {
     ui.start.setAttribute('aria-label', all ? 'Voltar ao início do vídeo' : `Voltar ao início de ${song.name}`);
     ui.start.title = ui.start.getAttribute('aria-label');
     ui.loop.setAttribute('aria-pressed', String(loop));
-    ui.loop.title = loop ? 'Repetir: no fim, volta ao início (ligado)' : 'Repetir: desligado, para no fim';
+    const selected = loopRange && `${loopRange.measures.from === loopRange.measures.to ? 'o compasso' : 'os compassos'} ${measuresSpan(loopRange.measures)}`;
+    ui.loop.title = !loop
+      ? 'Repetir: desligado, para no fim. Ligado, repete a música ou os compassos selecionados'
+      : selected
+        ? `Repetindo ${selected} (a seleção)`
+        : 'Repetir: no fim, volta ao início (ligado). Selecione compassos para repetir só eles';
+    ui.loop.classList.toggle('p-loop--selection', !!loopRange);
     ui.metro.setAttribute('aria-pressed', String(metronome));
     if (ui.mute.getAttribute('aria-pressed') !== String(muted) || !ui.mute.firstChild) {
       ui.mute.setAttribute('aria-pressed', String(muted));
@@ -172,7 +186,15 @@ export class PlayerBar {
     const segments = shown.filter((item) => item.range).map((item) => this.segmentOf(item, item.index === current, spanOf(item)));
     this.parts = all ? [] : parts;
     this.partNow = null;
-    this.bar.replaceChildren(...(this.parts.length > 0 ? this.parts.map((part) => this.partOf(part)) : segments), this.done);
+    this.bar.replaceChildren(...(this.parts.length > 0 ? this.parts.map((part) => this.partOf(part)) : segments), this.done, this.loopMark);
+    this.loopMark.hidden = !loopRange || all;
+    if (loopRange && !all) {
+      const width = this.span.to - this.span.from;
+      const at = (t) => (width > 0 ? Math.min(100, Math.max(0, ((t - this.span.from) / width) * 100)) : 0);
+      this.loopMark.style.left = `${at(loopRange.from)}%`;
+      this.loopMark.style.width = `${at(loopRange.to) - at(loopRange.from)}%`;
+      this.loopMark.title = `Repetindo ${selected}`;
+    }
     ui.tags.hidden = this.parts.length === 0;
     ui.tags.replaceChildren(...this.parts.map((part) => this.tagOf(part)));
     ui.track.setAttribute('aria-label', all ? 'Posição no vídeo' : `Posição em ${song.name}`);

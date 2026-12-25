@@ -1969,6 +1969,21 @@ input:focus-visible,
   pointer-events: none;
 }
 
+/* O trecho que o ↻ repete (compassos selecionados): contorno branco, como o loop da extensão. */
+.p-track__loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border: 2px solid var(--text);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+.p-track__loop[hidden] {
+  display: none;
+}
+
 .p-track__head {
   position: absolute;
   top: 0;

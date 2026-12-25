@@ -48,6 +48,7 @@ import { listText, namesFromText, performersFromText, performersText } from './e
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { loadModeration, pendingFor, pendingNote } from './moderation.js';
 import { NewComposerForm } from './editor/newcomposerform.js';
+import { crossedEnd, loopRange, startsOver } from './editor/loop.js';
 import { proposalsFor, proposalsText, unlistedNames } from './editor/newcomposers.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
@@ -1163,6 +1164,7 @@ function renderPlayer() {
     current: doc.current,
     duration: player.duration,
     loop: view.loop,
+    loopRange: activeLoop(),
     metronome: metronome.on,
     muted: player.muted,
     rate: view.rate,
@@ -1232,10 +1234,32 @@ function whereText(time) {
   return `${clock} · ${measure < 0 ? 'anacruse' : `compasso ${measure + 1}`}`;
 }
 
-/** No fim da música: volta ao início com o loop ligado, ou para. */
+/**
+ * O trecho que o ↻ repete agora: os compassos selecionados na etapa aberta (Tempo ou Cifras), ou
+ * null (sem seleção, ele repete a música inteira).
+ */
+function activeLoop() {
+  if (!view.loop || view.mode !== 'song') return null;
+  const selection = panels.current === 'tempo' ? view.sel : panels.current === 'cifras' ? cview.sel : null;
+  return loopRange(song().timing, selection);
+}
+
+/** A posição no quadro anterior, para ver o vídeo passar do fim da seleção repetida. */
+let previousTime = null;
+/** O trecho repetido no último desenho do player: muda com a seleção e a etapa aberta. */
+let shownLoop = '';
+
+/** No fim da seleção repetida volta ao início dela; no fim da música, volta ao início com o loop ligado, ou para. */
 function holdInSong(time, playing) {
+  const previous = previousTime;
+  previousTime = playing ? time : null;
   const { range } = song();
   if (view.mode !== 'song' || !range || !playing || job) return;
+  const loop = activeLoop();
+  if (loop) {
+    if (crossedEnd(previous, time, loop)) player.seek(loop.from);
+    return;
+  }
   if (time < range.to) return;
   if (view.loop) player.seek(range.from);
   else player.pause();
@@ -1250,6 +1274,12 @@ function frame() {
     playerBar.follow({ time, playing, where: whereText(time) });
     ui.needleText.textContent = formatClock(time, tempoGrid.decimals);
     holdInSong(time, playing);
+    const loop = activeLoop();
+    const loopKey = loop ? `${loop.from}-${loop.to}` : '';
+    if (loopKey !== shownLoop) {
+      shownLoop = loopKey;
+      renderPlayer();
+    }
     const { timing } = song();
     if (timing) {
       const grid = gridOf(timing);
@@ -1267,9 +1297,10 @@ function togglePlay() {
     player.pause();
     return;
   }
-  const { from, to } = span();
+  const loop = activeLoop();
+  const { from, to } = loop ?? span();
   const time = currentTime();
-  if (time < from || time >= to - 0.2) player.seek(from);
+  if (startsOver(time, { from, to })) player.seek(from);
   player.play();
 }
 
