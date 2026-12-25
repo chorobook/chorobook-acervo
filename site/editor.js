@@ -153,6 +153,8 @@ const ui = {
   compute: byId('compute'),
   computeText: byId('compute-text'),
   importButton: byId('import'),
+  importText: byId('import-text'),
+  tConcludeNote: byId('t-conclude-note'),
   noAcervo: byId('no-acervo'),
   removeSong: byId('remove-song'),
   result: byId('result'),
@@ -963,6 +965,15 @@ function renderSong() {
   ui.compute.disabled = !bridge.connected || job !== null || locked || frozen || !range;
   ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : frozen ? 'Reabra os trechos para calcular de novo' : locked ? 'Reabra o tempo para calcular de novo' : '';
   ui.importButton.hidden = !acervoEntry;
+  // Numa correção o rascunho já veio do acervo: trazer de novo é voltar à versão publicada.
+  const correcting = isCorrection(doc);
+  ui.importText.textContent = correcting ? 'Voltar à versão publicada' : 'Trazer do acervo';
+  const importIcon = correcting ? 'undo' : 'download';
+  if (ui.importButton.dataset.shown !== importIcon) {
+    ui.importButton.dataset.shown = importIcon;
+    ui.importButton.querySelector('svg')?.replaceWith(icon(importIcon, 16));
+  }
+  ui.importButton.title = correcting ? 'Troca o rascunho pela versão publicada no acervo; as suas mudanças saem' : 'Traz os tempos da versão publicada no acervo';
   ui.importButton.disabled = job !== null || frozen;
   ui.noAcervo.hidden = acervoEntry !== null;
   ui.removeSong.hidden = doc.songs.length < 2;
@@ -970,6 +981,7 @@ function renderSong() {
   ui.tFrozen.hidden = !frozen;
   ui.tConcludeRow.hidden = frozen;
   ui.tConclude.disabled = job !== null || !doc.songs.every((item) => item.timing);
+  ui.tConcludeNote.textContent = trechosNote(locked);
   const songs = doc.songs.length > 1 ? `${doc.songs.length} músicas · ` : '';
   panels.set('trechos', {
     done: frozen,
@@ -1351,7 +1363,10 @@ function draftWork(songs) {
 /** Troca o rascunho pela versão publicada (perguntando antes, se houver trabalho que se perderia). */
 async function importFromAcervo() {
   const lost = draftWork(doc.songs);
-  if (lost && !(await ask.confirm(`O rascunho será trocado pela versão do acervo: ${lost} saem, e o Desfazer não volta.`, 'Trazer do acervo'))) return;
+  const question = isCorrection(doc)
+    ? ['O rascunho volta a ser a versão publicada no acervo: as suas mudanças saem, e o Desfazer não volta.', 'Voltar à versão publicada']
+    : [`O rascunho será trocado pela versão do acervo: ${lost} saem, e o Desfazer não volta.`, 'Trazer do acervo'];
+  if (lost && !(await ask.confirm(...question))) return;
   try {
     const document = await loadFromAcervo(doc.videoId);
     const { songs, transcriber, revisers, version } = document;
@@ -1696,8 +1711,19 @@ ui.tConclude.addEventListener('click', () => {
 });
 ui.tReopen.addEventListener('click', () => {
   doc = { ...doc, rangesDone: false };
-  save('Trechos reabertos. Mudar o trecho de uma música calculada apaga os tempos e as cifras dela.');
+  save('Trechos reabertos: dá para mudar o início e o fim das músicas.');
 });
+
+/**
+ * A linha ao lado de "Concluir os trechos": o que falta para concluir ou, com tudo calculado, por que
+ * o Calcular de novo está apagado (tempo concluído) e o que mudar o trecho apaga.
+ */
+function trechosNote(locked) {
+  const missing = doc.songs.filter((item) => !item.timing).length;
+  if (missing > 0) return doc.songs.length > 1 ? `Calcule todas as músicas do vídeo para concluir (falta${missing > 1 ? 'm' : ''} ${missing}).` : 'Calcule a música para concluir.';
+  if (locked) return `Para calcular ${nameOf(doc.current)} de novo, reabra o tempo dela na etapa Tempo.`;
+  return 'Mudar o início ou o fim de uma música calculada apaga os tempos e as cifras dela.';
+}
 ui.reopen.addEventListener('click', async () => {
   const { cifra } = song();
   if (cifra?.chords.length && !(await ask.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição.', 'Reabrir o tempo'))) return;

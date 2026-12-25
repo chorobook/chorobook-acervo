@@ -126,7 +126,7 @@
                 <span id="song-status" class="muted small"></span>
                 <div class="song__actions">
                   <button id="compute" class="btn btn--primary" type="button"><span data-icon="playSmall" data-size="14"></span><span id="compute-text">Calcular</span></button>
-                  <button id="import" class="btn" type="button" hidden title="Traz os tempos da versão publicada no acervo"><span data-icon="download" data-size="16"></span>Acervo</button>
+                  <button id="import" class="btn" type="button" hidden title="Traz os tempos da versão publicada no acervo"><span data-icon="download" data-size="16"></span><span id="import-text">Trazer do acervo</span></button>
                   <span id="no-acervo" class="muted small" hidden>sem versão no acervo</span>
                   <button id="remove-song" class="link" type="button" hidden>Remover a música</button>
                 </div>
@@ -134,7 +134,7 @@
             </div>
             <p id="result" class="result" role="status"></p>
             <div id="t-conclude-row" class="conclude">
-              <span class="conclude__note muted small">Calcule todas as músicas do vídeo para concluir. Mudar o trecho de uma música calculada apaga os tempos e as cifras dela.</span>
+              <span id="t-conclude-note" class="conclude__note muted small"></span>
               <button id="t-conclude" class="btn btn--primary" type="button" title="Trava onde cada música começa e termina no vídeo">Concluir os trechos</button>
             </div>
           </div>
