@@ -958,7 +958,7 @@ function renderSong() {
   const songs = doc.songs.length > 1 ? `${doc.songs.length} músicas · ` : '';
   panels.set('trechos', {
     done: frozen,
-    summary: range ? `${songs}${nameOf(doc.current)}: ${spanText(current)} · ${current.timeSignature}` : 'marque a música no vídeo',
+    summary: range ? `${songs}${spanText(current)} · ${current.timeSignature}` : 'marque a música no vídeo',
   });
 }
 
@@ -972,7 +972,7 @@ function renderTempo() {
   if (!timing) {
     view.sel = null;
     ui.selBar.hidden = true;
-    panels.set('tempo', { done: false, summary: `calcule ${nameOf(doc.current)} primeiro` });
+    panels.set('tempo', { done: false, summary: 'calcule a música primeiro' });
     return;
   }
   const doubts = doubtful(timing, model);
@@ -1007,7 +1007,7 @@ function renderTempo() {
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {
     done: locked,
-    summary: `${nameOf(doc.current)}: ${count} compassos · ${[...meters].join(', ')}${bpm ? ` · ♩ ${Math.round(bpm)}` : ''}${doubts.length ? ` · ${doubts.length} em dúvida` : ''}${locked ? ' · concluído' : ''}`,
+    summary: `${count} compassos · ${[...meters].join(', ')}${bpm ? ` · ♩ ${Math.round(bpm)}` : ''}${doubts.length ? ` · ${doubts.length} em dúvida` : ''}`,
   });
 }
 
@@ -1719,7 +1719,7 @@ function renderCifras() {
     const { count } = cifraGrid();
     if (cview.sel && cview.sel.to >= count) cview.sel = null;
     chordStrip.render({ lines: readingLines(song()), spans: [], count, selection: cview.sel, part: null });
-    panels.set('cifras', { done: false, summary: `${nameOf(doc.current)}: sem cifra (opcional)` });
+    panels.set('cifras', { done: false, summary: 'sem cifra (opcional)' });
     return;
   }
   const done = cifraDone();
@@ -1738,7 +1738,7 @@ function renderCifras() {
   renderCifraBars();
   panels.set('cifras', {
     done,
-    summary: `${nameOf(doc.current)}: ${parts.map((p) => p.label).join(' ') || 'sem partes'} · ${filled} de ${count} com acorde${done ? ' · concluídas' : ''}`,
+    summary: `${parts.map((p) => p.label).join(' ') || 'sem partes'} · ${filled} de ${count} com acorde`,
   });
 }
 
@@ -2155,7 +2155,7 @@ function renderReview() {
   ui.rConclude.disabled = !tempoDone() || !cifraDone();
   if (!timing) {
     ui.rHint.textContent = '';
-    panels.set('revisao', { done: false, summary: `${nameOf(doc.current)} · depois de calcular o tempo` });
+    panels.set('revisao', { done: false, summary: 'depois de calcular o tempo' });
     return;
   }
   const doubts = doubtful(timing, model);
@@ -2166,7 +2166,7 @@ function renderReview() {
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
   ui.rHint.textContent = reviewHint(missing, issues);
   const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
-  panels.set('revisao', { done, summary: `${nameOf(doc.current)} · ${done ? 'concluída · ' : ''}${stats.slice(0, 2).join(' · ')} · ${open}` });
+  panels.set('revisao', { done, summary: open });
 }
 
 /** A grade, completa ou compacta. */
