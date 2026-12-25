@@ -865,6 +865,119 @@ input:focus-visible,
   white-space: nowrap;
 }
 
+/* A barra de etapas (panels.js): uma etapa à vista por vez. */
+.steps-bar {
+  margin-bottom: -12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.step {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.step:hover {
+  background: var(--raised);
+}
+
+.step--ahead {
+  opacity: 0.45;
+}
+
+.step__dot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--edge);
+  border-radius: 50%;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.step--done .step__dot {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--ground);
+}
+
+.step[aria-current='step'] .step__dot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+}
+
+.step__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.step__label {
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.step[aria-current='step'] .step__label {
+  color: var(--accent);
+}
+
+.step__summary {
+  overflow: hidden;
+  max-width: 240px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.steps-bar__link {
+  flex: 1 1 24px;
+  min-width: 12px;
+  height: 2px;
+  background: var(--edge);
+}
+
+.steps-bar__link--done {
+  background: var(--ok);
+}
+
+/* Com a barra, o cabeçalho da seção fica só como título. */
+.panel__head {
+  pointer-events: none;
+}
+
+.panel__head > svg:first-child,
+.panel__head .panel__badge,
+.panel__head .panel__summary {
+  display: none;
+}
+
+/* Tela estreita: só os números, e o nome da etapa aberta. */
+@media (max-width: 760px) {
+  .step__summary,
+  .step:not([aria-current='step']) .step__text {
+    display: none;
+  }
+}
+
 .panel__body {
   padding: 4px 20px 16px;
   display: flex;

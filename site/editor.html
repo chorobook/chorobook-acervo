@@ -39,7 +39,7 @@
           <span data-icon="eye"></span>
           <div class="grow">
             <strong id="envio-title"></strong>
-            <p class="small muted">Ouça e confira cada painel. Para publicar, faça o merge do PR no GitHub; para recusar, feche o PR. Para corrigir, reabra a etapa, ajuste e baixe o arquivo para pôr no PR.</p>
+            <p class="small muted">Ouça e confira cada etapa. Para publicar, faça o merge do PR no GitHub; para recusar, feche o PR. Para corrigir, reabra a etapa, ajuste e baixe o arquivo para pôr no PR.</p>
           </div>
           <a id="envio-issue" class="btn btn--small" target="_blank" rel="noopener">Ver a issue</a>
           <button id="envio-leave" class="btn btn--small" type="button">Sair da avaliação</button>
@@ -96,7 +96,7 @@
         <div id="ext" class="ext ext--searching" role="status"><span data-icon="search" data-stroke="2.4"></span><span class="ext__body"><strong class="ext__title">Procurando a extensão ChoroBook Play…</strong><span class="ext__text">Ela calcula os tempos e ouve de novo os trechos.</span></span></div>
 
         <!-- 1. Trechos do vídeo -->
-        <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos">
+        <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos" data-step="Trechos">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">1</span>
@@ -141,7 +141,7 @@
         </section>
 
         <!-- 2. Tempo e compassos -->
-        <section class="panel" aria-label="Tempo e compassos" data-panel="tempo">
+        <section class="panel" aria-label="Tempo e compassos" data-panel="tempo" data-step="Tempo">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">2</span>
@@ -149,7 +149,7 @@
             <span class="panel__summary"></span>
           </button>
           <div class="panel__body" hidden>
-            <p id="no-grid" class="intro">Calcule a música no painel 1 (ou traga a versão do acervo) para ver os compassos aqui.</p>
+            <p id="no-grid" class="intro">Calcule a música na etapa 1, Trechos (ou traga a versão do acervo) para ver os compassos aqui.</p>
             <div id="frozen" class="frozen" role="status" hidden>
               <span data-icon="lock"></span>
               <span class="frozen__text">Tempo concluído e guardado neste computador. Para mudar, reabra.</span>
@@ -217,7 +217,7 @@
         </section>
 
         <!-- 3 e 4: chegam nos próximos passos -->
-        <section class="panel" aria-label="Cifras" data-panel="cifras">
+        <section class="panel" aria-label="Cifras" data-panel="cifras" data-step="Cifras">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">3</span>
@@ -347,7 +347,7 @@
             </div>
           </div>
         </section>
-        <section class="panel" aria-label="Revisão" data-panel="revisao">
+        <section class="panel" aria-label="Revisão" data-panel="revisao" data-step="Revisão">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
             <span class="panel__badge">4</span>
