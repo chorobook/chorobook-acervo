@@ -45,6 +45,11 @@ function node(tag, className, parent, text = '') {
 /** A folga, em px, em volta do andamento escrito para o clique duplo abrir o campo. */
 const TEMPO_TEXT_PAD = 6;
 
+/** O aviso discreto ao lado de "Batidas ouvidas": quem ouve é um modelo, e ele erra. */
+export const MODEL_NOTE = 'Geradas automaticamente por um modelo que ouve o áudio: podem não ser precisas. Confira de ouvido.';
+/** Na linha das batidas, quando a música não tem o que o modelo ouviu (tempos vindos do acervo). */
+export const NOT_HEARD = 'Sem batidas ouvidas: estes tempos vieram do acervo. Calcule para o modelo ouvir.';
+
 export class TempoGrid {
   /**
    * `onSeek(time)` num clique na régua ou num compasso; `onBeatsToggle(show)` no olho;
@@ -168,7 +173,13 @@ export class TempoGrid {
     this.zoomText.setAttribute('aria-live', 'polite');
     this.zoomIn = this.squareButton(ruler, 'plus', 'Mais zoom', () => this.setZoom(1));
     const beats = node('div', 'tgrid__row tgrid__row--beats', top);
-    node('strong', '', beats, 'Batidas ouvidas').title = 'Onde o modelo ouviu batidas; traço alto: tempo 1';
+    const beatsLabel = node('strong', 'tgrid__beats-label', beats, 'Batidas ouvidas');
+    beatsLabel.title = `Onde o modelo ouviu batidas; traço alto: tempo 1. ${MODEL_NOTE}`;
+    const info = icon('info', 13, 2.2);
+    info.classList.add('tgrid__info');
+    info.setAttribute('aria-label', MODEL_NOTE);
+    info.setAttribute('role', 'img');
+    beatsLabel.append(info);
     this.eye = node('button', 'eye', beats);
     this.eye.type = 'button';
     this.eye.setAttribute('aria-label', 'Mostrar as batidas ouvidas');
@@ -196,6 +207,8 @@ export class TempoGrid {
     this.scrub = node('div', 'tgrid__scrub', this.inner);
     this.marks = node('div', 'tgrid__marks', this.scrub);
     this.pulses = node('div', 'tgrid__pulses', this.scrub);
+    this.pulsesNote = node('span', 'tgrid__pulses-note', this.scrub, NOT_HEARD);
+    this.pulsesNote.hidden = true;
     this.cells = node('div', 'tgrid__cells', this.inner);
     this.head = node('span', 'tgrid__head', this.inner);
     this.knob = node('span', 'tgrid__knob', this.inner);
@@ -545,8 +558,11 @@ export class TempoGrid {
    * `locked`: tempo concluído (o cadeado aparece). `locks`: os compassos travados, com cadeado na
    * célula. `selection`: { from, to } ou null.
    */
-  render({ measures, statuses, pulses, showBeats, locked, locks, selection }) {
+  render({ measures, statuses, pulses, heard = true, showBeats, locked, locks, selection }) {
     this.data = { measures, statuses, pulses, showBeats, selection, locked, locks };
+    // Sem o que o modelo ouviu, o olho não teria o que mostrar: no lugar, a linha diz por quê.
+    this.eye.hidden = !heard;
+    this.pulsesNote.hidden = heard;
     if (locked) this.editing = null;
     this.lock.style.display = locked ? '' : 'none';
     this.eye.setAttribute('aria-pressed', String(showBeats));

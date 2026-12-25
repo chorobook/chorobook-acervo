@@ -87,6 +87,7 @@ import {
   measureStatus,
   measuresOf,
   newModel,
+  withReheard,
   placeAndRepair,
   repairDoubtful,
   startAt,
@@ -1016,7 +1017,7 @@ function renderTempo() {
   ui.repair.textContent = doubts.length > 0 ? `Refazer os em dúvida (${doubts.length})` : 'Refazer os em dúvida';
   ui.undo.disabled = !history.canUndo;
   if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
-  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), showBeats: view.showBeats, locked, locks, selection: view.sel });
+  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked, locks, selection: view.sel });
   renderSelection();
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {
@@ -1461,14 +1462,15 @@ document.addEventListener('keydown', (event) => {
  * Uma operação de selection.js nos tempos da música em edição: os tempos novos entram no histórico
  * (o modelo fica, sem as estimativas antigas), null não muda nada e { error } só avisa.
  */
-function editSelection(result, note, index = doc.current) {
+function editSelection(result, note, index = doc.current, heardModel = undefined) {
   if (!result) return;
   if (result.error) {
     view.selNote = `${result.error} Nada mudou.`;
     renderSelection();
     return;
   }
-  const { model, range } = doc.songs[index];
+  const { range } = doc.songs[index];
+  const model = heardModel === undefined ? doc.songs[index].model : heardModel;
   // Esticar para a esquerda (presa a um travado) pode fazer a música começar antes do trecho.
   const from = Math.floor(result.beats[0] * 10) / 10;
   const earlier = range && from < range.from;
@@ -1642,13 +1644,14 @@ async function recalcSelection() {
     view.selNote = text;
     renderSelection();
   };
-  const result = await listenTo(listenSpan(timing, from, to, range), index, say, { from, to });
+  const span = listenSpan(timing, from, to, range);
+  const result = await listenTo(span, index, say, { from, to });
   if (!result) return;
   // Os tempos de agora (a música pode ter mudado durante a escuta).
   const now = doc.songs[index].timing;
   const done = to === measuresOf(timing).filter((m) => m.index >= 0).length - 1 ? `do compasso ${from + 1} ao fim` : measuresText(from, to);
   const heard = relistened(now, from, to, newModel(result).beats);
-  editSelection(keepLocks(now, heard, doc.songs[index].locks, { from, to }), `Ouvido de novo: ${done}.`, index);
+  editSelection(keepLocks(now, heard, doc.songs[index].locks, { from, to }), `Ouvido de novo: ${done}.`, index, withReheard(doc.songs[index].model, span, result));
 }
 
 ui.selClear.addEventListener('click', clearSelection);

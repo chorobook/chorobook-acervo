@@ -8,7 +8,9 @@
 //   - beats: os tempos do modelo depois da limpeza;
 //   - factor: tempos do modelo por tempo da grade (null = automático; 0,5 dobra o andamento);
 //   - shift: ajuste de sincronia em segundos;
-//   - estimated: compassos que ficaram estimados pelos vizinhos depois do conserto.
+//   - estimated: compassos que ficaram estimados pelos vizinhos depois do conserto;
+//   - reheard: trechos ouvidos de novo pela seleção ({ from, to, beats: [{ time, down }] }, sem o
+//     ajuste de sincronia): nas batidas ouvidas, valem no lugar do resultado (ausente: nenhum).
 // `timing`: a parte da música que sai daqui.
 //   { timeSignature, meterChanges, freeMeasures, beats, pickupBeats }
 //   O encaixe do modelo sai com uma fórmula só; mudanças de compasso e compassos livres vêm do
@@ -263,8 +265,36 @@ export function measureStatus(timing, model, doubts = []) {
 /** As batidas que o modelo ouviu (com a sincronia), marcando os tempos 1. */
 export function heardBeats(model) {
   if (!model) return [];
+  const reheard = model.reheard ?? [];
+  const covered = (time) => reheard.some((span) => time >= span.from && time <= span.to);
   const downs = new Set(model.result.downbeats);
-  return model.result.beats.map((time) => ({ time: roundTime(time + model.shift), down: downs.has(time) }));
+  const first = model.result.beats.filter((time) => !covered(time)).map((time) => ({ time, down: downs.has(time) }));
+  return [...first, ...reheard.flatMap((span) => span.beats)]
+    .sort((a, b) => a.time - b.time)
+    .map(({ time, down }) => ({ time: roundTime(time + model.shift), down }));
+}
+
+/**
+ * O modelo com o trecho `span` (no tempo do vídeo) ouvido de novo: as batidas de `result` nele passam
+ * a valer nas batidas ouvidas, no lugar das de antes. O encaixe e as situações seguem o resultado
+ * inteiro; sem modelo (documento do acervo), fica null.
+ */
+export function withReheard(model, span, result) {
+  if (!model) return null;
+  const back = (time) => roundTime(time - model.shift);
+  const from = back(span.from);
+  const to = back(span.to);
+  const downs = new Set(result.downbeats);
+  const beats = result.beats
+    .filter((time) => time >= span.from && time <= span.to)
+    .map((time) => ({ time: back(time), down: downs.has(time) }));
+  // Um trecho de antes que o novo cobre em parte fica só com o que sobra dos lados.
+  const part = (old, a, b) => ({ from: a, to: b, beats: old.beats.filter((beat) => beat.time >= a && beat.time <= b) });
+  const kept = (model.reheard ?? []).flatMap((old) => {
+    if (old.to < from || old.from > to) return [old];
+    return [old.from < from && part(old, old.from, roundTime(from - 0.001)), old.to > to && part(old, roundTime(to + 0.001), old.to)].filter(Boolean);
+  });
+  return { ...model, reheard: [...kept, { from, to, beats }].sort((a, b) => a.from - b.from) };
 }
 
 /** Em que compasso (a partir de 0) cai o instante; -1 na anacruse, null fora dos tempos. */
