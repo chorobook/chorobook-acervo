@@ -1,4 +1,5 @@
-// Gera dist/, o que vai para o GitHub Pages: index.json, charts/, compositores.json e a página (site/).
+// Gera dist/, o que vai para o GitHub Pages: index.json, charts/, compositores.json, moderacao.json
+// (os envios esperando moderação, só com GITHUB_TOKEN; sem ele, vazio) e a página (site/).
 // Uso: npm run build
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,6 +7,7 @@ import { readCharts, report } from './charts.mjs';
 import { COMPOSERS_FILE, readComposers } from './composers.mjs';
 import { publications } from './history.mjs';
 import { buildIndex } from './index.mjs';
+import { fetchPending, MODERATION_FILE } from './moderation.mjs';
 
 const entries = readCharts('charts');
 const composers = readComposers();
@@ -21,6 +23,9 @@ if (existsSync('dist/editor.html')) {
 for (const { name, document } of entries) writeFileSync(`dist/charts/${name}`, JSON.stringify(document));
 writeFileSync('dist/index.json', JSON.stringify(index));
 writeFileSync(`dist/${COMPOSERS_FILE}`, JSON.stringify(composers));
+const pending = await fetchPending();
+writeFileSync(`dist/${MODERATION_FILE}`, JSON.stringify({ schemaVersion: 1, pending: pending ?? [] }));
+if (pending) console.log(`dist/${MODERATION_FILE}: ${pending.length} envios esperando moderação.`);
 console.log(`dist/index.json: ${entries.length} vídeos, ${index.charts.length} músicas.`);
 
 /** A versão do package.json e o commit, como "v0.1.0 · 1af4e5e": diz qual publicação está no ar. */

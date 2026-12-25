@@ -786,6 +786,21 @@ input:focus-visible,
   color: var(--ok);
 }
 
+/* Em moderação: o vídeo já tem um envio esperando; um aviso, não um erro. */
+.ext--pending {
+  border-color: color-mix(in srgb, var(--info) 60%, transparent);
+  background: color-mix(in srgb, var(--info) 12%, var(--panel));
+}
+
+.ext--pending > svg,
+.ext--pending .ext__title {
+  color: var(--info);
+}
+
+.ext--pending[hidden] {
+  display: none;
+}
+
 .ext--missing {
   border: 2px solid var(--off);
   background: color-mix(in srgb, var(--off) 18%, var(--panel));

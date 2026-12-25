@@ -95,6 +95,8 @@
         <div class="frame"><iframe id="player" title="Vídeo do YouTube" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
         <div id="ext" class="ext ext--searching" role="status"><span data-icon="search" data-stroke="2.4"></span><span class="ext__body"><strong class="ext__title">Procurando a extensão ChoroBook Play…</strong><span class="ext__text">Ela calcula os tempos e ouve de novo os trechos.</span></span></div>
 
+        <div id="pending" class="ext ext--pending" role="status" hidden><span data-icon="info" data-stroke="2.2"></span><span class="ext__body"><strong class="ext__title">Em moderação</strong><span id="pending-text" class="ext__text"></span></span><span class="ext__actions"><a id="pending-link" class="btn btn--small" target="_blank" rel="noopener">Ver o envio</a></span></div>
+
         <!-- 1. Trechos do vídeo -->
         <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos" data-step="Trechos">
           <button class="panel__head" type="button" aria-expanded="false">

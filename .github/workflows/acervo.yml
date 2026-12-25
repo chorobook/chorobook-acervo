@@ -4,13 +4,21 @@ on:
   pull_request:
   push:
     branches: [main, develop]
+  # Um envio aberto, fechado ou com o rótulo mudado republica o site: a marca "em moderação"
+  # (moderacao.json) acompanha as issues de envio.
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
   contents: read
+  # Para ler as issues de envio no build (moderacao.json).
+  issues: read
 
 jobs:
   validate:
+    # Das issues, só as de envio interessam (o rótulo "envio" vem do formulário).
+    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'envio') || github.event.label.name == 'envio'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -23,6 +31,10 @@ jobs:
           node-version: 24
       - run: npm test
       - run: npm run build
+        env:
+          # Só na publicação: o build lê as issues de envio para o moderacao.json.
+          GITHUB_TOKEN: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.GITHUB_TOKEN || '' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
