@@ -24,7 +24,7 @@ test('numa correção, o autor fica e quem corrige entra no fim das correções'
 test('o rascunho guarda quem corrigiu e quem corrige', () => {
   const data = new Map();
   const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
-  const song = { title: 'A', composers: [], artist: '', key: '', range: { from: 0, to: 10 }, timeSignature: '2/4', timing: null, model: null, cifra: null, completed: [], locks: [] };
+  const song = { title: 'A', composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range: { from: 0, to: 10 }, timeSignature: '2/4', timing: null, model: null, cifra: null, completed: [], locks: [] };
   assert.ok(saveDraft(storage, 'v', { songs: [song], current: 0, transcriber: 'Ana', acervoVersion: 2, revisers: ['Bruno'], reviser: 'Carla' }));
   const draft = loadDraft(storage, 'v');
   assert.deepEqual([draft.revisers, draft.reviser], [['Bruno'], 'Carla']);

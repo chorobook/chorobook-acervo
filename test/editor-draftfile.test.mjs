@@ -17,7 +17,7 @@ const memory = () => {
     data,
   };
 };
-const song = (title) => ({ title, composers: [], artist: '', key: '', range: { from: 0, to: 10 }, timeSignature: '2/4', timing: null, model: null, cifra: null, completed: [], locks: [] });
+const song = (title) => ({ title, composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range: { from: 0, to: 10 }, timeSignature: '2/4', timing: null, model: null, cifra: null, completed: [], locks: [] });
 const A = 'aaaaaaaaaaa';
 const B = 'bbbbbbbbbbb';
 /** Guarda um rascunho com o instante dado (o saveDraft usa o relógio). */

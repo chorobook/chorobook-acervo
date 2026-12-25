@@ -44,6 +44,7 @@ import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
 import { looksLikeVideoTitle, readVideoTitle } from './editor/videotitle.js';
 import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf } from './editor/review.js';
+import { performersFromText, performersText } from './editor/performers.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { ReviewSheet } from './editor/reviewsheet.js';
 import { ComposerField } from './editor/composerfield.js';
@@ -449,7 +450,7 @@ let playerSeen = '';
 let acervoEntry = null;
 let discardArmed = null;
 
-const blankSong = (range = null) => ({ title: '', composers: [], artist: '', key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
+const blankSong = (range = null) => ({ title: '', composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [] });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
 /** Os trechos concluídos (do vídeo todo, não de uma música): as músicas não mudam de lugar. */
@@ -1302,7 +1303,7 @@ ui.compute.addEventListener('click', async () => {
 function draftWork(songs) {
   const kinds = [
     ['trechos', (item) => item.range],
-    ['títulos', (item) => item.title || item.artist || item.key],
+    ['títulos', (item) => item.title || item.performers?.length || item.key],
     ['tempos', (item) => item.timing],
     ['cifras', (item) => item.cifra?.chords.length],
   ].filter(([, has]) => songs.some(has)).map(([name]) => name);
@@ -2105,14 +2106,14 @@ ui.cReopen.addEventListener('click', () => {
 // Painel 4: revisão
 
 const WHERE_TEXT = { tempo: 'Tempo e compassos', cifras: 'Cifras', dados: 'Dados da música' };
-const META_INPUTS = { artist: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber, reviser: ui.rReviser };
+const META_INPUTS = { performers: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber, reviser: ui.rReviser };
 /** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu e quem corrige, do vídeo. */
-const metaOf = () => ({ artist: song().artist, key: song().key, transcriber: doc.transcriber, reviser: doc.reviser });
+const metaOf = () => ({ performers: performersText(song().performers), key: song().key, transcriber: doc.transcriber, reviser: doc.reviser });
 /** O que falta preencher: numa correção, também quem corrige. */
 /** O que falta nos dados de cada música, para o envio: "Ingênuo: o tom". */
 function dataGaps() {
   const gaps = doc.songs.flatMap((item, i) => {
-    const missing = missingMeta({ artist: item.artist, key: item.key, transcriber: doc.transcriber });
+    const missing = missingMeta({ performers: item.performers, key: item.key, transcriber: doc.transcriber });
     return missing.length ? [`${nameOf(i)}: ${missing.map((field) => META_NAMES[field]).join(', ')}`] : [];
   });
   if (isCorrection(doc) && !doc.reviser.trim()) gaps.push('quem corrigiu');
@@ -2268,7 +2269,7 @@ ui.rSizes.addEventListener('click', (event) => {
 function suggestionsFor(current) {
   const composers = current.composers.length ? null : composersOf(catalog, current.title);
   const key = current.key ? null : keyFromCifra(current.cifra);
-  const artist = current.artist ? '' : player.author;
+  const artist = current.performers.length ? '' : player.author;
   const correction = isCorrection(doc);
   const saved = localStorage.getItem(TRANSCRIBER_KEY) ?? '';
   const transcriber = correction || doc.transcriber ? '' : saved;
@@ -2286,7 +2287,7 @@ function suggestionsFor(current) {
       apply: () => ({ song: { composers: names } }),
     })),
     key && { field: 'key', value: key, why: 'pela cifra', apply: () => ({ song: { key } }) },
-    artist && { field: 'artist', value: artist, why: 'canal do vídeo', apply: () => ({ song: { artist } }) },
+    artist && { field: 'performers', value: artist, why: 'canal do vídeo', apply: () => ({ song: { performers: [{ name: artist }] } }) },
     transcriber && { field: 'transcriber', value: transcriber, why: 'o último nome usado aqui', apply: () => ({ transcriber }) },
     reviser && { field: 'reviser', value: reviser, why: 'o último nome usado aqui', apply: () => ({ reviser }) },
   ].filter(Boolean);
@@ -2336,7 +2337,11 @@ function applySuggestions(items) {
   updateSong(Object.assign({}, ...picked.map((item) => item.song ?? {})));
 }
 
-ui.rArtist.addEventListener('change', () => updateSong({ artist: ui.rArtist.value.trim() }));
+// Quem toca é uma lista no formato; aqui, um texto só. Sem mudança no texto, a lista fica como está.
+ui.rArtist.addEventListener('change', () => {
+  if (ui.rArtist.value.trim() === performersText(song().performers)) return;
+  updateSong({ performers: performersFromText(ui.rArtist.value) });
+});
 ui.rKey.addEventListener('change', () => {
   const key = normalizeKey(ui.rKey.value);
   if (key === null) {
@@ -2390,7 +2395,7 @@ let sending = null;
 function songLine(item) {
   const li = document.createElement('li');
   const title = document.createElement('strong');
-  title.textContent = [item.title || 'Sem título', item.artist].filter(Boolean).join(' · ');
+  title.textContent = [item.title || 'Sem título', performersText(item.performers)].filter(Boolean).join(' · ');
   const detail = document.createElement('span');
   detail.className = 'small muted';
   const chords = item.chords.length ? `${item.chords.length} acordes, forma ${item.parts.map((part) => part.label).join(' ')}` : 'sem cifras';

@@ -10,7 +10,7 @@ import { buildIndex } from '../scripts/index.mjs';
 
 const song = {
   title: 'Exemplo',
-  artist: 'Regional',
+  performers: [{ name: 'Regional' }],
   key: 'Dm',
   start: 1,
   end: 4,
@@ -20,16 +20,23 @@ const song = {
   parts: [{ label: 'A', startMeasure: 0 }],
   chords: [{ measure: 1, beat: 1, name: 'A7' }],
 };
-const valid = { schemaVersion: 2, videoId: 'abcdefghij_', transcriber: 'Ana', songs: [song] };
+const valid = { schemaVersion: 3, videoId: 'abcdefghij_', transcriber: 'Ana', songs: [song] };
 const FILE = 'abcdefghij_.chart.json';
 const check = (document, file = FILE) => checkChart(file, JSON.stringify(document)).errors.join(' ');
 /** Erros com uma mudança no documento, ou na música. */
 const errorsOf = (change, file = FILE) => check({ ...valid, ...change }, file);
 const songErrors = (change) => errorsOf({ songs: [{ ...song, ...change }] });
 
-test('aceita uma transcrição completa, com ou sem artista e tom', () => {
+test('linhas de instrumentos dentro dos compassos', () => {
+  const track = (measure, beat) => [{ instrument: 'guitar_6', chords: [{ measure, beat, name: 'A7/C#' }] }];
+  assert.equal(songErrors({ tracks: track(1, 1) }), '');
+  assert.match(songErrors({ tracks: track(9, 0) }), /linha de instrumento/);
+  assert.match(songErrors({ tracks: track(1, 2) }), /linha de instrumento/);
+});
+
+test('aceita uma transcrição completa, com ou sem quem toca e tom', () => {
   assert.equal(errorsOf({}), '');
-  assert.equal(songErrors({ artist: undefined, key: undefined }), '');
+  assert.equal(songErrors({ performers: undefined, key: undefined }), '');
 });
 
 test('recusa o que falta ou não bate', () => {

@@ -6,7 +6,7 @@ const memory = () => {
   const data = new Map();
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k), data };
 };
-const song = (completed = []) => ({ title: 'A', composers: [], artist: '', key: '', range: { from: 0, to: 10 }, timeSignature: '2/4', timing: null, model: null, cifra: null, completed, locks: [] });
+const song = (completed = []) => ({ title: 'A', composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range: { from: 0, to: 10 }, timeSignature: '2/4', timing: null, model: null, cifra: null, completed, locks: [] });
 
 test('o rascunho guarda os trechos concluídos', () => {
   const storage = memory();

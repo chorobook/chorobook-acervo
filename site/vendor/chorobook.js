@@ -328,14 +328,17 @@ function isObject(value) {
 }
 
 // src/schema/chart.ts
-var CHART_SCHEMA_VERSION = 2;
+var CHART_SCHEMA_VERSION = 3;
 var STAGES = ["tempo", "chart", "review"];
 var TIME_SIGNATURES = ["2/4", "3/4", "4/4"];
+var TRACK_INSTRUMENTS = { guitar_7: 7, guitar_6: 6, cavaquinho: 4 };
 function emptySong(title = "", timeSignature = "2/4") {
   return {
     title,
     composers: [],
-    artist: "",
+    performers: [],
+    arrangers: [],
+    source: "",
     key: "",
     start: 0,
     end: 0,
@@ -347,6 +350,7 @@ function emptySong(title = "", timeSignature = "2/4") {
     parts: [],
     chords: [],
     endings: [],
+    tracks: [],
     completed: []
   };
 }
@@ -435,8 +439,30 @@ function withReviser(transcriber, revisers, name) {
   }
   return out;
 }
+function listText(list) {
+  return list.length < 2 ? list[0] ?? "" : `${list.slice(0, -1).join(", ")} e ${list.at(-1)}`;
+}
+function performersText(performers) {
+  return listText(performers.map(({ name, instrument }) => instrument ? `${name} (${instrument})` : name));
+}
+function chordsFor(song, instrument) {
+  const track = song.tracks.find((item) => item.instrument === instrument);
+  if (!track) return song.chords;
+  const at = (measure, beat) => `${measure}:${beat}`;
+  const changes = new Map(track.chords.map((chord) => [at(chord.measure, chord.beat), chord]));
+  const merged = song.chords.map((chord) => {
+    const change = changes.get(at(chord.measure, chord.beat));
+    if (!change) return chord;
+    changes.delete(at(chord.measure, chord.beat));
+    return { ...chord, ...change.name !== void 0 && { name: change.name }, ...change.shape !== void 0 && { shape: change.shape } };
+  });
+  for (const change of changes.values()) {
+    if (change.name !== void 0) merged.push({ measure: change.measure, beat: change.beat, name: change.name, ...change.shape !== void 0 && { shape: change.shape } });
+  }
+  return merged.sort((a, b) => a.measure - b.measure || a.beat - b.beat);
+}
 function creditText({ transcriber, revisers }) {
-  const names = (list) => list.length < 2 ? list[0] ?? "" : `${list.slice(0, -1).join(", ")} e ${list.at(-1)}`;
+  const names = listText;
   const parts = [transcriber ? `transcrição de ${transcriber}` : "", revisers.length ? `${revisers.length > 1 ? "correções" : "correção"} de ${names(revisers)}` : ""];
   return parts.filter(Boolean).join(" · ");
 }
@@ -450,8 +476,21 @@ function parseSong2(data, where) {
   if (typeof timeSignature !== "string" || !SIGNATURE.test(timeSignature)) {
     return fail('"timeSignature" deve ser uma fórmula como "2/4".');
   }
-  const artist = data.artist ?? "";
-  if (typeof artist !== "string") return fail('"artist" deve ser texto.');
+  const performersData = data.performers ?? [];
+  if (!Array.isArray(performersData)) return fail('"performers" deve ser uma lista.');
+  const performers = performersData.map((p, i) => {
+    if (!isObject(p) || typeof p.name !== "string" || p.name.trim() === "") return fail(`Intérprete ${i + 1} inválido: precisa de "name".`);
+    if (p.instrument === void 0) return { name: p.name.trim() };
+    if (typeof p.instrument !== "string" || p.instrument.trim() === "") return fail(`Intérprete ${i + 1} inválido: "instrument" deve ser texto.`);
+    return { name: p.name.trim(), instrument: p.instrument.trim() };
+  });
+  const arrangersData = data.arrangers ?? [];
+  if (!Array.isArray(arrangersData) || !arrangersData.every((name) => typeof name === "string" && name.trim() !== "")) {
+    return fail('"arrangers" deve ser uma lista de nomes.');
+  }
+  const arrangers = [...new Set(arrangersData.map((name) => name.trim()))];
+  const source = data.source ?? "";
+  if (typeof source !== "string") return fail('"source" deve ser texto.');
   const composersData = data.composers ?? [];
   if (!Array.isArray(composersData) || !composersData.every((name) => typeof name === "string" && name.trim() !== "")) {
     return fail('"composers" deve ser uma lista de nomes.');
@@ -513,6 +552,7 @@ function parseSong2(data, where) {
     }
     return { measure: e.measure, number: e.number };
   });
+  const tracks = parseTracks(data.tracks ?? [], fail);
   const completed = data.completed ?? [];
   if (!Array.isArray(completed) || !completed.every((c) => STAGES.includes(c))) {
     return fail(`"completed" deve listar etapas (${STAGES.join(", ")}).`);
@@ -520,7 +560,9 @@ function parseSong2(data, where) {
   return {
     title,
     composers,
-    artist,
+    performers,
+    arrangers,
+    source: source.trim(),
     key,
     start,
     end,
@@ -532,8 +574,44 @@ function parseSong2(data, where) {
     parts,
     chords,
     endings,
+    tracks,
     completed
   };
+}
+function parseTracks(data, fail) {
+  if (!Array.isArray(data)) return fail('"tracks" deve ser uma lista.');
+  const seen = /* @__PURE__ */ new Set();
+  return data.map((t, i) => {
+    const where = `Linha ${i + 1}: `;
+    if (!isObject(t) || typeof t.instrument !== "string" || !Object.hasOwn(TRACK_INSTRUMENTS, t.instrument)) {
+      return fail(`${where}"instrument" deve ser um de ${Object.keys(TRACK_INSTRUMENTS).join(", ")}.`);
+    }
+    const instrument = t.instrument;
+    if (seen.has(instrument)) return fail(`${where}já há uma linha de ${instrument}.`);
+    seen.add(instrument);
+    if (!Array.isArray(t.chords)) return fail(`${where}"chords" deve ser uma lista.`);
+    const points = /* @__PURE__ */ new Set();
+    const chords = t.chords.map((c, j) => {
+      const what = `${where}ponto ${j + 1} `;
+      if (!isObject(c) || !isNonNegativeInteger(c.measure) || !isHalfBeat(c.beat)) return fail(`${what}inválido: precisa de "measure" e "beat".`);
+      if (c.name === void 0 && c.shape === void 0) return fail(`${what}inválido: precisa de "name", "shape" ou dos dois.`);
+      if (c.name !== void 0 && (typeof c.name !== "string" || c.name.trim() === "")) return fail(`${what}inválido: "name" deve ser texto.`);
+      if (c.shape !== void 0 && !isShape(c.shape, TRACK_INSTRUMENTS[instrument])) {
+        return fail(`${what}inválido: "shape" deve ter a casa de cada uma das ${TRACK_INSTRUMENTS[instrument]} cordas, como "x02020".`);
+      }
+      const point = `${c.measure}:${c.beat}`;
+      if (points.has(point)) return fail(`${what}repete o compasso ${c.measure}, tempo ${c.beat}.`);
+      points.add(point);
+      return { measure: c.measure, beat: c.beat, ...c.name !== void 0 && { name: c.name.trim() }, ...c.shape !== void 0 && { shape: c.shape } };
+    });
+    return { instrument, chords: chords.sort((a, b) => a.measure - b.measure || a.beat - b.beat) };
+  });
+}
+function isShape(value, strings) {
+  if (typeof value !== "string") return false;
+  const [frets, fingers, ...rest] = value.split(" ");
+  if (rest.length > 0 || frets === void 0 || frets.length !== strings || !/^[0-9a-vx]+$/.test(frets)) return false;
+  return fingers === void 0 || fingers.length === strings && /^[0-4]+$/.test(fingers);
 }
 function isSeconds(value) {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -6674,11 +6752,13 @@ export {
   ReadingSheet,
   ReadingStrip,
   TIME_SIGNATURES,
+  TRACK_INSTRUMENTS,
   beatKind,
   beatsInMeasure,
   beatsPerMeasure,
   bpmOfMeasures,
   chartOf,
+  chordsFor,
   cleanModelBeats,
   compactLines,
   creditText,
@@ -6699,6 +6779,7 @@ export {
   handleEdge,
   hasFixedMeter,
   irregularBeats,
+  listText,
   loopHandle,
   measureCount,
   measureWidth,
@@ -6711,6 +6792,7 @@ export {
   parseSong,
   partSpans,
   partsFromSong,
+  performersText,
   positionInGrid,
   readingLines,
   regionsOf,

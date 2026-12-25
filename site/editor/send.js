@@ -3,7 +3,7 @@
 // e o nome do arquivo seguem a exportação da extensão: o editor lembra a última de cada vídeo, e
 // um envio depois de uma mudança vira uma nova versão.
 
-import { exportedContent, exportFileName, nextExport } from '../vendor/chorobook.js';
+import { exportedContent, exportFileName, nextExport, performersText } from '../vendor/chorobook.js';
 import { chartDocument } from './document.js';
 
 export const EXPORT_PREFIX = 'chorobook-editor-export:';
@@ -67,7 +67,7 @@ export function prepareSend({ videoId, songs, transcriber, acervoVersion, revise
 }
 
 /** "Ingênuo, Conjunto Época de Ouro" por música, como o campo "Música e artista" do formulário pede. */
-const songLabel = ({ title, artist }) => [title, artist].filter(Boolean).join(', ');
+const songLabel = ({ title, performers = [] }) => [title, performersText(performers)].filter(Boolean).join(', ');
 
 /** O formulário do GitHub com o título, a música e as observações preenchidos. */
 export function issueUrl(document, { notes = '', correction = false } = {}) {

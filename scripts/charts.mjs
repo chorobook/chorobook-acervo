@@ -39,9 +39,16 @@ export function checkChart(fileName, text) {
 function songErrors(song) {
   const errors = [];
   if (song.title.trim() === '') errors.push('falta o nome da música.');
-  for (const field of ['title', 'artist']) {
-    if (song[field].length > MAX_TEXT) errors.push(`"${field}" passa de ${MAX_TEXT} caracteres.`);
-  }
+  const texts = [
+    ['title', song.title],
+    ['source', song.source],
+    ...song.performers.flatMap((p) => [['performers', p.name], ['performers', p.instrument ?? '']]),
+    ...song.arrangers.map((name) => ['arrangers', name]),
+  ];
+  for (const field of new Set(texts.filter(([, value]) => value.length > MAX_TEXT).map(([field]) => field))) errors.push(`"${field}" passa de ${MAX_TEXT} caracteres.`);
+  const beatsAt = (measure) => beatsPerMeasure(meterAt(song, measure));
+  const count = measureCount(gridOf(song));
+  if (song.tracks.some((t) => t.chords.some((c) => c.measure >= count || c.beat >= beatsAt(c.measure)))) errors.push('há ponto de uma linha de instrumento fora dos compassos.');
   const measures = measureCount(gridOf(song));
   if (measures === 0) errors.push('nenhum compasso marcado.');
   if (song.parts.length === 0) errors.push('nenhuma parte marcada.');
