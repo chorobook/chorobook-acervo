@@ -3,7 +3,7 @@
 import { parseChart } from '../vendor/chorobook.js';
 
 /** Os envios ficam em branches envio/<nº da issue> (scripts/envio.mjs); daqui dá para lê-los de outra página. */
-export const ENVIO_BASE = 'https://raw.githubusercontent.com/ricardo-kowalski/chorobook-acervo';
+export const ENVIO_BASE = 'https://raw.githubusercontent.com/chorobook/chorobook-acervo';
 
 /** As entradas do índice do acervo, uma por música. */
 export async function loadAcervoIndex(fetchJson = defaultFetch) {

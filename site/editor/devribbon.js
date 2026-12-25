@@ -1,9 +1,9 @@
 // Fita "DEV" no canto, como a de debug do Flutter (e a da extensão carregada da pasta): o editor
 // rodando fora do site publicado (localhost, 127.0.0.1, o arquivo aberto direto...), para não
 // confundir a cópia local, de um ramo qualquer, com a versão de produção. O site é publicado só
-// da main, em ricardo-kowalski.github.io.
+// da main, em chorobook.github.io.
 
-export const PRODUCTION_HOST = 'ricardo-kowalski.github.io';
+export const PRODUCTION_HOST = 'chorobook.github.io';
 
 /** Se o endereço é o do site publicado. */
 export const isProduction = (hostname) => hostname === PRODUCTION_HOST;
