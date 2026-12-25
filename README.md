@@ -43,7 +43,7 @@ Os destaques do alto da página são escolhidos à mão em `site/destaques.json`
 
 - A página, em `site/`: HTML, CSS e JavaScript sem etapa de compilação.
 - `index.json`: a lista, com uma entrada por música: `videoId`, `song` (a posição dela no vídeo), `start` (onde ela começa, em segundos), `title`, `composers`, `artist`, `key`, `transcriber`, `revisers` (quem corrigiu, em ordem), `timeSignature`, `revision` e `updatedAt`.
-- `compositores.json`: a lista de compositores, um nome por pessoa (com as outras grafias como apelidos), e as obras conhecidas com os seus compositores. O editor busca os nomes nela e sugere os compositores pelo título; o validador confere que não há nome repetido. Para acrescentar um compositor ou uma obra, abra um PR mudando este arquivo.
+- `compositores.json`: a lista de compositores, um nome por pessoa (com as outras grafias como apelidos), e as obras conhecidas com os seus compositores. O editor busca os nomes nela e sugere os compositores pelo título; o validador confere que não há nome repetido. Um título pode aparecer mais de uma vez quando são obras diferentes (homônimos, como as duas "Gargalhada", de Pixinguinha e de Bonfiglio de Oliveira): os compositores separam uma da outra, e, se nem eles separarem, cada uma ganha um `id`. Para acrescentar um compositor ou uma obra, abra um PR mudando este arquivo.
 - `transcritores.json`: o crédito fixo de quem transcreve, um usuário do GitHub com o nome que vai no crédito. A automação Envio acrescenta quem envia pela primeira vez; o validador confere que não há usuário nem nome repetido.
 - `charts/<videoId>.chart.json`: cada transcrição, no formato 2 da extensão (um vídeo, com uma ou mais músicas).
 

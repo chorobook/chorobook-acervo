@@ -2276,7 +2276,8 @@ function suggestionsFor(current) {
   const title = read?.title && read.title !== current.title ? read.title : '';
   return [
     title && { text: `Nome (sem o resto do título do vídeo): ${title}`, apply: () => ({ song: { title } }) },
-    composers && { text: `Compositores (pelo título): ${composers.join(' e ')}`, apply: () => ({ song: { composers } }) },
+    // Um título com homônimos sugere cada obra; a pessoa escolhe a do vídeo.
+    ...(composers ?? []).map((names) => ({ text: `Compositores (pelo título): ${names.join(' e ')}`, apply: () => ({ song: { composers: names } }) })),
     key && { text: `Tom (pela cifra): ${key}`, apply: () => ({ song: { key } }) },
     artist && { text: `Quem toca (canal do vídeo): ${artist}`, apply: () => ({ song: { artist } }) },
     transcriber && { text: `Quem transcreveu: ${transcriber}`, apply: () => ({ transcriber }) },

@@ -38,6 +38,18 @@ function clip(text) {
 }
 
 /**
+ * Os compositores da obra com esse título. Entre homônimos, fica a obra cujos compositores aparecem
+ * no título do vídeo; sem como escolher, nenhuma (a pessoa preenche, com as sugestões do editor).
+ */
+function pickWork(catalog, key, parts) {
+  const options = catalog.works.get(key) ?? [];
+  if (options.length <= 1) return options[0] ?? [];
+  const named = parts.flatMap((part) => composersIn(catalog, part) ?? []);
+  const matches = options.filter((composers) => composers.some((name) => named.includes(name)));
+  return matches.length === 1 ? matches[0] : [];
+}
+
+/**
  * O nome da música e os compositores tirados do título do vídeo: { title, composers }. Uma obra da
  * lista ganha (com o título e os compositores dela); senão, o primeiro pedaço que não é compositor
  * nem enfeite. `composers` fica vazio quando a lista não diz.
@@ -46,7 +58,7 @@ export function readVideoTitle(videoTitle, catalog) {
   const parts = pieces(String(videoTitle ?? '')).filter((part) => !NOISE.test(part));
   for (const part of parts) {
     const key = normalizeName(part);
-    if (catalog.titles?.has(key)) return { title: catalog.titles.get(key), composers: catalog.works.get(key) ?? [] };
+    if (catalog.titles?.has(key)) return { title: catalog.titles.get(key), composers: pickWork(catalog, key, parts) };
   }
   const composers = [];
   let title = '';

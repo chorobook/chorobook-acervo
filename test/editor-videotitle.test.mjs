@@ -42,3 +42,16 @@ test('nome que parece título de vídeo', () => {
   assert.equal(looksLikeVideoTitle('Apanhei-te cavaquinho'), false);
   assert.equal(looksLikeVideoTitle('Ingênuo'), false);
 });
+
+test('nome da música: entre homônimos, a obra do compositor citado no título', () => {
+  const homonyms = catalogOf({
+    schemaVersion: 1,
+    composers: [{ name: 'Pixinguinha' }, { name: 'Bonfiglio de Oliveira' }],
+    works: [
+      { title: 'Gargalhada', composers: ['Pixinguinha'] },
+      { title: 'Gargalhada', composers: ['Bonfiglio de Oliveira'] },
+    ],
+  });
+  assert.deepEqual(readVideoTitle('Gargalhada (Bonfiglio de Oliveira)', homonyms), { title: 'Gargalhada', composers: ['Bonfiglio de Oliveira'] });
+  assert.deepEqual(readVideoTitle('Gargalhada - ao vivo', homonyms), { title: 'Gargalhada', composers: [] }, 'sem como escolher, nenhuma');
+});
