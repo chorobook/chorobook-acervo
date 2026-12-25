@@ -1412,6 +1412,12 @@ input:focus-visible,
   border-color: var(--accent);
 }
 
+/* Travado fora ou perto das batidas ouvidas: conferido por quem transcreve, não é mais um alerta. */
+.cell--checked {
+  border-color: var(--ok);
+  border-style: dashed;
+}
+
 .cell--unknown {
   border-color: var(--edge);
 }
@@ -2873,6 +2879,10 @@ input:focus-visible,
 
 .tgrid__overview .cby-ov__m[data-tone='near'] {
   --cby-part: var(--accent);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='checked'] {
+  --cby-part: var(--ok);
 }
 
 .tgrid__overview .cby-ov__m[data-tone='off'] {

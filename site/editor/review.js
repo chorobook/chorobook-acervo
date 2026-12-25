@@ -70,7 +70,9 @@ function chordTexts(cifra, beatsOf) {
   return beatsOf.map((beats, m) => textOfChords(cifra.chords.filter((c) => c.measure === m), beats));
 }
 
-function tempoIssues(measures, statuses) {
+function tempoIssues(measures, statuses, locks) {
+  // Os travados já foram conferidos por quem transcreve: não entram no andamento irregular.
+  const locked = new Set(locks);
   const issues = [];
   const off = measures.filter((m) => statuses[m.index] === 'off').map((m) => m.index);
   for (const [from, to] of spansOf(off)) {
@@ -79,7 +81,7 @@ function tempoIssues(measures, statuses) {
   const bpms = measures.map((m) => (m.free ? null : m.rawBpm));
   const irregular = [];
   bpms.forEach((bpm, m) => {
-    if (bpm === null || off.includes(m)) return;
+    if (bpm === null || off.includes(m) || locked.has(m)) return;
     const near = bpms.slice(Math.max(0, m - NEIGHBORS), m + NEIGHBORS + 1).filter((b, k) => b !== null && k !== Math.min(m, NEIGHBORS));
     if (near.length >= 2 && Math.abs(bpm - median(near)) / median(near) > IRREGULAR) irregular.push(m);
   });
@@ -126,7 +128,7 @@ function cifraIssues(cifra, beatsOf) {
  * vídeo (numa correção, quem corrige, com `correction`) e `statuses` de measureStatus (a situação de
  * cada compasso).
  */
-export function reviewOf({ timing, cifra, title = '' }, transcriber, statuses, { correction = false } = {}) {
+export function reviewOf({ timing, cifra, title = '', locks = [] }, transcriber, statuses, { correction = false } = {}) {
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
   const count = measures.length;
   const beatsOf = measureBeats(timing);
@@ -143,7 +145,7 @@ export function reviewOf({ timing, cifra, title = '' }, transcriber, statuses, {
     cifra ? (cifra.parts.length ? `forma ${partsOf(cifra, count).map((p) => p.label).join(' ')}` : 'sem partes') : 'sem cifras',
     cifra ? plural(cifra.chords.length, 'acorde', 'acordes') : '',
   ].filter(Boolean);
-  const issues = [...tempoIssues(measures, statuses), ...(cifra ? cifraIssues(cifra, beatsOf) : [])];
+  const issues = [...tempoIssues(measures, statuses, locks), ...(cifra ? cifraIssues(cifra, beatsOf) : [])];
   if (title.includes('|')) issues.push({ text: 'O nome da música tem "|": quem compôs vai em Quem compôs, e o nome fica só com o título.', where: 'dados', field: 'title', from: null, to: null });
   if (!String(transcriber ?? '').trim()) issues.push({ text: correction ? 'Falta dizer quem fez a correção.' : 'Falta dizer quem fez a transcrição.', where: 'dados', from: null, to: null });
   return { count, stats, issues };
