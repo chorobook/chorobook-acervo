@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ENVIO_BASE, findInAcervo, loadEnvio, loadFromAcervo, songsFromDocument, timingOf } from '../site/editor/acervo.js';
+import { ENVIO_BASE, findInAcervo, loadEnvio, loadFromAcervo, resumeText, songsFromDocument, timingOf } from '../site/editor/acervo.js';
 import { firstAfter, Metronome } from '../site/editor/metronome.js';
 import { tickStep } from '../site/editor/videotrack.js';
 import { emptyDocument, emptySong } from '../site/vendor/chorobook.js';
@@ -90,4 +90,10 @@ test('músicas no vídeo: espaços livres, música nova, limites, ordem e onde a
   assert.deepEqual([5, 50, 120, 160].map((t) => songIndexAt(songs, t)), [-1, 0, -1, 1]);
   assert.equal(songName(songs, 1), 'Música 2');
   assert.equal(songName(songs, 0), 'Ingênuo');
+});
+
+test('continuar uma correção: avisa se a versão publicada passou da do rascunho', () => {
+  assert.match(resumeText(2), /^Continuando a correção/);
+  assert.match(resumeText(2, 2), /^Continuando a correção/);
+  assert.match(resumeText(2, 3), /mudou desde que esta correção começou \(era a 2, agora é a 3\)/);
 });

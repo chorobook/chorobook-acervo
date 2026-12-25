@@ -28,7 +28,15 @@ const UNSUPPORTED = {
  * O que mostrar: { state: 'searching' | 'ok' | 'missing', title, text, note, store, reload }. `note`:
  * a compatibilidade, numa linha menor; `store`: o link da loja; `reload`: o botão de recarregar.
  */
-export function extStatus({ connected, missing, userAgent }) {
+export function extStatus({ connected, missing, lost = false, userAgent }) {
+  if (lost && !connected) {
+    return {
+      state: 'missing',
+      title: 'A conexão com a extensão caiu',
+      text: 'Acontece quando a extensão é atualizada com o editor aberto. Recarregue a página: o rascunho fica guardado.',
+      reload: true,
+    };
+  }
   if (connected) return { state: 'ok', title: 'Extensão conectada', text: 'O ChoroBook Play calcula os tempos e ouve de novo os trechos.' };
   if (!missing) return { state: 'searching', title: 'Procurando a extensão ChoroBook Play…', text: 'Ela calcula os tempos e ouve de novo os trechos.' };
   const support = browserSupport(userAgent);

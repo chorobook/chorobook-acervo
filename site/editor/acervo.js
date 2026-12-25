@@ -17,6 +17,18 @@ export async function findInAcervo(videoId, fetchJson = defaultFetch) {
   return index?.charts?.find((entry) => entry.videoId === videoId) ?? null;
 }
 
+/**
+ * O aviso ao continuar uma correção guardada neste computador. Se a versão publicada passou da que
+ * a correção trouxe, os tempos e as cifras do rascunho podem estar atrás dos de lá (a extensão mostra
+ * a publicada).
+ */
+export function resumeText(draftVersion, publishedVersion = draftVersion) {
+  if (publishedVersion > draftVersion) {
+    return `A versão publicada mudou desde que esta correção começou (era a ${draftVersion}, agora é a ${publishedVersion}): os tempos e as cifras daqui podem estar atrás dos de lá. Para recomeçar da versão publicada, use o botão Acervo.`;
+  }
+  return 'Continuando a correção guardada neste computador. Para recomeçar da versão publicada, use o botão Acervo.';
+}
+
 /** O documento do vídeo no acervo, validado. */
 export async function loadFromAcervo(videoId, fetchJson = defaultFetch) {
   return parseChart(await fetchJson(`charts/${encodeURIComponent(videoId)}.chart.json`));
