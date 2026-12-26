@@ -20,8 +20,11 @@ const text = (value) => {
   return value === undefined || value === null || value === '' ? '—' : String(value);
 };
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-/** A música sem os dados: só tempos, compassos, partes e acordes. */
-const musicOf = (song) => JSON.stringify(Object.fromEntries(Object.entries(song).filter(([field]) => !NOT_MUSIC.has(field))));
+/** Campos opcionais em que vazio é o mesmo que não ter: um lado pode vir lido (com []) e o outro não. */
+const OPTIONAL_LISTS = new Set(['marks']);
+const kept = ([field, value]) => !NOT_MUSIC.has(field) && !(OPTIONAL_LISTS.has(field) && Array.isArray(value) && value.length === 0);
+/** A música sem os dados: só tempos, compassos, partes, acordes e marcas. */
+const musicOf = (song) => JSON.stringify(Object.fromEntries(Object.entries(song).filter(kept)));
 
 /**
  * O que mudou: { dataOnly, data: ["nome: "A | B" → "A"", …], music: ["Ingênuo", …] }. `music` lista as

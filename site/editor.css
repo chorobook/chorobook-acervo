@@ -15,6 +15,8 @@
   --ok: #9ccf7a;
   --off: #e57a6e;
   --info: #6fb3d2;
+  /* A linha leve entre os compassos: a mesma da extensão (--cby-rule, no vendor/reading.css) */
+  --rule: rgb(245 239 230 / 0.18);
   --menu-bg: var(--ground);
   --menu-ink: var(--soft);
   --menu-accent: var(--accent);
@@ -819,9 +821,9 @@ input:focus-visible,
   color: var(--accent);
 }
 
-/* Ajuda para escrever acordes (painel das cifras): exemplos em duas colunas. */
+/* Ajuda para escrever acordes (embaixo do teclado de símbolos): exemplos em duas colunas. */
 .chord-help {
-  flex-basis: 100%;
+  margin-top: 4px;
   font-size: 13px;
 }
 
@@ -1704,15 +1706,18 @@ input:focus-visible,
   user-select: none;
 }
 
+/* O compasso do Tempo: a mesma célula da linear e da grade (fundo escuro, linha leve à direita); a
+   barra de baixo diz se as batidas ouvidas confirmam o compasso */
 .cell {
   position: absolute;
   top: 4px;
   bottom: 4px;
   padding: 0;
   border: 0;
+  border-right: 1px solid var(--rule);
   border-bottom: 3px solid var(--off);
-  border-radius: 5px;
-  background: var(--raised);
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
   display: flex;
   flex-direction: column;
@@ -1724,25 +1729,25 @@ input:focus-visible,
 }
 
 .cell--ok {
-  border-color: var(--ok);
+  border-bottom-color: var(--ok);
 }
 
 .cell--near {
-  border-color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 /* Travado fora ou perto das batidas ouvidas: conferido por quem transcreve, não é mais um alerta. */
 .cell--checked {
-  border-color: var(--ok);
-  border-style: dashed;
+  border-bottom-color: var(--ok);
+  border-bottom-style: dashed;
 }
 
 .cell--unknown {
-  border-color: var(--edge);
+  border-bottom-color: var(--edge);
 }
 
 .cell--current {
-  background: var(--edge);
+  background: rgb(245 239 230 / 0.06);
 }
 
 .cell__meter {
@@ -1754,7 +1759,7 @@ input:focus-visible,
 }
 
 .cell--free {
-  border-style: dashed;
+  border-bottom-style: dashed;
 }
 
 .cell--free .cell__bpm {
@@ -1798,7 +1803,7 @@ input:focus-visible,
 }
 
 .cell--locked {
-  background: color-mix(in srgb, var(--ok) 14%, var(--raised));
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
 }
 
 .cell__lock {
@@ -1817,9 +1822,14 @@ input:focus-visible,
   background: color-mix(in srgb, var(--ok) 22%, var(--raised));
 }
 
-.cell--sel {
-  background: color-mix(in srgb, var(--info) 22%, var(--raised));
+/* A seleção de compassos, a mesma em todo o editor (measureselect.js, markSelected): as células do
+   Tempo, a linear e a grade das Cifras. O compasso da agulha na grade fica com o laranja dele. */
+.msel {
   box-shadow: inset 0 0 0 2px var(--info);
+}
+
+.msel:not(.cby-cell--current) {
+  background: color-mix(in srgb, var(--info) 22%, transparent);
 }
 
 /* Barra dos compassos selecionados */
@@ -2241,30 +2251,6 @@ input:focus-visible,
   width: 220px;
 }
 
-.cnow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
-  margin: 8px 0;
-}
-
-.cnow__box {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  min-width: 140px;
-}
-
-.cnow__chord {
-  font: 700 28px/1.1 Georgia, 'Times New Roman', serif;
-}
-
-.cnow__chord--next {
-  font-size: 18px;
-  color: var(--soft);
-}
-
 /* As cores das partes: cada lugar usa --part como quiser (faixa, etiquetas, player, marcar). */
 .part-A { --part: #e0a458; }
 .part-B { --part: #6fb3d2; }
@@ -2297,37 +2283,16 @@ input:focus-visible,
   box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
 }
 
-/* A seleção: o contorno da extensão (RangeOutline) com as alças, na cor da seleção do editor (o
-   branco fica para o loop) */
-#chord-strip .cby-m--sel:not(.cby-m--current) {
-  background: color-mix(in srgb, var(--info) 16%, var(--raised));
-}
-
-#chord-strip .cby-outline--sel {
-  --cby-range: var(--info);
-}
-
-#chord-strip .cby-m__slot--editing {
-  padding: 0 2px;
-}
-
-/* O acorde escrito na própria casa (duplo clique nele). */
-.cby-m__input {
-  width: 100%;
-  min-width: 0;
-  height: 30px;
-  padding: 0 4px;
-  border: 1px solid var(--accent);
+/* O campo de escrever o compasso (measurefield.js), sobre a célula, na linear e na grade */
+.mfield {
+  position: absolute;
+  z-index: 3;
+  padding: 0 8px;
+  border: 2px solid var(--accent);
   border-radius: 4px;
   background: var(--ground);
   color: var(--text);
   font: 700 15px/1 Georgia, 'Times New Roman', serif;
-  text-align: center;
-}
-
-.field--chords {
-  width: 220px;
-  min-height: 32px;
 }
 
 .field--label {
@@ -3432,23 +3397,162 @@ input:focus-visible,
   display: none;
 }
 
+/* Tocada e Leitura: cada botão mostra ou esconde a sua visão (o olho aberto: à vista) */
+.cview__toggles {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.cview__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cview__toggle[aria-pressed='true'] {
+  border-color: var(--accent-dim);
+  color: var(--text);
+}
+
+.cview__toggle:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.cview__toggle:disabled {
+  cursor: default;
+}
+
+/* A linear e a grade juntas: um respiro entre as duas */
+#chord-strip:not([hidden]) + .cgrid {
+  margin-top: 12px;
+}
+
+.cview {
+  gap: 12px;
+}
+
+.cview__toggles[hidden] {
+  display: none;
+}
+
+/* O aviso da leitura: só de ler */
+.creading__note {
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--inset);
+  color: var(--soft);
+}
+
+.creading__note[hidden] {
+  display: none;
+}
+
+/* O teclado de símbolos (chordpad.js): aparece com o campo de escrever aberto */
+.chordpad {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--inset);
+}
+
+.chordpad[hidden] {
+  display: none;
+}
+
+.chordpad__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.chordpad__label {
+  width: 132px;
+  color: var(--muted);
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.chordpad__key {
+  position: relative;
+  min-width: 42px;
+  height: 38px;
+  padding: 0 10px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font: 700 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.chordpad__key small {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  left: 0;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+.chordpad__key:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.chordpad__key:disabled {
+  border-style: dashed;
+  opacity: 0.38;
+  cursor: default;
+}
+
+.chordpad__key--stop {
+  color: var(--off);
+}
+
+.chordpad__key--nc {
+  color: var(--soft);
+}
+
+.chordpad__key--wide {
+  min-width: 96px;
+}
+
 /* A grade já rola sozinha (cby-sheet): aqui só a altura */
 .creading {
   --cby-sheet-height: 560px;
 }
 
-/* Selecionado: contorno azul; o fundo só fora do compasso aceso (a agulha), que fica laranja */
-.creading .cby-cell--sel {
-  outline: 2px solid var(--info);
-  outline-offset: -2px;
+/* A grade de editar: o campo de escrever entra por cima da célula; arrastar seleciona compassos, não o
+   texto (como na linear e no Tempo) */
+.cgrid {
+  position: relative;
+  user-select: none;
 }
 
-.creading .cby-cell--sel:not(.cby-cell--current) {
-  background: color-mix(in srgb, var(--info) 18%, transparent);
+/* O rótulo da parte na grade faz o que a etiqueta da linear faz: escolhe a parte (anel) */
+.cgrid .cby-row__label:not(:empty) {
+  cursor: pointer;
 }
 
-.creading__edit {
-  position: absolute;
-  z-index: 3;
-  font-weight: 700;
+.cgrid .cby-row__label--picked {
+  align-self: flex-start;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
+  text-align: center;
 }
+

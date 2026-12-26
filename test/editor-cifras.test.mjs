@@ -17,12 +17,16 @@ import {
   withoutMeasures,
   withMeasureAtStart,
   textOfChords,
-  withChordAt,
   withEnding,
   withMeasureText,
-  withMeasuresText,
+  wordRange,
   readingPlays,
+  chordName,
+  splitMarks,
+  withMarks,
 } from '../site/editor/cifras.js';
+import { cifraOf } from '../site/editor/acervo.js';
+import { chartDocument } from '../site/editor/document.js';
 
 const chord = (measure, beat, name) => ({ measure, beat, name });
 const song = {
@@ -174,20 +178,12 @@ test('cifras: compasso vazio no início', () => {
   assert.deepEqual(withMeasureAtStart(cifra), { parts: [{ label: 'A', startMeasure: 1, length: 4 }], chords: [chord(1, 0, 'C')], endings: [{ measure: 4, number: 1 }] });
 });
 
-test('cifras: o acorde de um tempo, na célula', () => {
-  const cifra = { ...emptyCifra(), chords: [{ measure: 0, beat: 0, name: 'C' }, { measure: 0, beat: 1, name: 'G7' }] };
-  assert.deepEqual(withChordAt(cifra, 0, 1, ' D7 ').chords.map((c) => c.name), ['C', 'D7'], 'troca');
-  assert.deepEqual(withChordAt(cifra, 0, 1, '').chords.map((c) => c.name), ['C'], 'vazio apaga');
-  assert.deepEqual(withChordAt(cifra, 1, 0, 'F').chords.map((c) => [c.measure, c.name]), [[0, 'C'], [0, 'G7'], [1, 'F']], 'põe em ordem');
-  assert.match(withChordAt(cifra, 0, 0, 'C G').error, /Um acorde por tempo/);
-});
-
-test('cifras: o mesmo texto nas vezes de um compasso da leitura', () => {
-  const cifra = { parts: [], chords: [chord(0, 0, 'Dm'), chord(4, 0, 'Dm'), chord(9, 0, 'G7')], endings: [] };
-  const beatsOf = [2, 2, 2, 2, 2, 2, 2, 2, 2, 3];
-  const next = withMeasuresText(cifra, [0, 4, 9], 'A7 A7/C#', beatsOf);
-  assert.deepEqual(next.chords, [chord(0, 0, 'A7'), chord(0, 1, 'A7/C#'), chord(4, 0, 'A7'), chord(4, 1, 'A7/C#'), chord(9, 0, 'A7'), chord(9, 2, 'A7/C#')], 'cada um nos seus tempos (em 3 tempos, o segundo vai no 3)');
-  assert.ok(withMeasuresText(cifra, [0, 4], 'A B C D E', beatsOf).error, 'não cabe: nada muda');
+test('cifras: o cursor do duplo clique cai na palavra do tempo', () => {
+  assert.deepEqual(wordRange('Dm A7', 1, 2), [3, 5], 'o A7 está no tempo 2');
+  assert.deepEqual(wordRange('Dm A7', 0, 2), [0, 2]);
+  assert.deepEqual(wordRange('C . . G', 3, 4), [6, 7], 'com pontos, uma palavra por tempo');
+  assert.deepEqual(wordRange('Dm', 1, 2), [0, 2], 'sem acorde no tempo: o que vem antes');
+  assert.equal(wordRange('', 0, 2), null);
 });
 
 test('cifras: as vezes de cada compasso da leitura, com as linhas "como acima"', () => {
@@ -204,4 +200,43 @@ test('cifras: as vezes de cada compasso da leitura, com as linhas "como acima"',
   assert.deepEqual(plays.get(2), [2, 12], 'a casa 1 também é a da vez "como acima" que passa por ela');
   assert.deepEqual(plays.get(6), [6]);
   assert.deepEqual(plays.get(8), [8]);
+});
+
+test('cifras: N.C., breque e os atalhos do iReal Pro ficam numa grafia só', () => {
+  const names = ['nc', 'NC', 'pausa', 'N.C.', 'brk', 'Breque', 'D-7', 'Bo', 'Eh', 'Eh7', 'C^7', 'A7(b9)'].map(chordName);
+  assert.deepEqual(names, ['N.C.', 'N.C.', 'N.C.', 'N.C.', 'breque', 'breque', 'Dm7', 'B°', 'Em7(b5)', 'Em7(b5)', 'C7M', 'A7(b9)']);
+  // "/" segura o tempo, como o ".": o breque só no tempo 2.
+  assert.deepEqual(chordsFromText('/ brk', 2), [{ beat: 1, name: 'breque' }]);
+  assert.deepEqual(chordsFromText('Dm nc', 2), [{ beat: 0, name: 'Dm' }, { beat: 1, name: 'N.C.' }]);
+});
+
+test('cifras: "%" repete o compasso anterior (redistribuído se o compasso for menor)', () => {
+  const cifra = { ...emptyCifra(), chords: [chord(0, 0, 'Dm'), chord(0, 2, 'A7')] };
+  assert.deepEqual(withMeasureText(cifra, 1, '%', 3).chords.filter((c) => c.measure === 1), [chord(1, 0, 'Dm'), chord(1, 2, 'A7')]);
+  assert.deepEqual(withMeasureText(cifra, 1, '%', 2).chords.filter((c) => c.measure === 1), [chord(1, 0, 'Dm'), chord(1, 1, 'A7')]);
+});
+
+test('cifras: o breque vai para marks até o próximo acorde, e volta', () => {
+  const chords = [chord(0, 0, 'Dm'), chord(0, 1, 'breque'), chord(1, 1, 'A7'), chord(2, 1, 'breque')];
+  const { chords: rest, marks } = splitMarks(chords, [2, 2, 2]);
+  assert.deepEqual(rest, [chord(0, 0, 'Dm'), chord(1, 1, 'A7')]);
+  // O primeiro dura do tempo 2 do compasso 1 até o tempo 2 do compasso 2; o último, sem acorde depois, até o fim do compasso.
+  assert.deepEqual(marks, [
+    { measure: 0, beat: 1, type: 'breque', beats: 2 },
+    { measure: 2, beat: 1, type: 'breque', beats: 1 },
+  ]);
+  assert.deepEqual(withMarks(rest, marks), chords);
+  // Da transcrição publicada para o editor.
+  assert.deepEqual(cifraOf({ parts: [], chords: rest, marks }).chords, chords);
+});
+
+test('cifras: o documento leva o breque em marks e fica sem o campo quando não há breque', () => {
+  const timing = { timeSignature: '2/4', meterChanges: [], freeMeasures: [], beats: [1, 1.5, 2, 2.5, 3, 3.5], pickupBeats: 0 };
+  const base = { title: 'Teste', range: { from: 1, to: 4 }, timing };
+  const cifra = { parts: [{ label: 'A', startMeasure: 0 }], chords: [chord(0, 0, 'Dm'), chord(0, 1, 'breque'), chord(1, 0, 'A7')], endings: [] };
+  const [song] = chartDocument('abcdefghij_', [{ ...base, cifra }]).songs;
+  assert.deepEqual(song.chords, [chord(0, 0, 'Dm'), chord(1, 0, 'A7')]);
+  assert.deepEqual(song.marks, [{ measure: 0, beat: 1, type: 'breque', beats: 1 }]);
+  const [plain] = chartDocument('abcdefghij_', [{ ...base, cifra: { ...cifra, chords: [chord(0, 0, 'Dm')] } }]).songs;
+  assert.equal('marks' in plain, false);
 });

@@ -77,25 +77,103 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
   await expect(page.locator('.steps-bar [aria-label="Cifras"]')).toBeEnabled();
 });
 
-test('Cifras: a leitura junta o A repetido, e escrever num compasso muda todas as vezes iguais', async ({ page }) => {
+test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A repetido e é só de ler', async ({ page }) => {
   await withTempoAndCifra(page);
   await step(page, 'Cifras');
-  await page.click('#c-view [data-view="reading"]');
-  const rows = page.locator('#c-reading .cby-row');
-  await expect(rows.filter({ hasText: 'como o A acima' })).toHaveCount(1);
-  const cell = page.locator('#c-reading .cby-cell[data-measures]').nth(1);
+  // A Leitura: o A da 2ª vez junta com o da 1ª ("como o A acima"), e o duplo clique não abre campo.
+  await page.click('#c-mode [data-mode="reading"]');
+  await expect(page.locator('#c-reading-hint')).toContainText('Só para ler');
+  await expect(page.locator('#c-reading .cby-row').filter({ hasText: 'como o A acima' })).toHaveCount(1);
+  await page.locator('#c-reading .cby-cell[data-measures]').nth(2).dblclick();
+  await expect(page.locator('#c-reading input')).toHaveCount(0);
+  await expect(page.locator('#chord-strip')).toBeHidden();
+  await page.click('#c-mode [data-mode="edit"]');
+  // Clicar na grade seleciona o compasso também na linear.
+  const cell = page.locator('#c-grid .cby-cell[data-measures="1"]');
   await cell.click();
-  await expect(page.locator('#c-note')).toContainText('Tocado 2 vezes igual');
+  await expect(page.locator('#chord-strip .cby-m[data-index="1"]')).toHaveAttribute('aria-pressed', 'true');
+  // Escrever na grade muda só aquele compasso (o 7, a mesma passagem no A repetido, fica).
   await cell.dblclick();
   await page.keyboard.press('Control+a');
   await page.keyboard.type('E7 A7');
   await page.keyboard.press('Enter');
-  // O compasso 2 e o 7 (o A repetido) mudam; o 17 (o último A, que é diferente) fica.
   await expect
-    .poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => [1, 6, 16].includes(c.measure)).map((c) => `${c.measure + 1}:${c.name}`).join(' '))
-    .toBe('2:E7 2:A7 7:E7 7:A7 17:A7 17:A7/C#');
-  await page.click('#c-view [data-view="played"]');
-  await expect(page.locator('#c-reading')).toBeHidden();
+    .poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => [1, 6].includes(c.measure)).map((c) => `${c.measure + 1}:${c.name}`).join(' '))
+    .toBe('2:E7 2:A7 7:A7 7:A7/C#');
+  // Na linear, o duplo clique no 2º tempo do compasso 4 (Gm A7) põe o cursor no A7; Tab grava e abre o 5.
+  await page.locator('#chord-strip .cby-m[data-index="3"] .cby-m__slot[data-beat="1"]').dblclick();
+  const field = page.locator('#chord-strip .mfield');
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((input) => input.value.slice(input.selectionStart, input.selectionEnd))).toBe('A7');
+  await page.keyboard.type('C7');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#chord-strip .mfield')).toHaveAttribute('aria-label', 'Acordes do compasso 5');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => c.measure === 3).map((c) => c.name).join(' ')).toBe('Gm C7');
+  // Arrastar na grade seleciona, também de uma linha para a outra (do compasso 4 ao 7), e a linear acompanha.
+  const center = async (measure) => {
+    const box = await page.locator(`#c-grid .cby-cell[data-measures="${measure}"]`).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  await page.mouse.move(...(await center(3)));
+  await page.mouse.down();
+  await page.mouse.move(...(await center(5)), { steps: 4 });
+  await page.mouse.move(...(await center(6)), { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('#c-sel-title')).toHaveText('Compassos 4 a 7');
+  await expect(page.locator('#chord-strip .cby-m[data-index="6"]')).toHaveAttribute('aria-pressed', 'true');
+  // O clique direito abre as mesmas ações da linear; o rótulo da parte escolhe a parte.
+  await page.locator('#c-grid .cby-cell[data-measures="12"]').click({ button: 'right' });
+  await expect(page.locator('#c-sel-title')).toHaveText('Compasso 13');
+  await expect(page.locator('.cmenu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#c-grid .cby-row__label', { hasText: /^B$/ }).click();
+  await expect(page.locator('#c-part-bar')).toBeVisible();
+  await expect(page.locator('#c-grid .cby-row__label--picked')).toHaveText('B');
+  await page.keyboard.press('Escape');
+  // O olho esconde a grade, e a linear (a última à vista) não se esconde.
+  await page.click('#c-view [data-view="grid"]');
+  await expect(page.locator('#c-grid')).toBeHidden();
+  await expect(page.locator('#c-view [data-view="played"]')).toBeDisabled();
+  await page.click('#c-view [data-view="grid"]');
+});
+
+test('Cifras: brk escreve o breque (a pausa, com o tempo riscado), % repete o compasso e o arquivo leva o breque em marks', async ({ page }) => {
+  await withTempoAndCifra(page);
+  await step(page, 'Cifras');
+  const edit = async (measure, text) => {
+    await page.locator(`#c-grid .cby-cell[data-measures="${measure}"]`).dblclick();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+  };
+  // Na grade: o compasso 11 com o breque no tempo 2; o 12 igual ao 11.
+  await edit(10, 'F brk');
+  await edit(11, '%');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => [10, 11].includes(c.measure)).map((c) => `${c.measure + 1}:${c.beat}:${c.name}`).join(' ')).toBe('11:0:F 11:1:breque 12:0:F 12:1:breque');
+  // A grade mostra o 12, igual ao 11, como %: a pausa aparece uma vez, com o tempo riscado.
+  const grid = page.locator('#c-grid');
+  await expect(grid.locator('[data-measures="10"] .cby-chord--rest')).toHaveCount(1);
+  await expect(grid.locator('[data-measures="10"] .cby-cell__chord--silent')).toHaveCount(1);
+  await expect(grid.locator('[data-measures="11"]')).toContainText('%');
+  // No arquivo, o breque sai dos acordes e vira marca.
+  await page.click('#c-conclude');
+  await expect.poll(async () => (await draft(page)).songs[0].completed).toContain('chart');
+  await step(page, 'Revisão');
+  for (const [id, value] of [['#r-artist', 'Regional de teste'], ['#r-key', 'Dm'], ['#r-transcriber', 'Pessoa de teste']]) {
+    await page.fill(id, value);
+    await page.locator(id).dispatchEvent('change');
+  }
+  await page.click('#r-conclude');
+  await page.click('#send');
+  await page.check('#s-agree');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#s-download')]);
+  const [chart] = parseChart(JSON.parse(await readFile(await download.path(), 'utf8'))).songs;
+  expect(chart.chords.some((c) => c.name === 'breque')).toBe(false);
+  expect(chart.marks).toEqual([
+    { measure: 10, beat: 1, type: 'breque', beats: 1 },
+    { measure: 11, beat: 1, type: 'breque', beats: 1 },
+  ]);
 });
 
 test('Revisão: preencher os dados, concluir e baixar um arquivo que o formato do acervo aceita', async ({ page }) => {

@@ -2,6 +2,7 @@
 
 import { checkWaves, wavesFileName } from './waves.js';
 import { parseChart } from '../vendor/chorobook.js';
+import { withMarks } from './cifras.js';
 
 /** Os envios ficam em branches envio/<nº da issue> (scripts/envio.mjs); daqui dá para lê-los de outra página. */
 export const ENVIO_BASE = 'https://raw.githubusercontent.com/chorobook/chorobook-acervo';
@@ -89,8 +90,9 @@ export function timingOf(song) {
 }
 
 /** As cifras de uma música do documento, ou null se ela não tem partes nem acordes. */
-export function cifraOf({ parts, chords, endings = [] }) {
-  return parts.length > 0 || chords.length > 0 ? { parts, chords, endings } : null;
+export function cifraOf({ parts, chords, endings = [], marks = [] }) {
+  // O breque volta para entre os acordes, como o editor o guarda.
+  return parts.length > 0 || chords.length > 0 || marks.length > 0 ? { parts, chords: withMarks(chords, marks), endings } : null;
 }
 
 async function defaultFetch(path) {

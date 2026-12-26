@@ -27,6 +27,14 @@ const check = (document, file = FILE) => checkChart(file, JSON.stringify(documen
 const errorsOf = (change, file = FILE) => check({ ...valid, ...change }, file);
 const songErrors = (change) => errorsOf({ songs: [{ ...song, ...change }] });
 
+test('N.C. numa grafia só, o breque em marks e as marcas dentro dos compassos', () => {
+  assert.equal(songErrors({ chords: [...song.chords, { measure: 0, beat: 0, name: 'N.C.' }] }), '');
+  assert.match(songErrors({ chords: [...song.chords, { measure: 0, beat: 0, name: 'NC' }] }), /"N\.C\." \(achei "NC"\)/);
+  assert.match(songErrors({ chords: [...song.chords, { measure: 0, beat: 1, name: 'breque' }] }), /breque vai em "marks"/);
+  assert.equal(songErrors({ marks: [{ measure: 0, beat: 1, type: 'breque', beats: 1 }] }), '');
+  assert.match(songErrors({ marks: [{ measure: 5, beat: 0, type: 'breque', beats: 1 }] }), /marca fora dos compassos/);
+});
+
 test('linhas de instrumentos dentro dos compassos', () => {
   const track = (measure, beat) => [{ instrument: 'guitar_6', chords: [{ measure, beat, name: 'A7/C#' }] }];
   assert.equal(songErrors({ tracks: track(1, 1) }), '');

@@ -7,8 +7,8 @@
 
 import { composersOf } from './composers.js';
 import { looksLikeVideoTitle, readVideoTitle } from './videotitle.js';
-import { meterAt, normalizeKey, readingLines as songReadingLines } from '../vendor/chorobook.js';
-import { measureBeats, partsOf, textOfChords } from './cifras.js';
+import { BREQUE, meterAt, normalizeKey, readingLines as songReadingLines } from '../vendor/chorobook.js';
+import { measureBeats, partsOf, splitMarks, textOfChords } from './cifras.js';
 import { measuresOf } from './timing.js';
 
 /** Os dados que a revisão pede, com o nome para o aviso do que falta. */
@@ -32,7 +32,8 @@ export function missingMeta(data) {
  * ele; null sem acorde.
  */
 export function keyFromCifra(cifra) {
-  const last = cifra?.chords.reduce((best, chord) => (!best || chord.measure > best.measure || (chord.measure === best.measure && chord.beat > best.beat) ? chord : best), null);
+  // O último acorde de verdade (N.C. e breque não dão tom).
+  const last = cifra?.chords.filter((chord) => /^[A-G]/.test(chord.name)).reduce((best, chord) => (!best || chord.measure > best.measure || (chord.measure === best.measure && chord.beat > best.beat) ? chord : best), null);
   const match = last?.name.match(/^([A-G][#b]?)(m(?!aj))?/);
   return match ? normalizeKey(`${match[1]}${match[2] ?? ''}`) : null;
 }
@@ -147,7 +148,7 @@ export function reviewOf({ timing, cifra, title = '', locks = [] }, transcriber,
     runs.length === 1 ? `em ${runs[0].meter}` : runs.map((r) => `${r.meter} (${r.from + 1}–${r.to + 1})`).join(', '),
     free ? plural(free, 'livre', 'livres') : '',
     cifra ? (cifra.parts.length ? `forma ${partsOf(cifra, count).map((p) => p.label).join(' ')}` : 'sem partes') : 'sem cifras',
-    cifra ? plural(cifra.chords.length, 'acorde', 'acordes') : '',
+    cifra ? plural(cifra.chords.filter((c) => c.name !== BREQUE).length, 'acorde', 'acordes') : '',
   ].filter(Boolean);
   const issues = [...tempoIssues(measures, statuses, locks), ...(cifra ? cifraIssues(cifra, beatsOf) : [])];
   if (looksLikeVideoTitle(title)) issues.push({ text: 'O nome da música parece o título do vídeo: quem compôs vai em Quem compôs, quem toca em Quem toca, e o nome fica só com o título.', where: 'dados', field: 'title', from: null, to: null });
@@ -161,7 +162,9 @@ export function reviewOf({ timing, cifra, title = '', locks = [] }, transcriber,
  * o tempo em que caem, a barra dupla ou final e o "%".
  */
 export function readingLines({ timing, cifra }) {
-  const song = { meterChanges: [], freeMeasures: [], ...timing, ...(cifra ?? { parts: [], chords: [], endings: [] }) };
+  // O breque sai dos acordes para marks, como no documento: a leitura risca os tempos em silêncio.
+  const music = cifra ? { parts: cifra.parts, endings: cifra.endings, ...splitMarks(cifra.chords, measureBeats(timing)) } : { parts: [], chords: [], endings: [] };
+  const song = { meterChanges: [], freeMeasures: [], ...timing, ...music };
   return songReadingLines(song, { byPart: Boolean(cifra) });
 }
 

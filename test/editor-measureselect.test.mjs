@@ -19,7 +19,7 @@ function make(extra = {}) {
   const calls = { selected: [], picked: [], menu: 0 };
   const picker = new MeasureSelect(row, {
     indexOf: (event) => event.index ?? null,
-    indexAt: (x) => Math.floor(x / 10),
+    indexAt: (event) => Math.floor(event.clientX / 10),
     onSelect: (from, to) => {
       calls.selected.push([from, to]);
       picker.select(from === null ? null : { from, to });
@@ -54,14 +54,6 @@ test('seleção de compassos: clique direito fora da seleção escolhe e abre o 
   row.fire('contextmenu', { index: 9 });
   assert.deepEqual(calls.selected.at(-1), [9, 9]);
   assert.equal(calls.menu, 2);
-});
-
-test('seleção de compassos: uma alça arrasta aquela ponta a partir da outra', () => {
-  const { row, picker, calls } = make({ edge: (event) => event.edge ?? null });
-  picker.select({ from: 2, to: 5 });
-  row.fire('pointerdown', { edge: 'to' });
-  row.fire('pointermove', { clientX: 85 });
-  assert.deepEqual(calls.selected.at(-1), [2, 8]);
 });
 
 test('teclas da seleção: cada etapa com as ações dela, e as que faltam não valem', () => {

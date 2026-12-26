@@ -1,31 +1,40 @@
-// A seleção de compassos numa linha de compassos, a mesma em Tempo (as células) e em Cifras (a faixa
-// linear): um clique escolhe um compasso; Shift+clique ou arrastar estende a partir da âncora; de
+// A seleção de compassos, a mesma em Tempo (as células) e em Cifras (a linear e a grade): um clique escolhe um compasso; Shift+clique ou arrastar estende a partir da âncora; de
 // novo no único selecionado, tira a seleção (Reclick, depois da espera do clique duplo); clique
 // direito num compasso de fora escolhe ele e abre o menu; Enter pelo teclado (um click sem ponteiro)
-// escolhe o compasso em foco. Com `edge`, as alças do contorno (Cifras) arrastam uma ponta.
+// escolhe o compasso em foco.
 //
-// Só os gestos: quem usa desenha a seleção (`select`) e decide o que escolher um compasso faz (levar
-// a agulha, rolar a faixa). As teclas das ações ficam em selectionkeys.js.
+// Os gestos e a marca: quem usa desenha a seleção com markSelected (a mesma cara em todo o editor: as
+// células do Tempo, a linear e a grade das Cifras) e decide o que escolher um compasso faz (levar a
+// agulha, rolar a faixa). As teclas das ações ficam em selectionkeys.js.
 
 import { Reclick } from './reclick.js';
 
+/** Se o compasso `index` está em `selection` ({ from, to } ou null). */
+export const inSelection = (selection, index) => selection !== null && index >= selection.from && index <= selection.to;
+
+/** Marca (ou desmarca) um compasso como selecionado: a classe msel do CSS e o aria-pressed. */
+export function markSelected(element, on) {
+  element.classList.toggle('msel', on);
+  if (element.tagName === 'BUTTON') element.setAttribute('aria-pressed', String(on));
+}
+
 export class MeasureSelect {
   /**
-   * `row`: o elemento com os compassos. `indexOf(event)`: o compasso do alvo (ou null); `indexAt(clientX)`:
-   * o compasso sob o ponteiro, para o arraste; `edge(event)`: 'from' | 'to' numa alça, ou null.
+   * `row`: o elemento com os compassos. `indexOf(event)`: o compasso do alvo (ou null); `indexAt(event)`:
+   * o compasso sob o ponteiro (clientX e clientY: a grade tem várias linhas), para o arraste.
    * `onSelect(from, to)` (null, null: sem seleção); `onPick(index)` depois de escolher um compasso só;
    * `onMenu(x, y)` no clique direito.
    */
-  constructor(row, { indexOf, indexAt, edge = () => null, onSelect, onPick = () => {}, onMenu = null }) {
+  constructor(row, { indexOf, indexAt, onSelect, onPick = () => {}, onMenu = null }) {
     this.row = row;
-    this.options = { indexOf, indexAt, edge, onSelect, onPick, onMenu };
+    this.options = { indexOf, indexAt, onSelect, onPick, onMenu };
     this.selection = null;
     this.anchor = null;
     this.dragging = false;
     this.reclick = new Reclick(() => this.clear());
     row.addEventListener('pointerdown', (event) => this.down(event));
     row.addEventListener('pointermove', (event) => {
-      if (this.dragging) this.extendTo(indexAt(event.clientX));
+      if (this.dragging) this.extendTo(indexAt(event));
     });
     row.addEventListener('pointerup', () => {
       this.dragging = false;
@@ -49,16 +58,7 @@ export class MeasureSelect {
 
   down(event) {
     if (event.button !== 0) return;
-    const { indexOf, edge } = this.options;
-    // Uma alça do contorno: arrasta aquela ponta, a partir da outra.
-    const side = this.selection ? edge(event) : null;
-    if (side) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.anchor = side === 'from' ? this.selection.to : this.selection.from;
-      this.grab(event);
-      return;
-    }
+    const { indexOf } = this.options;
     const index = indexOf(event);
     if (index === null || event.target.closest?.('input')) return;
     if (this.reclick.press(index, this.selection, event)) return;

@@ -1,6 +1,7 @@
 // O documento de vídeo (o formato do acervo e da extensão) a partir do que está no editor.
 
 import { emptyDocument, emptySong, parseChart } from '../vendor/chorobook.js';
+import { measureBeats, splitMarks } from './cifras.js';
 
 /** As etapas que o formato conhece, na ordem dele. */
 const STAGES = ['tempo', 'chart', 'review'];
@@ -26,10 +27,13 @@ export function chartDocument(videoId, songs, transcriber = '', version = 0, rev
     freeMeasures: timing.freeMeasures ?? [],
     beats: timing.beats,
     pickupBeats: timing.pickupBeats,
-    ...(cifra && { parts: cifra.parts, chords: cifra.chords, endings: cifra.endings }),
+    // O breque, que no editor fica entre os acordes, vai para marks.
+    ...(cifra && { parts: cifra.parts, ...splitMarks(cifra.chords, measureBeats(timing)), endings: cifra.endings }),
     completed: STAGES.filter((stage) => completed.includes(stage)),
   });
-  return parseChart({ ...emptyDocument(videoId), transcriber, revisers, version, songs: songs.map(toSong) });
+  const document = parseChart({ ...emptyDocument(videoId), transcriber, revisers, version, songs: songs.map(toSong) });
+  // Sem breque, o arquivo fica sem o campo (as transcrições de antes continuam iguais).
+  return { ...document, songs: document.songs.map(({ marks, ...song }) => (marks.length ? { ...song, marks } : song)) };
 }
 
 export const documentFileName = (videoId) => `${videoId}.chart.json`;
