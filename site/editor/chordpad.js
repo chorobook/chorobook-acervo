@@ -6,14 +6,12 @@
 // desfazer do próprio campo (Ctrl+Z). Embaixo, a ajuda dos acordes mais complicados (`help`).
 //
 // Com compassos selecionados e nenhum campo aberto (idle), o teclado é também o lugar das ações da
-// seleção: quem chama entrega o cabeçalho (o que está selecionado, copiar, colar...) e as linhas dela
-// (as partes, as casas), que valem para a seleção e ficam inertes enquanto se escreve num campo. O
-// teclado fica preso embaixo da tela, à vista mesmo no fim de uma música longa; o alfinete no rodapé
-// (o canto de cima é do × da seleção) o solta (volta ao lugar dele na página) e prende de novo, e quem
-// chama guarda a escolha (onPin).
-//
-// As linhas de Marca e de Duração ficam à vista, desativadas: mostram o que vem depois (fermata, segno,
-// coda e a partitura), sem a pessoa procurar.
+// seleção, no mesmo desenho do widget do Tempo: em cima o cabeçalho que quem chama entrega (o que está
+// selecionado, copiar, colar...), logo abaixo a linha das ações (as partes, as casas), que ficam inertes
+// enquanto se escreve num campo, e embaixo as teclas de escrever. Com vários compassos (escrever é num
+// só), as teclas e a ajuda de escrever se recolhem. O teclado fica preso embaixo da tela, à vista mesmo
+// no fim de uma música longa; o alfinete no rodapé (o canto de cima é do × da seleção) o solta (volta ao
+// lugar dele na página) e prende de novo, e quem chama guarda a escolha (onPin).
 
 import { setPressed } from './toggle.js';
 import { icon } from './icons.js';
@@ -42,8 +40,6 @@ const ROWS = [
     { text: '𝄽 breque', small: 'brk', add: 'word', value: 'breque', cls: 'chordpad__key--stop', title: 'Breque: todos param até o próximo acorde' },
     { text: '%', small: '%', add: 'word', value: '%', title: 'O compasso anterior de novo' },
   ]],
-  ['Marca · depois', ['𝄐 fermata', '𝄋 segno', '𝄌 coda', 'Fim'].map((text) => ({ text, later: 'Depois: vai para as marcas, como o breque' }))],
-  ['Duração · partitura', ['𝅝', '𝅗𝅥', '♩', '♪', '𝅘𝅥𝅯', '𝄽 pausa', '.'].map((text) => ({ text, later: 'Com a partitura: a duração de cada nota' }))],
 ];
 
 export class ChordPad {
@@ -58,7 +54,7 @@ export class ChordPad {
     this.root.setAttribute('aria-label', 'Teclado de símbolos');
     this.root.hidden = true;
     this.input = null;
-    // O cabeçalho e as linhas da seleção (idle) entram aqui: antes das teclas e depois dos símbolos.
+    // O cabeçalho e a linha das ações da seleção (idle) entram aqui, antes das teclas.
     this.head = document.createElement('div');
     this.head.className = 'chordpad__head';
     this.pin = document.createElement('button');
@@ -74,13 +70,16 @@ export class ChordPad {
     this.selRows.className = 'chordpad__sel';
     this.writing = [];
     this.single = true;
-    const rows = ROWS.map(([label, keys]) => this.row(label, keys));
-    const symbols = ROWS.findIndex(([label]) => label === 'Símbolo') + 1;
+    // As teclas de escrever, que se recolhem com vários compassos selecionados (com a ajuda de escrever).
+    this.keys = document.createElement('div');
+    this.keys.className = 'chordpad__keys';
+    this.keys.append(...ROWS.map(([label, keys]) => this.row(label, keys)));
+    this.help = help ?? null;
     // O rodapé: a ajuda de escrever e, no canto, o alfinete.
     const foot = document.createElement('div');
     foot.className = 'chordpad__foot';
     foot.append(...(help ? [help] : []), this.pin);
-    this.root.replaceChildren(this.head, ...rows.slice(0, symbols), this.selRows, ...rows.slice(symbols), foot);
+    this.root.replaceChildren(this.head, this.selRows, this.keys, foot);
     // Nada no teclado tira o foco do campo (nem abrir a ajuda): o campo fecharia. Só os campos da
     // seleção (o nome de outra parte) recebem o foco.
     this.root.addEventListener('mousedown', (event) => {
@@ -114,6 +113,9 @@ export class ChordPad {
 
   refresh() {
     for (const [button, key] of this.writing) button.disabled = !this.allows(key);
+    const writing = !!this.input || this.single;
+    this.keys.hidden = !writing;
+    if (this.help) this.help.hidden = !writing;
   }
 
   row(label, keys) {
@@ -137,11 +139,11 @@ export class ChordPad {
       small.textContent = key.small;
       button.append(small);
     }
-    button.title = key.later ?? key.title ?? '';
-    button.disabled = Boolean(key.later || key.disabled);
+    button.title = key.title ?? '';
+    button.disabled = Boolean(key.disabled);
     if (key.pressed !== undefined) button.setAttribute('aria-pressed', String(key.pressed));
     // As teclas que escrevem (as das linhas da seleção têm `run`): acendem e apagam conforme o campo.
-    if (key.add && !key.later) this.writing.push([button, key]);
+    if (key.add) this.writing.push([button, key]);
     if (key.needs) button.title ||= 'Depois de uma nota';
     button.addEventListener('click', () => (key.run ? key.run(button) : this.press(key)));
     return button;

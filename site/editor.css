@@ -54,9 +54,17 @@ button {
   cursor: pointer;
 }
 
+/* Apagado, o mesmo em todo botão: bem mais fraco que o aceso, e a borda tracejada nos que têm borda */
 button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
+  cursor: default;
+  opacity: 0.32;
+}
+
+.sq:disabled,
+.btn:disabled,
+.round:disabled,
+.chordpad__key:disabled {
+  border-style: dashed;
 }
 
 button:focus-visible,
@@ -1573,9 +1581,13 @@ input:focus-visible,
   align-items: center;
 }
 
-.toolbar__label {
-  font-size: 12px;
+/* Os rótulos, os mesmos no Tempo e nas Cifras: em maiúsculas pequenas, apagados */
+.toolbar__label,
+.chordpad__label {
   color: var(--muted);
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -1836,7 +1848,6 @@ input:focus-visible,
   flex: 1;
   min-width: 160px;
   max-width: 420px;
-  height: 32px;
   font: 700 15px/1 Georgia, 'Times New Roman', serif;
 }
 
@@ -1893,6 +1904,12 @@ input:focus-visible,
 
 .selhead__title {
   font-size: 15px;
+}
+
+/* Os campos do cabeçalho (o ♩ do Tempo, a barra de escrever das Cifras) na altura dos botões */
+.selhead .field {
+  height: 32px;
+  min-height: 32px;
 }
 
 .selhead__actions {
@@ -2753,11 +2770,6 @@ input:focus-visible,
   flex: 1;
 }
 
-.btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 /* Importar a cifra: duas etapas */
 .importer {
   display: flex;
@@ -3496,10 +3508,10 @@ input:focus-visible,
   /* As linhas uma ao lado da outra quando cabem: preso embaixo, o teclado toma pouca altura */
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 22px;
+  gap: 8px 22px;
   align-items: center;
   margin: 8px 0;
-  padding: 10px;
+  padding: 10px 12px;
 }
 
 /* O cabeçalho da seleção: o que está selecionado e as ações dele */
@@ -3508,10 +3520,42 @@ input:focus-visible,
   display: none;
 }
 
-.chordpad__head {
+/* O cabeçalho e a linha das ações da seleção, separados por uma linha como no widget do Tempo */
+.chordpad__head,
+.chordpad__sel {
   flex-basis: 100%;
   padding-bottom: 8px;
   border-bottom: 1px solid rgb(245 239 230 / 0.14);
+}
+
+/* As ações da seleção (as partes, as casas) e as teclas de escrever: as linhas uma ao lado da outra
+   quando cabem (preso embaixo, o teclado toma pouca altura) */
+.chordpad__sel,
+.chordpad__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  align-items: center;
+}
+
+.chordpad__keys {
+  flex-basis: 100%;
+}
+
+.chordpad__keys[hidden],
+.chord-help[hidden] {
+  display: none;
+}
+
+/* Com as teclas recolhidas (vários compassos), o alfinete vai na linha das ações, sem a divisória */
+.chordpad__sel:has(+ .chordpad__keys[hidden]) {
+  flex: 1;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.chordpad__keys[hidden] + .chordpad__foot {
+  flex-basis: auto;
 }
 
 /* O rodapé: a ajuda de escrever e, no canto, o alfinete (o canto de cima é do × da seleção) */
@@ -3528,10 +3572,6 @@ input:focus-visible,
 
 .chordpad__pin {
   margin-left: auto;
-}
-
-.chordpad__sel {
-  display: contents;
 }
 
 /* Escrevendo num campo, as ações da seleção ficam à vista, apagadas */
@@ -3558,10 +3598,6 @@ input:focus-visible,
 
 .chordpad__label {
   margin-right: 4px;
-  color: var(--muted);
-  font-size: 11.5px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
 }
 
 .chordpad__key {
@@ -3589,12 +3625,6 @@ input:focus-visible,
 
 .chordpad__key:hover:not(:disabled) {
   border-color: var(--accent);
-}
-
-.chordpad__key:disabled {
-  border-style: dashed;
-  opacity: 0.38;
-  cursor: default;
 }
 
 .chordpad__key--stop {

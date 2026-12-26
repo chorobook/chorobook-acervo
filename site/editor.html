@@ -218,12 +218,12 @@
                     <button id="double" class="sq" type="button" aria-label="Andamento da música toda multiplicado por 2" title="×2 na música toda: quando os cliques saem na metade">×2</button>
                   </div>
                   <span class="toolbar__sep" aria-hidden="true"></span>
-                  <div class="toolbar__group"><span class="toolbar__label">Tempo 1:</span>
+                  <div class="toolbar__group"><span class="toolbar__label">Tempo 1</span>
                     <strong id="pickup-text" class="num"></strong>
                     <button id="pickup-minus" class="sq sq--small" type="button" aria-label="Um tempo a menos de anacruse" title="Um tempo a menos de anacruse: muda qual tempo é o 1">‹</button>
                     <button id="pickup-plus" class="sq sq--small" type="button" aria-label="Um tempo a mais de anacruse" title="Um tempo a mais de anacruse: muda qual tempo é o 1">›</button>
                   </div>
-                  <div class="toolbar__group"><span class="toolbar__label">Início:</span>
+                  <div class="toolbar__group"><span class="toolbar__label">Início</span>
                     <strong id="start-text" class="num"></strong>
                     <button id="earlier" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos antes" title="Início −10 ms: move o trecho sem mudar o andamento">−10 ms</button>
                     <button id="later" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos depois" title="Início +10 ms: move o trecho sem mudar o andamento">+10 ms</button>
@@ -231,7 +231,7 @@
                   </div>
                   <span class="toolbar__sep" aria-hidden="true"></span>
                   <!-- Os compassos em dúvida (vermelhos) da música toda, refeitos a partir do que o modelo já ouviu (sem ouvir de novo) -->
-                  <div id="doubts-group" class="toolbar__group"><span class="toolbar__label">Em dúvida:</span>
+                  <div id="doubts-group" class="toolbar__group"><span class="toolbar__label">Em dúvida</span>
                     <strong id="doubts-text" class="num"></strong>
                     <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo já ouviu (sem ouvir de novo)">Refazer</button>
                   </div>
@@ -377,6 +377,7 @@
               <details id="chord-help" class="chord-help">
                 <summary>Como escrever os acordes</summary>
                 <p class="small muted">Cada acorde junto, sem espaço dentro dele; o espaço separa um tempo do outro. Enter grava, Esc desiste, Tab vai ao compasso seguinte; vazio apaga. "." ou "/" segura o acorde: <code>C . . G</code> põe o G no tempo 4; mais acordes que tempos viram colcheias. <code>%</code> repete o compasso anterior, <code>nc</code> é sem acorde (N.C.), <code>brk</code> é o breque.</p>
+                <p class="small muted">Depois vêm as marcas (fermata, segno, coda, Fim), como o breque, e, com a partitura, a duração de cada nota.</p>
                 <dl class="chord-help__list">
                   <dt><code>C7M</code> ou <code>Cmaj7</code></dt><dd>sétima maior</dd>
                   <dt><code>Dm7(b5)</code> ou <code>Dø</code></dt><dd>meio-diminuto</dd>

@@ -280,11 +280,12 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await page.keyboard.press('Control+z');
   await expect(page.locator('#c-grid .cby-cell[data-measures="17"]')).not.toHaveClass(/cell-bad/);
   await expect(page.locator('#c-area .cby-ov__m[data-tone="bad"]')).toHaveCount(0);
-  // Com vários compassos selecionados, o teclado só deixa o que vale para todos: nada de escrever.
+  // Com vários compassos selecionados, o teclado só deixa o que vale para todos: as teclas de escrever
+  // (e a ajuda delas) se recolhem.
   await page.locator('#c-grid .cby-cell[data-measures="16"]').click();
   await page.locator('#c-grid .cby-cell[data-measures="18"]').click({ modifiers: ['Shift'] });
-  await expect(page.locator('.chordpad__key', { hasText: /^Cc$/ })).toBeDisabled();
-  await expect(page.locator('.chordpad__key', { hasText: 'N.C.' })).toBeDisabled();
+  await expect(page.locator('.chordpad__key', { hasText: /^Cc$/ })).toBeHidden();
+  await expect(page.locator('#chord-help')).toBeHidden();
   await expect(page.locator('.chordpad__key', { hasText: /\d\. casa/ })).toBeEnabled();
   await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
   // As qualidades e as alterações só valem depois de uma nota: sem o campo aberto, ficam apagadas.
