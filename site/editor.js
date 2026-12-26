@@ -14,6 +14,7 @@ import {
   withMeasureAtStart as cifraWithMeasureAtStart,
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
+import { SelectionHead } from './editor/selhead.js';
 import { setPressed } from './editor/toggle.js';
 import { NeedleClock } from './editor/needleclock.js';
 import { selectionKey } from './editor/selectionkeys.js';
@@ -201,16 +202,13 @@ const ui = {
   concludeRow: byId('conclude-row'),
   conclude: byId('conclude'),
   selBar: byId('sel-bar'),
-  selTitle: byId('sel-title'),
   selNow: byId('sel-now'),
   selToEnd: byId('sel-to-end'),
-  selClear: byId('sel-clear'),
   selBpm: byId('sel-bpm'),
   selApply: byId('sel-apply'),
   selRecalc: byId('sel-recalc'),
   selRecalcText: byId('sel-recalc-text'),
   selMeters: byId('sel-meters'),
-  selLock: byId('sel-lock'),
   selFree: byId('sel-free'),
   selScope: byId('sel-scope'),
   cGate: byId('c-gate'),
@@ -226,12 +224,7 @@ const ui = {
   cFrozen: byId('c-frozen'),
   cReopen: byId('c-reopen'),
   cSelBar: byId('c-sel-bar'),
-  cSelTitle: byId('c-sel-title'),
   cSelText: byId('c-sel-text'),
-  cSelClear: byId('c-sel-clear'),
-  cCopy: byId('c-copy'),
-  cPaste: byId('c-paste'),
-  cClear: byId('c-clear'),
   cNote: byId('c-note'),
   cReimport: byId('c-reimport'),
   cImporter: byId('c-importer'),
@@ -264,6 +257,11 @@ const ui = {
   rDoneText: byId('r-done-text'),
   rReopen: byId('r-reopen'),
 };
+
+// O cabeçalho da seleção (selhead.js), o mesmo das Cifras: o cadeado e o × no canto.
+const selHead = new SelectionHead(ui.selBar.querySelector('.selhead'), { onClose: () => clearSelection() });
+ui.selLock = selHead.toggle({ icon: 'lock', label: 'Travar', key: 'L', run: () => toggleLock() });
+ui.selLock.classList.add('selbar__lock');
 
 /** Quanto esperar a extensão responder antes de avisar que ela não está lá. */
 const BRIDGE_TIMEOUT_MS = 4000;
@@ -1301,7 +1299,7 @@ function renderSelection(scope = null) {
   const listening = job !== null;
   const recalculating = job?.selection !== undefined;
   const free = sel.from <= sel.to && Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => timing.freeMeasures.includes(m));
-  ui.selTitle.textContent = sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1}–${sel.to + 1}`;
+  selHead.setRange(sel.from, sel.to);
   ui.selNow.textContent = bpm ? `agora ♩ ${Math.round(bpm)}` : 'livre';
   ui.selToEnd.checked = sel.to === last && sel.from < last;
   ui.selToEnd.disabled = sel.from === last || listening;
@@ -1324,10 +1322,7 @@ function renderSelection(scope = null) {
   ui.selApply.disabled = listening || pinned || bpm === null;
   ui.selRecalcText.textContent = recalculating ? 'Cancelar' : 'Recalcular o trecho';
   ui.selRecalc.disabled = !recalculating && (listening || pinned || !bridge.connected);
-  ui.selLock.setAttribute('aria-pressed', String(allPinned));
-  const lockText = allPinned ? 'Travado: tirar o cadeado (L)' : 'Travar (L)';
-  ui.selLock.setAttribute('aria-label', lockText);
-  ui.selLock.title = lockText;
+  setPressed(ui.selLock, allPinned, allPinned ? 'Travado: tirar o cadeado (L)' : 'Travar (L)');
   ui.selLock.disabled = listening;
   ui.selRecalc.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : recalculating ? 'Cancelar a escuta' : SCOPE.recalc(sel, last);
   selMeter.set(meterAt(timing, sel.from));
@@ -2216,12 +2211,10 @@ async function recalcSelection() {
   editSelection(keepLocks(now, heard, doc.songs[index].locks, { from, to }), `Ouvido de novo: ${done}.`, index, withReheard(doc.songs[index].model, span, result));
 }
 
-ui.selClear.addEventListener('click', clearSelection);
 ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.sel)));
 ui.selApply.addEventListener('click', () => selStepper.commit());
 ui.selRecalc.addEventListener('click', recalcSelection);
 
-ui.selLock.addEventListener('click', toggleLock);
 ui.selFree.addEventListener('click', () => {
   const { from, to, timing } = selected();
   const result = withFree(timing, from, to);

@@ -14,6 +14,8 @@ import { Importer } from './importer.js';
 import { MeasureField } from './measurefield.js';
 import { readingLines } from './review.js';
 import { measuresOf } from './timing.js';
+import { SelectionHead } from './selhead.js';
+import { measuresText } from './selection.js';
 import { setPressed } from './toggle.js';
 
 /**
@@ -65,6 +67,11 @@ export function createCifras(ctx) {
     return { mode: 'edit', played: true, grid: true };
   }
   const cview = { sel: null, part: null, withNext: false, clip: null, importing: false, note: '', beatsOf: [], view: savedView() };
+  // O cabeçalho da seleção (selhead.js), o mesmo do Tempo: copiar, colar, apagar e o × no canto.
+  const selHead = new SelectionHead(ui.cSelBar, { onClose: () => clearCifraSelection() });
+  selHead.action({ icon: 'copy', label: 'Copiar', key: 'Ctrl+C', run: () => copySelection() });
+  const paste = selHead.action({ icon: 'paste', label: 'Colar', key: 'Ctrl+V', run: () => pasteSelection() });
+  selHead.action({ icon: 'trash', label: 'Apagar os acordes e as casas', key: 'Delete', run: () => clearCifraMeasures() });
   /** A grade de editar: todos os compassos, com a mesma seleção da linear; escrever muda só aquele compasso. */
   const measureGrid = new CifraGrid(ui.cGrid, {
     onSeek: (measure) => seekMeasure(measure),
@@ -140,7 +147,6 @@ export function createCifras(ctx) {
     updateSong({ cifra: { parts, chords, endings } });
   }
 
-  const cifraText = ({ from, to }) => (from === to ? `compasso ${from + 1}` : `compassos ${from + 1} a ${to + 1}`);
   const clipText = (clip) => (clip.length === 1 ? '1 compasso' : `${clip.length} compassos`);
 
   function renderCifras() {
@@ -235,7 +241,7 @@ export function createCifras(ctx) {
     if (!sel) return;
     const single = sel.from === sel.to;
     const chords = cifra.chords.filter((c) => c.measure >= sel.from && c.measure <= sel.to);
-    ui.cSelTitle.textContent = single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
+    selHead.setRange(sel.from, sel.to);
     // A barra de escrever: com um compasso, o que está nele (para corrigir ali); com vários, só quantos.
     if (document.activeElement !== ui.cSelText) {
       ui.cSelText.value = single ? textOfChords(chords, beatsOf[sel.from]) : '';
@@ -243,9 +249,9 @@ export function createCifras(ctx) {
     }
     ui.cSelText.disabled = !single;
     ui.cSelText.placeholder = single ? 'sem acorde: escreva aqui (Enter grava)' : `${chords.length} acordes nos ${sel.to - sel.from + 1} compassos`;
-    ui.cPaste.disabled = !cview.clip;
-    ui.cPaste.title = cview.clip ? `Colar ${clipText(cview.clip)} a partir do compasso ${sel.from + 1} (Ctrl+V)` : 'Copie compassos primeiro (Ctrl+C)';
-    ui.cPaste.setAttribute('aria-label', ui.cPaste.title);
+    paste.disabled = !cview.clip;
+    if (cview.clip) SelectionHead.tip(paste, `Colar ${clipText(cview.clip)} a partir do compasso ${sel.from + 1}`, 'Ctrl+V');
+    else SelectionHead.tip(paste, 'Copie compassos primeiro', 'Ctrl+C');
   }
 
   /**
@@ -411,8 +417,8 @@ export function createCifras(ctx) {
     const sel = cview.sel;
     cview.clip = copyMeasures(song().cifra, sel.from, sel.to, cifraGrid().beatsOf);
     const plural = sel.from === sel.to ? '' : 's';
-    if (cut) changeCifra(clearMeasures(song().cifra, sel.from, sel.to), `${cifraText(sel)} recortado${plural}.`);
-    else sayCifra(`${cifraText(sel)} copiado${plural}: selecione onde colar e use Colar (Ctrl+V).`);
+    if (cut) changeCifra(clearMeasures(song().cifra, sel.from, sel.to), `${measuresText(sel.from, sel.to)} recortado${plural}.`);
+    else sayCifra(`${measuresText(sel.from, sel.to)} copiado${plural}: selecione onde colar e use Colar (Ctrl+V).`);
   }
 
   function pasteSelection() {
@@ -424,12 +430,12 @@ export function createCifras(ctx) {
   }
 
   function clearCifraMeasures() {
-    changeCifra(clearMeasures(song().cifra, cview.sel.from, cview.sel.to), `${cifraText(cview.sel)}: acordes apagados.`);
+    changeCifra(clearMeasures(song().cifra, cview.sel.from, cview.sel.to), `${measuresText(cview.sel.from, cview.sel.to)}: acordes apagados.`);
   }
 
   function toggleEnding(number) {
     const { from, to } = cview.sel;
-    changeCifra(withEnding(song().cifra, from, to, number), `Casa ${number}. em ${cifraText(cview.sel)}.`);
+    changeCifra(withEnding(song().cifra, from, to, number), `Casa ${number}. em ${measuresText(cview.sel.from, cview.sel.to)}.`);
   }
 
   function markSelection(label) {
@@ -608,10 +614,6 @@ export function createCifras(ctx) {
     if (text !== null && barMeasure !== null && ui.cSelText.value.trim() !== text.trim()) writeMeasure(barMeasure, ui.cSelText.value);
     else renderCifraBars();
   });
-  ui.cSelClear.addEventListener('click', clearCifraSelection);
-  ui.cCopy.addEventListener('click', () => copySelection());
-  ui.cPaste.addEventListener('click', pasteSelection);
-  ui.cClear.addEventListener('click', clearCifraMeasures);
 
   /** Tira a etiqueta da parte escolhida: os acordes ficam e o trecho passa à parte anterior. */
   function removeSelectedPart() {

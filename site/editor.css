@@ -1437,14 +1437,6 @@ input:focus-visible,
 }
 
 /* Como ajustar a grade: recolhido, abre a lista dos gestos */
-.toolbar__end {
-  margin-left: auto;
-}
-
-.toolbar__end:empty {
-  display: none;
-}
-
 .howto summary {
   cursor: pointer;
   color: var(--soft);
@@ -1788,10 +1780,6 @@ input:focus-visible,
   color: var(--ok);
 }
 
-.selbar__lock {
-  gap: 6px;
-}
-
 .selbar__lock[aria-pressed='true'] {
   border-color: var(--ok);
   background: color-mix(in srgb, var(--ok) 22%, var(--raised));
@@ -1880,7 +1868,6 @@ input:focus-visible,
   background: var(--inset);
 }
 
-.selbar__head,
 .selbar__tools {
   display: flex;
   flex-wrap: wrap;
@@ -1888,23 +1875,40 @@ input:focus-visible,
   align-items: center;
 }
 
-.selbar__title {
+/* O cabeçalho da seleção, o mesmo no Tempo (a barra da seleção e a da música toda) e nas Cifras (no
+   topo do teclado): o título, o que é da etapa e, no canto, as ações (o × por último) */
+.selhead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.selhead[hidden] {
+  display: none;
+}
+
+.selhead__title {
   font-size: 15px;
+}
+
+.selhead__actions {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.selhead__actions:empty {
+  display: none;
 }
 
 .selbar__check {
   display: inline-flex;
   gap: 6px;
   align-items: center;
-}
-
-.selbar__close {
-  margin-left: auto;
-}
-
-/* O Recalcular no canto, junto do ×: o × não precisa empurrar */
-.toolbar__end + .selbar__close {
-  margin-left: 0;
 }
 
 #compute,
@@ -3502,20 +3506,21 @@ input:focus-visible,
   display: none;
 }
 
-.chordpad__top,
-.chordpad > .chord-help {
+.chordpad__head {
   flex-basis: 100%;
-}
-
-.chordpad__top {
-  display: flex;
-  gap: 8px;
-  align-items: center;
   padding-bottom: 8px;
   border-bottom: 1px solid rgb(245 239 230 / 0.14);
 }
 
-.chordpad__head {
+/* O rodapé: a ajuda de escrever e, no canto, o alfinete (o canto de cima é do × da seleção) */
+.chordpad__foot {
+  display: flex;
+  flex-basis: 100%;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.chordpad__foot > .chord-help {
   flex: 1;
 }
 
@@ -3525,20 +3530,6 @@ input:focus-visible,
 
 .chordpad__sel {
   display: contents;
-}
-
-.chordpad__bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: center;
-  font-size: 13px;
-}
-
-.chordpad__actions {
-  display: inline-flex;
-  gap: 6px;
-  margin-left: auto;
 }
 
 /* Escrevendo num campo, as ações da seleção ficam à vista, apagadas */

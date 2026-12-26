@@ -23,6 +23,8 @@ const roundTime = (seconds) => Math.round(seconds * 1000) / 1000;
 const error = (text) => ({ error: text });
 /** "compasso 3" ou "compassos 3 a 5", contando de 1. */
 export const measuresText = (from, to) => (from === to ? `compasso ${from + 1}` : `compassos ${from + 1} a ${to + 1}`);
+/** O mesmo, com maiúscula: o título da seleção e o começo de uma frase. */
+export const measuresTitle = (from, to) => measuresText(from, to).replace(/^c/, 'C');
 
 /** Andamento médio da seleção; null se ela tem compasso livre. */
 export function selectionBpm(timing, from, to) {

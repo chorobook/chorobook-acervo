@@ -205,11 +205,11 @@
               <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato, embaixo dos compassos:
                    em cima a régua (o contínuo), embaixo as células e o que se faz com elas (o discreto) -->
               <div id="toolbar" class="selbar selbar--song" role="group" aria-label="Ferramentas da música toda">
-                <div class="selbar__head">
-                  <strong class="selbar__title">Música toda</strong>
+                <div class="selhead">
+                  <strong class="selhead__title">Música toda</strong>
                   <span id="average" class="muted small" title="Andamento médio da música toda"></span>
                   <!-- Depois do cálculo, o Calcular mora aqui (antes, na linha do cálculo) -->
-                  <span id="toolbar-calc" class="toolbar__end"></span>
+                  <span id="toolbar-calc" class="selhead__actions"></span>
                 </div>
                 <div class="selbar__tools">
                   <div class="toolbar__group"><span class="toolbar__label">Andamento</span>
@@ -240,15 +240,16 @@
                 </div>
               </div>
               <div id="sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
-                <div class="selbar__head">
-                  <strong id="sel-title" class="selbar__title"></strong>
+                <!-- O cabeçalho da seleção (.selhead, selhead.js), o mesmo do teclado das Cifras: o título, o que é
+                     da etapa e, no canto, as ações da seleção (o cadeado e o ×, de selhead.js) -->
+                <div class="selhead">
+                  <strong id="sel-title" class="selhead__title"></strong>
                   <span id="sel-now" class="muted small"></span>
                   <label class="selbar__check small" title="Estende a seleção até o último compasso; desmarque para voltar a um só"><input id="sel-to-end" type="checkbox" /> até o fim</label>
-                  <!-- No mesmo canto do Calcular toda a música, com o mesmo ícone: os dois calculam o tempo -->
-                  <span class="toolbar__end">
+                  <span class="selhead__actions">
+                    <!-- No mesmo canto do Calcular toda a música, com o mesmo ícone: os dois calculam o tempo -->
                     <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está"><span data-icon="metronome" data-size="14"></span><span id="sel-recalc-text">Recalcular o trecho</span></button>
                   </span>
-                  <button id="sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
                 </div>
                 <div class="selbar__tools">
                   <div class="toolbar__group">
@@ -262,7 +263,6 @@
                     <div id="sel-meters" class="meterpick--small"></div>
                   </div>
                   <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
-                  <button id="sel-lock" class="round round--small selbar__lock" type="button" aria-pressed="false" aria-label="Travar (L)" title="Travar (L)"><span data-icon="lock" data-size="14"></span></button>
                 </div>
               </div>
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
@@ -394,16 +394,12 @@
               </details>
               <!-- O cabeçalho da seleção: o teclado de símbolos (chordpad.js) o leva para dentro dele quando há
                    compassos selecionados -->
-              <div id="c-sel-bar" class="chordpad__bar" role="group" aria-label="Compassos selecionados" hidden>
-                <strong id="c-sel-title" class="selbar__title"></strong>
+              <div id="c-sel-bar" class="selhead" role="group" aria-label="Compassos selecionados" hidden>
+                <strong id="c-sel-title" class="selhead__title"></strong>
                 <!-- A barra de escrever, como a de fórmulas do Excel: o que está no compasso, para corrigir ali -->
                 <input id="c-sel-text" class="field c-sel-text" type="text" autocomplete="off" spellcheck="false" aria-label="Acordes do compasso selecionado" />
-                <span class="chordpad__actions">
-                  <button id="c-copy" class="sq sq--small" type="button" aria-label="Copiar (Ctrl+C)" title="Copiar (Ctrl+C)"><span data-icon="copy" data-size="14"></span></button>
-                  <button id="c-paste" class="sq sq--small" type="button" aria-label="Colar (Ctrl+V)"><span data-icon="paste" data-size="14"></span></button>
-                  <button id="c-clear" class="sq sq--small" type="button" aria-label="Apagar os acordes e as casas (Delete)" title="Apagar os acordes e as casas (Delete)"><span data-icon="trash" data-size="14"></span></button>
-                  <button id="c-sel-clear" class="sq sq--small" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
-                </span>
+                <!-- As ações (copiar, colar, apagar e o ×) vêm de selhead.js -->
+                <span class="selhead__actions"></span>
               </div>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">

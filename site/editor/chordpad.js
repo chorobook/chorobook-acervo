@@ -8,8 +8,9 @@
 // Com compassos selecionados e nenhum campo aberto (idle), o teclado é também o lugar das ações da
 // seleção: quem chama entrega o cabeçalho (o que está selecionado, copiar, colar...) e as linhas dela
 // (as partes, as casas), que valem para a seleção e ficam inertes enquanto se escreve num campo. O
-// teclado fica preso embaixo da tela, à vista mesmo no fim de uma música longa; o alfinete no canto o
-// solta (volta ao lugar dele na página) e prende de novo, e quem chama guarda a escolha (onPin).
+// teclado fica preso embaixo da tela, à vista mesmo no fim de uma música longa; o alfinete no rodapé
+// (o canto de cima é do × da seleção) o solta (volta ao lugar dele na página) e prende de novo, e quem
+// chama guarda a escolha (onPin).
 //
 // As linhas de Marca e de Duração ficam à vista, desativadas: mostram o que vem depois (fermata, segno,
 // coda e a partitura), sem a pessoa procurar.
@@ -69,17 +70,17 @@ export class ChordPad {
       onPin(this.pinned);
     });
     this.setPinned(pinned);
-    const top = document.createElement('div');
-    top.className = 'chordpad__top';
-    top.append(this.head, this.pin);
     this.selRows = document.createElement('div');
     this.selRows.className = 'chordpad__sel';
     this.writing = [];
     this.single = true;
     const rows = ROWS.map(([label, keys]) => this.row(label, keys));
     const symbols = ROWS.findIndex(([label]) => label === 'Símbolo') + 1;
-    this.root.replaceChildren(top, ...rows.slice(0, symbols), this.selRows, ...rows.slice(symbols));
-    if (help) this.root.append(help);
+    // O rodapé: a ajuda de escrever e, no canto, o alfinete.
+    const foot = document.createElement('div');
+    foot.className = 'chordpad__foot';
+    foot.append(...(help ? [help] : []), this.pin);
+    this.root.replaceChildren(this.head, ...rows.slice(0, symbols), this.selRows, ...rows.slice(symbols), foot);
     // Nada no teclado tira o foco do campo (nem abrir a ajuda): o campo fecharia. Só os campos da
     // seleção (o nome de outra parte) recebem o foco.
     this.root.addEventListener('mousedown', (event) => {
