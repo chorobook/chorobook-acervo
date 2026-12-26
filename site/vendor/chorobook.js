@@ -1226,7 +1226,7 @@ function barNode(bar) {
     slots.forEach(({ name, beat }, k) => {
       const node2 = name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
       if (silentAt(bar, beat)) node2.classList.add("cby-cell__chord--silent");
-      if (k % columns !== 0) node2.classList.add("cby-cell__chord--beat");
+      if (k % columns !== 0 && Number.isInteger(beat)) node2.classList.add("cby-cell__chord--beat");
       chords.append(node2);
     });
     if (named > 1) chords.classList.add("cby-cell__chords--many");
