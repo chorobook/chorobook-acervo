@@ -1430,6 +1430,13 @@ var ReadingStrip = class {
       if (bar.meter) signature(bar.meter, "cby-m__sig", body);
       const row = el("span", "cby-m__slots", void 0, body);
       if (bar.bpm) el("span", "cby-m__bpm", `♩ ${bar.bpm}`, row);
+      if (!bar.chords) {
+        const node2 = el("span", "cby-m__slot cby-m__slot--empty", void 0, row);
+        el("span", "cby-m__chord", "·", node2);
+        this.slotNodes.push([node2]);
+        cell.setAttribute("aria-label", `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ""}: sem acorde`);
+        return cell;
+      }
       if (bar.repeat) {
         const node2 = el("span", "cby-m__slot cby-m__slot--repeat", "%", row);
         node2.title = `O compasso anterior de novo: ${bar.chords}`;
@@ -1561,7 +1568,6 @@ function slotNode({ beat, name }, drawing) {
   const node2 = el("span", name ? "cby-m__slot" : "cby-m__slot cby-m__slot--empty");
   node2.dataset.beat = String(beat);
   if (name) node2.append(chordNode(name, "cby-m__chord"));
-  else el("span", "cby-m__chord", "·", node2);
   if (drawing) node2.append(drawing.cloneNode(true));
   if (name) node2.title = name;
   return node2;
