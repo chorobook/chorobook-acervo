@@ -248,13 +248,6 @@ const ui = {
   cReadingHint: byId('c-reading-hint'),
   cFrozen: byId('c-frozen'),
   cReopen: byId('c-reopen'),
-  cPartBar: byId('c-part-bar'),
-  cPartTitle: byId('c-part-title'),
-  cPartPrev: byId('c-part-prev'),
-  cPartNext: byId('c-part-next'),
-  cWithNext: byId('c-with-next'),
-  cPartRemove: byId('c-part-remove'),
-  cPartClear: byId('c-part-clear'),
   cSelBar: byId('c-sel-bar'),
   cSelTitle: byId('c-sel-title'),
   cSelText: byId('c-sel-text'),
@@ -536,7 +529,7 @@ function savedView() {
   }
   return { mode: 'edit', played: true, grid: true };
 }
-const cview = { sel: null, part: null, clip: null, importing: false, note: '', beatsOf: [], view: savedView() };
+const cview = { sel: null, part: null, withNext: false, clip: null, importing: false, note: '', beatsOf: [], view: savedView() };
 /** A grade de editar: todos os compassos, com a mesma seleção da linear; escrever muda só aquele compasso. */
 const measureGrid = new CifraReading(ui.cGrid, {
   compact: false,
@@ -2080,10 +2073,10 @@ function cifraKeys(event) {
   return {
     selection: cview.sel,
     clearable: cview.part !== null,
-    // Com uma parte escolhida (sem compassos), o Delete remove a parte.
+    // Com uma parte escolhida pela etiqueta, o Delete remove a parte (e não apaga os acordes dela).
     removable: cview.part !== null,
     clear: clearCifraSelection,
-    remove: cview.sel ? clearCifraMeasures : removeSelectedPart,
+    remove: cview.part !== null ? removeSelectedPart : clearCifraMeasures,
     edit: onBar && event.key === 'Enter' ? null : (index) => startEditing(index, null, where),
     // Digitar com um compasso selecionado já escreve nele, no lugar do que havia (como numa planilha).
     typeable: (key) => key !== ' ',
@@ -2452,7 +2445,6 @@ function renderCifraBars() {
   measureGrid.selectPart(cview.part);
   const sel = cview.sel;
   measureGrid.show(sel ? Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k) : null);
-  renderPartBar(partsOf(cifra, count), count);
   renderCifraSelection(cifra, beatsOf);
   renderPad();
   ui.cNote.textContent = cview.note;
@@ -2475,16 +2467,6 @@ function renderImporter() {
     selection: cview.sel,
     title: nameOf(doc.current),
   });
-}
-
-function renderPartBar(parts, count) {
-  const index = parts.findIndex((p) => p.start === cview.part);
-  ui.cPartBar.hidden = index < 0;
-  if (index < 0) return;
-  const part = parts[index];
-  ui.cPartTitle.textContent = `Parte ${part.name} · compassos ${part.start + 1} a ${part.end}`;
-  ui.cPartPrev.disabled = part.start <= (parts[index - 1]?.start ?? -1) + 1;
-  ui.cPartNext.disabled = part.start + 1 >= count;
 }
 
 /** O cabeçalho da seleção (no topo do teclado de símbolos): o que está selecionado e o colar. */
@@ -2526,6 +2508,8 @@ function selectionRows() {
           showPartMenu(box.left, box.top);
         },
       },
+      // Com os compassos de uma parte selecionados (ou a parte escolhida): remover e mover o começo.
+      ...partKeys(),
     ]],
     ['Casa', [{
       text: `${ending.number}. casa`,
@@ -2564,10 +2548,28 @@ function clearCifraSelection() {
   renderCifraBars();
 }
 
+/** Escolher a parte (a etiqueta, o rótulo na grade) seleciona os compassos dela, com o anel na etiqueta. */
 function pickPart(start) {
   if (cifraDone() || !song().cifra) return;
-  Object.assign(cview, { sel: null, part: start, note: '' });
+  const part = partsOf(song().cifra, cifraGrid().count).find((p) => p.start === start);
+  if (!part) return;
+  Object.assign(cview, { sel: { from: part.start, to: part.end - 1 }, part: start, note: '' });
   renderCifraBars();
+}
+
+/**
+ * A parte cujos compassos são exatamente os selecionados (escolhida pela etiqueta ou selecionada à
+ * mão), com o que dá para fazer com ela: { part, index, parts, canEarlier, canLater }; senão, null.
+ */
+function selectedPart() {
+  const sel = cview.sel;
+  if (!sel || !song()?.cifra) return null;
+  const { count } = cifraGrid();
+  const parts = partsOf(song().cifra, count);
+  const index = parts.findIndex((p) => p.start === sel.from && p.end - 1 === sel.to);
+  if (index < 0) return null;
+  const part = parts[index];
+  return { part, index, parts, canEarlier: part.start > (parts[index - 1]?.start ?? -1) + 1, canLater: part.start + 1 < count };
 }
 
 /**
@@ -2675,20 +2677,28 @@ function markSelection(label) {
   changeCifra(result, `Parte ${label.trim()} a partir do compasso ${from + 1}.`);
 }
 
+/** A parte selecionada começa um compasso antes ou depois (com as seguintes junto, se marcado). */
 function moveSelectedPart(delta) {
-  const start = cview.part;
-  const result = movePart(song().cifra, start, delta, ui.cWithNext.checked, cifraGrid().count);
-  if (result && !result.error) cview.part = start + delta;
+  const found = selectedPart();
+  if (!found) return;
+  const start = found.part.start;
+  const result = movePart(song().cifra, start, delta, cview.withNext, cifraGrid().count);
+  const moved = result && !result.error;
+  if (moved) Object.assign(cview, { part: start + delta, sel: null });
   changeCifra(result, `A parte agora começa no compasso ${start + delta + 1}.`);
+  // A seleção acompanha a parte, agora com os compassos novos dela.
+  if (moved) pickPart(start + delta);
 }
 
-/** Clique direito na etiqueta de uma parte (já escolhida): mover e remover, como na barra da parte. */
+/** Clique direito na etiqueta de uma parte (já escolhida): mover e remover, como no teclado. */
 function partMenu(start, x, y) {
   if (cifraDone() || cview.part !== start) return;
-  renderCifraBars();
-  menu.show(x, y, ui.cPartTitle.textContent || 'Parte', [
-    { label: 'Um compasso antes', run: () => moveSelectedPart(-1), disabled: ui.cPartPrev.disabled },
-    { label: 'Um compasso depois', run: () => moveSelectedPart(1), disabled: ui.cPartNext.disabled },
+  const found = selectedPart();
+  if (!found) return;
+  const { part, canEarlier, canLater } = found;
+  menu.show(x, y, `Parte ${part.name} · compassos ${part.start + 1} a ${part.end}`, [
+    { label: 'Um compasso antes', run: () => moveSelectedPart(-1), disabled: !canEarlier },
+    { label: 'Um compasso depois', run: () => moveSelectedPart(1), disabled: !canLater },
     'sep',
     { label: 'Remover a parte', key: 'Delete', run: removeSelectedPart, title: 'Tira a etiqueta; os acordes ficam e o trecho passa à parte anterior' },
     'sep',
@@ -2698,6 +2708,27 @@ function partMenu(start, x, y) {
 }
 
 /** Clique direito na faixa das cifras: as ações dos compassos selecionados. */
+/** As teclas da parte selecionada (nenhuma, se a seleção não é exatamente uma parte). */
+function partKeys() {
+  const found = selectedPart();
+  if (!found) return [];
+  const { part, canEarlier, canLater } = found;
+  return [
+    { text: 'Remover a parte', cls: 'chordpad__key--wide', title: `Tira a etiqueta ${part.name}; os acordes ficam e o trecho passa à parte anterior`, run: removeSelectedPart },
+    { text: '‹', title: `A parte ${part.name} começa um compasso antes`, disabled: !canEarlier, run: () => moveSelectedPart(-1) },
+    { text: '›', title: `A parte ${part.name} começa um compasso depois`, disabled: !canLater, run: () => moveSelectedPart(1) },
+    {
+      text: 'levar as seguintes',
+      pressed: cview.withNext,
+      title: 'Ao mover o começo, as partes seguintes vão junto',
+      run: () => {
+        cview.withNext = !cview.withNext;
+        renderCifraBars();
+      },
+    },
+  ];
+}
+
 /**
  * A lista das partes para os compassos selecionados: A a E, Intro, Coda ou outra (escrever e dar
  * Enter). A mesma no teclado (Marcar parte ▾) e no clique direito.
@@ -2840,19 +2871,15 @@ ui.cSelText.addEventListener('blur', () => {
   else renderCifraBars();
 });
 ui.cSelClear.addEventListener('click', clearCifraSelection);
-ui.cPartClear.addEventListener('click', clearCifraSelection);
 ui.cCopy.addEventListener('click', () => copySelection());
 ui.cPaste.addEventListener('click', pasteSelection);
 ui.cClear.addEventListener('click', clearCifraMeasures);
-ui.cPartPrev.addEventListener('click', () => moveSelectedPart(-1));
-ui.cPartNext.addEventListener('click', () => moveSelectedPart(1));
-ui.cPartRemove.addEventListener('click', () => removeSelectedPart());
 
 /** Tira a etiqueta da parte escolhida: os acordes ficam e o trecho passa à parte anterior. */
 function removeSelectedPart() {
-  const start = cview.part;
+  const start = selectedPart()?.part.start ?? null;
   if (start === null || cifraDone()) return;
-  cview.part = null;
+  Object.assign(cview, { part: null, sel: null });
   changeCifra(removePart(song().cifra, start), 'Parte removida: o trecho passou à parte anterior.');
 }
 

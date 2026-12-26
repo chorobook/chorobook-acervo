@@ -163,8 +163,24 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await expect(page.locator('.cmenu')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('#c-grid .cby-row__label', { hasText: /^B$/ }).click();
-  await expect(page.locator('#c-part-bar')).toBeVisible();
+  // Escolher a parte seleciona os compassos dela, e o teclado traz Remover a parte e o mover do começo.
   await expect(page.locator('#c-grid .cby-row__label--picked')).toHaveText('B');
+  await expect(page.locator('#c-sel-title')).toHaveText('Compassos 11 a 15');
+  await expect(page.locator('.chordpad__key', { hasText: 'Remover a parte' })).toBeEnabled();
+  // Com tudo preenchido, só dá para mover levando as seguintes junto.
+  await page.locator('.chordpad__key', { hasText: 'levar as seguintes' }).click();
+  await expect(page.locator('.chordpad__key', { hasText: 'levar as seguintes' })).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.chordpad__key', { hasText: /^›$/ }).click();
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.parts.find((p) => p.label === 'B').startMeasure).toBe(11);
+  await expect(page.locator('#c-sel-title')).toHaveText('Compassos 12 a 16');
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.parts.find((p) => p.label === 'B').startMeasure).toBe(10);
+  // Selecionar à mão os compassos de uma parte também traz as teclas dela; um a mais, não.
+  await page.locator('#c-grid .cby-cell[data-measures="10"]').click();
+  await page.locator('#c-grid .cby-cell[data-measures="14"]').click({ modifiers: ['Shift'] });
+  await expect(page.locator('.chordpad__key', { hasText: 'Remover a parte' })).toBeVisible();
+  await page.locator('#c-grid .cby-cell[data-measures="15"]').click({ modifiers: ['Shift'] });
+  await expect(page.locator('.chordpad__key', { hasText: 'Remover a parte' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   // Como numa planilha: selecionar e digitar escreve no compasso, no lugar do que havia.
   await page.locator('#c-grid .cby-cell[data-measures="8"]').click();
