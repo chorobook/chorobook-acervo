@@ -13,7 +13,8 @@
 // Só de ler (`editable()` falso, a Leitura): o clique num compasso ou numa parte só leva a agulha.
 
 import { LinearView, OverviewBrowse, OverviewSelect, OverviewView } from '../vendor/chorobook.js';
-import { inSelection, markSelection, MeasureSelect } from './measureselect.js';
+import { MeasureGestures } from './measuregestures.js';
+import { inSelection, markSelection } from './measureselect.js';
 
 export class ChordStrip {
   /**
@@ -59,66 +60,40 @@ export class ChordStrip {
   }
 
   listen() {
-    const { onEdit, onMenu } = this.callbacks;
-    const measureOf = (event) => {
-      const index = Number(event.target.closest('.cby-m')?.dataset.index);
-      return Number.isInteger(index) ? index : null;
-    };
-    // Só de ler, nenhum compasso se seleciona: o clique só leva a agulha.
-    const indexOf = (event) => (this.editable() ? measureOf(event) : null);
-    this.measureRow.addEventListener('click', (event) => {
-      const index = measureOf(event);
-      if (this.editable() || index === null) return;
-      this.linear.hold(false);
-      const bar = this.strip.shown[index];
-      if (bar) this.callbacks.onSeek(bar.start);
-    });
+    const { onEdit, onMenu, onSeek } = this.callbacks;
     // O tempo da casa sob o ponteiro (null fora de uma casa: na linha do número, por exemplo).
     const beatAt = (event) => {
       const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('.cby-m__slot');
       return slot ? Number(slot.dataset.beat) : null;
     };
-    // A seleção: os mesmos gestos das células do Tempo e da grade (measureselect.js).
-    this.picker = new MeasureSelect(this.measureRow, {
-      indexOf,
-      indexAt: (event) => this.strip.indexAtX(event.clientX),
+    // Os gestos: os mesmos da grade e das células do Tempo (measuregestures.js).
+    this.gestures = new MeasureGestures(this.measureRow, {
+      measureOf: (target) => {
+        const index = Number(target?.closest?.('.cby-m')?.dataset.index);
+        return Number.isInteger(index) ? index : null;
+      },
+      // Com o ponteiro preso ao arrastar, o duplo clique chega à linha, não ao compasso.
+      measureAt: (event) => this.strip.indexAtX(event.clientX),
       count: () => this.strip.shown.length,
+      editable: this.editable,
       onSelect: (from, to) => this.callbacks.onSelect(from, to),
-      onPick: (index) => {
-        // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).
+      // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).
+      onSeek: (index) => {
         this.linear.hold(false);
         const bar = this.strip.shown[index];
-        if (bar) this.callbacks.onSeek(bar.start);
+        if (bar) onSeek(bar.start);
       },
       onMenu: (x, y) => onMenu(x, y),
+      onEdit: (index, event) => onEdit(index, event ? beatAt(event) : null),
+      partHost: this.partRow,
+      partOf: (target) => {
+        const start = Number(target.closest('[data-start]')?.dataset.start);
+        return Number.isInteger(start) ? start : null;
+      },
+      onPart: (start) => this.pickPart(start),
+      onPartMenu: (start, x, y) => this.callbacks.onPartMenu(start, x, y),
     });
-    // Com o ponteiro capturado ao arrastar, o duplo clique chega à linha, não ao compasso.
-    this.measureRow.addEventListener('dblclick', (event) => {
-      const index = this.strip.indexAtX(event.clientX);
-      this.picker.reclick.cancel();
-      if (index === null || !this.editable()) return;
-      onEdit(index, beatAt(event));
-    });
-    this.measureRow.addEventListener('keydown', (event) => {
-      const index = indexOf(event);
-      if (event.key === 'Enter' && index !== null) {
-        event.preventDefault();
-        if (this.selection?.from !== index || this.selection?.to !== index) this.picker.pick(index);
-        onEdit(index, null);
-      }
-    });
-    this.partRow.addEventListener('click', (event) => {
-      const start = Number(event.target.closest('[data-start]')?.dataset.start);
-      if (Number.isInteger(start)) this.pickPart(start);
-    });
-    // Clique direito na etiqueta: escolhe a parte e mostra as ações dela (mover, remover).
-    this.partRow.addEventListener('contextmenu', (event) => {
-      const start = Number(event.target.closest('[data-start]')?.dataset.start);
-      if (!Number.isInteger(start) || !this.callbacks.onPartMenu || !this.editable()) return;
-      event.preventDefault();
-      this.callbacks.onPickPart(start);
-      this.callbacks.onPartMenu(start, event.clientX, event.clientY);
-    });
+    this.picker = this.gestures.picker;
   }
 
   /** A célula do compasso `index` na linear (para o campo de escrever), ou null. */

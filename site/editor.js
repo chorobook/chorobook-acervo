@@ -34,7 +34,7 @@ import {
   withMeasureAtStart as cifraWithMeasureAtStart,
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
-import { CifraReading } from './editor/cifrareading.js';
+import { CifraGrid } from './editor/cifragrid.js';
 import { ChordPad } from './editor/chordpad.js';
 import { MeasureField } from './editor/measurefield.js';
 import { NeedleClock } from './editor/needleclock.js';
@@ -109,7 +109,7 @@ import {
   checkedByHand,
   withTimeSignature,
 } from './editor/timing.js';
-import { creditText, decodeWave, encodeWave, inLoop, lightWave, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+import { creditText, decodeWave, encodeWave, inLoop, lightWave, loopStep, meterAt, normalizeKey, positionInGrid, ReadingSheet } from './vendor/chorobook.js';
 import { SongList } from './editor/songlist.js';
 import { SongTrack } from './editor/songtrack.js';
 import { FALLBACK_MEASURES, loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
@@ -539,19 +539,18 @@ function savedView() {
 }
 const cview = { sel: null, part: null, withNext: false, clip: null, importing: false, note: '', beatsOf: [], view: savedView() };
 /** A grade de editar: todos os compassos, com a mesma seleção da linear; escrever muda só aquele compasso. */
-const measureGrid = new CifraReading(ui.cGrid, {
-  compact: false,
+const measureGrid = new CifraGrid(ui.cGrid, {
   onSeek: (measure) => seekMeasure(measure),
   onSelect: (from, to) => (from === null ? clearCifraSelection() : selectCifra({ from, to })),
   onMenu: (x, y) => cifraMenu(x, y),
   onPickPart: (start) => pickPart(start),
   onPartMenu: (start, x, y) => partMenu(start, x, y),
   // O duplo clique: o tempo pela posição entre os acordes da célula.
-  onEdit: ([measure], at) => startEditing(measure, at === null ? null : at * cifraGrid().beatsOf[measure], 'grid'),
+  onEdit: (measure, at) => startEditing(measure, at === null ? null : at * cifraGrid().beatsOf[measure], 'grid'),
   editable: () => !cifraDone() && !!song().cifra,
 });
 /** A grade na Leitura: a forma escrita, que junta as vezes em que um compasso é tocado igual; o clique só leva a agulha. */
-const reading = new CifraReading(ui.cReading, { onSeek: (measure) => seekMeasure(measure) });
+const reading = new ReadingSheet((measure) => seekMeasure(measure), ui.cReading);
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
 const rview = { tried: false };
 /**
@@ -2449,8 +2448,7 @@ function renderCifraBars() {
   chordStrip.select(cview.sel);
   chordStrip.selectPart(cview.part);
   measureGrid.selectPart(cview.part);
-  const sel = cview.sel;
-  measureGrid.show(sel ? Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k) : null);
+  measureGrid.show(cview.sel);
   renderCifraSelection(cifra, beatsOf);
   renderPad();
   ui.cNote.textContent = cview.note;
@@ -2937,7 +2935,7 @@ function renderCifraView(hasCifra) {
   ui.cReading.hidden = !formOn;
   ui.cReadingHint.hidden = editing;
   if (gridOn) measureGrid.draw(readingLines(song()));
-  if (formOn) reading.draw(readingLines(song()));
+  if (formOn) reading.draw(readingLines(song()), true);
   markBadChords();
 }
 

@@ -1160,6 +1160,33 @@ function qualityNode(quality, parent) {
   node2.append(diminished ? quality.slice(1) : quality);
 }
 
+// src/reading/content.ts
+function measureContent(bar, wrap = false) {
+  if (!bar.chords && bar.rests.length === 0) return { kind: "empty" };
+  if (bar.repeat) return { kind: "repeat" };
+  const slots = slotsOf(bar.beats, bar.marks);
+  const named = slots.filter((slot) => slot.name).length;
+  const columns = wrap && named > 2 && slots.length > 4 ? Math.ceil(slots.length / 2) : slots.length;
+  return {
+    kind: "slots",
+    named,
+    columns,
+    slots: slots.map((slot, k) => {
+      const rest = bar.rests.find((r) => r.beat === slot.beat);
+      return { ...slot, rest: rest && (slot.name === BREQUE || !slot.name) ? rest.text : null, beatLine: beatLineBefore(slots, k, columns) };
+    })
+  };
+}
+function slotContent({ name, rest }, className) {
+  if (rest) return restNode(rest, className);
+  return name ? chordNode(name, className) : el("span", className, "");
+}
+function measureText(bar, numbers) {
+  const where = [`Compasso ${numbers.map((m) => m + 1).join(" e ")}`, bar.meter, bar.ending ? `casa ${bar.ending}` : ""].filter(Boolean).join(", ");
+  const what = !bar.chords ? "sem acorde" : bar.repeat ? `o anterior de novo (${bar.chords})` : bar.chords;
+  return `${where}: ${what}`;
+}
+
 // src/reading/sheet.ts
 var REVEAL_MARGIN_PX = 40;
 var ReadingSheet = class {
@@ -1270,34 +1297,30 @@ function barNode(bar) {
   if (bar.meter) signature(bar.meter, "cby-cell__meter", cell);
   const body = el("span", "cby-cell__body", void 0, cell);
   el("strong", "cby-cell__ending", bar.endingStart ? `${bar.ending}.` : "", body);
-  const filled = bar.chords !== "" || bar.rests.length > 0;
-  const chords = el("span", filled ? "cby-cell__chords" : "cby-cell__chords cby-cell__chords--empty", filled ? "" : "·", body);
-  if (bar.repeat) {
+  const content = measureContent(bar, true);
+  const chords = el("span", "cby-cell__chords", void 0, body);
+  if (content.kind === "empty") {
+    chords.classList.add("cby-cell__chords--empty");
+    chords.textContent = "·";
+  } else if (content.kind === "repeat") {
     chords.classList.add("cby-cell__chords--repeat");
     chords.textContent = "%";
   } else {
-    const slots = filled ? slotsOf(bar.beats, bar.marks) : [];
-    const named = slots.filter((slot) => slot.name).length;
-    const columns = named > 2 && slots.length > 4 ? Math.ceil(slots.length / 2) : slots.length;
-    slots.forEach((slot, k) => {
-      const { name, beat } = slot;
-      const rest = bar.rests.find((r) => r.beat === beat);
-      const node2 = rest && (name === BREQUE || !name) ? restNode(rest.text, "cby-cell__chord") : name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
-      if (beatLineBefore(slots, k, columns)) node2.classList.add("cby-cell__chord--beat");
+    for (const slot of content.slots) {
+      const node2 = slotContent(slot, "cby-cell__chord");
+      if (slot.beatLine) node2.classList.add("cby-cell__chord--beat");
       chords.append(node2);
-    });
-    if (named > 1) chords.classList.add("cby-cell__chords--many");
-    if (named > 2) {
+    }
+    if (content.named > 1) chords.classList.add("cby-cell__chords--many");
+    if (content.named > 2) {
       chords.classList.add("cby-cell__chords--rows");
-      chords.style.setProperty("--cby-columns", String(columns));
+      chords.style.setProperty("--cby-columns", String(content.columns));
     }
   }
   const foot = el("span", "cby-cell__foot", void 0, body);
   el("span", "cby-cell__bpm", bar.bpm ? `♩ ${bar.bpm}` : "", foot);
   el("span", "cby-cell__num", String(bar.index + 1), foot);
-  const numbers = bar.indices.map((m) => m + 1).join(" e ");
-  const what = [`Compasso ${numbers}`, bar.meter, bar.ending ? `casa ${bar.ending}` : ""].filter(Boolean).join(", ");
-  cell.title = bar.chords ? `${what}: ${bar.chords}` : what;
+  cell.title = measureText(bar, bar.indices);
   cell.setAttribute("aria-label", `${cell.title}. Ir para este compasso.`);
   return cell;
 }
@@ -1474,35 +1497,26 @@ var ReadingStrip = class {
       if (bar.meter) signature(bar.meter, "cby-m__sig", body);
       const row = el("span", "cby-m__slots", void 0, body);
       if (bar.bpm) el("span", "cby-m__bpm", `♩ ${bar.bpm}`, row);
-      if (!bar.chords && bar.rests.length === 0) {
+      cell.setAttribute("aria-label", measureText(bar, [bar.index]));
+      const content = measureContent(bar);
+      if (content.kind === "empty") {
         const node2 = el("span", "cby-m__slot cby-m__slot--empty", void 0, row);
         el("span", "cby-m__chord", "·", node2);
         this.slotNodes.push([node2]);
-        cell.setAttribute("aria-label", `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ""}: sem acorde`);
-        return cell;
-      }
-      if (bar.repeat) {
+      } else if (content.kind === "repeat") {
         const node2 = el("span", "cby-m__slot cby-m__slot--repeat", "%", row);
         node2.title = `O compasso anterior de novo: ${bar.chords}`;
         this.slotNodes.push([node2]);
-        cell.setAttribute("aria-label", `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ""}: o anterior de novo (${bar.chords})`);
-        return cell;
+      } else {
+        this.slotNodes.push(
+          content.slots.map((slot) => {
+            const node2 = slotNode(slot, slot.name && !slot.rest && slot.name !== previous ? drawings.get(slot.name)?.node : void 0);
+            if (slot.name) previous = slot.name;
+            row.append(node2);
+            return node2;
+          })
+        );
       }
-      this.slotNodes.push(
-        bar.slots.map((slot, k2) => {
-          const node2 = slotNode(slot, slot.name && slot.name !== previous ? drawings.get(slot.name)?.node : void 0);
-          if (slot.name) previous = slot.name;
-          const rest = bar.rests.find((r) => r.beat === slot.beat);
-          if (rest && (slot.name === BREQUE || !slot.name)) {
-            node2.classList.remove("cby-m__slot--empty");
-            node2.replaceChildren(restNode(rest.text, "cby-m__chord"));
-          }
-          if (beatLineBefore(bar.slots, k2, bar.slots.length)) node2.classList.add("cby-m__slot--beat");
-          row.append(node2);
-          return node2;
-        })
-      );
-      cell.setAttribute("aria-label", `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ""}: ${bar.chords || "sem acorde"}`);
       return cell;
     });
     this.element.style.setProperty("--cby-m-width", `${this.width}px`);
@@ -1612,12 +1626,14 @@ var ReadingStrip = class {
     this.lit = measure;
   }
 };
-function slotNode({ beat, name }, drawing) {
-  const node2 = el("span", name ? "cby-m__slot" : "cby-m__slot cby-m__slot--empty");
+function slotNode(slot, drawing) {
+  const { beat, name, rest, beatLine } = slot;
+  const node2 = el("span", name || rest ? "cby-m__slot" : "cby-m__slot cby-m__slot--empty");
   node2.dataset.beat = String(beat);
-  if (name) node2.append(chordNode(name, "cby-m__chord"));
+  if (beatLine) node2.classList.add("cby-m__slot--beat");
+  if (name || rest) node2.append(slotContent(slot, "cby-m__chord"));
   if (drawing) node2.append(drawing.cloneNode(true));
-  if (name) node2.title = name;
+  if (name && !rest) node2.title = name;
   return node2;
 }
 
