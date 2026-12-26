@@ -1177,6 +1177,18 @@
   pointer-events: none;
 }
 
+/* Uma linha que marca um instante fica centrada nele, qualquer que seja a espessura: os traços dos
+   segundos, as batidas, a agulha, as bordas dos compassos (também puxadas) e as linhas da lupa. Assim a
+   régua, a lupa e as células do editor caem na mesma linha (docs/REFATORACAO-REGUA.md). */
+.cby-ruler__tick,
+.cby-ruler__mark,
+.cby-ruler__needle,
+.cby-ruler__border,
+.cby-ruler__lens-mark,
+.cby-ruler__lens-center {
+  transform: translateX(-50%);
+}
+
 .cby-ruler__tick {
   position: absolute;
   top: 0;
@@ -1249,7 +1261,6 @@
 .cby-ruler__mark--strong {
   width: 2px;
   height: 11px;
-  margin-left: -0.5px;
   background: var(--cby-mark, var(--cby-soft));
 }
 
@@ -1288,7 +1299,6 @@
   top: 0;
   bottom: 0;
   width: 2px;
-  margin-left: -1px;
   background: var(--cby-accent);
   pointer-events: none;
 }
@@ -1667,6 +1677,11 @@
 .cby-ruler__border--pulled {
   --cby-border: var(--cby-text);
   border-left-width: 2px;
+}
+
+/* A bolinha no meio da linha mais grossa (ela se mede de depois da linha) */
+.cby-ruler__border--pulled::before {
+  left: -5px;
 }
 
 .cby-ruler__border-label {

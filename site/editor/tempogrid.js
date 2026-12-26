@@ -233,7 +233,7 @@ export class TempoGrid {
   buildCells(root) {
     this.cells = node('div', 'tgrid__cells', root);
     // Ctrl+roda (zoom) e Shift+roda (de lado) valem também sobre as células, como na régua.
-    this.ruler.zoom.attach(this.cells, (clientX) => this.timeAt(clientX));
+    this.ruler.zoom.attach(this.cells, (clientX) => this.ruler.timeAt(clientX));
     // Os gestos: os mesmos da linear e da grade das Cifras (measuregestures.js). O duplo clique no
     // andamento (♩ 112) abre o campo; o ponteiro fica preso na faixa ao clicar: o compasso sai da
     // posição, não do alvo. O Enter fica com as teclas da seleção (selectionkeys.js).
@@ -363,7 +363,7 @@ export class TempoGrid {
 
   /** O compasso sob o ponteiro (o primeiro ou o último, fora deles). */
   measureAt(clientX) {
-    const time = this.timeAt(clientX);
+    const time = this.ruler.timeAt(clientX);
     const real = this.measures.filter((m) => m.index >= 0);
     if (real.length === 0) return null;
     return (real.findLast((m) => m.start <= time) ?? real[0]).index;
@@ -384,27 +384,9 @@ export class TempoGrid {
     return this.ruler.visible;
   }
 
-  /** Quantos px a régua dá a um segundo, no zoom de agora. */
-  get pxPerSecond() {
-    const { from, to } = this.visible;
-    return (this.cells.clientWidth || 1) / (to - from || 1);
-  }
-
-  /** Onde fica `time` na linha dos compassos, em % da largura (fora da janela, além de 0 ou 100). */
-  percent(time) {
-    const { from, to } = this.visible;
-    return ((time - from) / (to - from || 1)) * 100;
-  }
-
-  timeAt(clientX) {
-    const box = this.cells.getBoundingClientRect();
-    const { from, to } = this.visible;
-    return from + ((clientX - box.left) / (box.width || 1)) * (to - from);
-  }
-
   /** O passo de Shift+seta na agulha (s): uns 8 px no zoom de agora, em milésimos. */
   get fineStep() {
-    return Math.max(0.005, Math.round((8 / this.pxPerSecond) * 1000) / 1000);
+    return Math.max(0.005, Math.round((8 / this.ruler.pxPerSecond) * 1000) / 1000);
   }
 
   /** Quantas casas decimais o tempo da agulha merece no zoom de agora (milésimos de 4× em diante). */
@@ -494,9 +476,10 @@ export class TempoGrid {
 
   /** Põe `element` de `from` a `to` (s) na linha dos compassos (a linha leve da célula separa um do outro). */
   place(element, from, to) {
-    const left = this.percent(from);
+    // A escala da régua (a mesma conta da agulha, das bordas e da lupa): as células caem na mesma linha.
+    const left = this.ruler.position(from);
     element.style.left = `${left}%`;
-    element.style.width = `${this.percent(to) - left}%`;
+    element.style.width = `${this.ruler.position(to) - left}%`;
   }
 
   /** A linha dos compassos à vista (os de fora da janela não entram na página). */
@@ -504,7 +487,7 @@ export class TempoGrid {
     if (!this.data || measures.length === 0) return;
     const { statuses, locks, locked } = this.data;
     const { from, to } = this.visible;
-    const px = this.pxPerSecond;
+    const px = this.ruler.pxPerSecond;
     const cells = [];
     const firstMeter = measures.find((m) => m.meter)?.index;
     for (const measure of measures) {
@@ -529,7 +512,11 @@ export class TempoGrid {
           cell.append(lock);
         }
       }
-      if (measure.meter && width >= BPM_PX) node('span', 'cell__meter', cell, measure.meter);
+      if (measure.meter && width >= BPM_PX) {
+        const meter = node('span', 'cell__meter', cell, measure.meter);
+        // Com o começo da célula fora da régua, a fórmula fica no começo da parte à vista.
+        if (measure.start < from) meter.style.left = `${Math.max(4, Math.min((from - measure.start) * px + 4, width - 26))}px`;
+      }
       if (width >= NUMBER_PX || measure.index % 4 === 0) node('span', 'cell__num', cell, String(measure.index + 1));
       if (width >= BPM_PX) node('span', 'cell__bpm', cell, measure.free ? 'livre' : bpm ? `♩${bpm}` : '');
       const tempo = measure.free ? 'livre' : `♩ ${bpm}`;
