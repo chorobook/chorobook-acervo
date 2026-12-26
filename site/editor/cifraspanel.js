@@ -389,11 +389,9 @@ export function createCifras(ctx) {
       rows: selectionRows(),
       single: cview.sel.from === cview.sel.to,
       onPress: (key) => {
-        if (key.add === 'undo') undo();
-        else if (key.add !== 'back' && cview.sel) {
-          startEditing(cview.sel.from, null, null, '');
-          pad.press(key);
-        }
+        if (!cview.sel) return;
+        startEditing(cview.sel.from, null, null, '');
+        pad.press(key);
       },
     });
   }

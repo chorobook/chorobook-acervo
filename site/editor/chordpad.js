@@ -1,5 +1,6 @@
 // O teclado de símbolos das Cifras: as notas, as alterações, as qualidades mais comuns no choro e os
-// símbolos (N.C., breque, %, "/" continua), para escrever sem decorar a grafia. Um teclado só serve ao
+// símbolos (N.C., breque, %), para escrever sem decorar a grafia. Separar os tempos (espaço), segurar o
+// acorde ("/"), apagar e desfazer ficam no teclado do computador: não são símbolos. Um teclado só serve ao
 // campo do compasso (MeasureField), na linear e na grade: quem abre o campo chama attach, e o teclado
 // aparece logo depois de `anchor`. As teclas não tiram o foco do campo, e o que elas escrevem entra no
 // desfazer do próprio campo (Ctrl+Z). Embaixo, a ajuda dos acordes mais complicados (`help`).
@@ -39,10 +40,6 @@ const ROWS = [
     { text: 'N.C.', small: 'nc', add: 'word', value: 'N.C.', cls: 'chordpad__key--nc', title: 'Sem acorde: a harmonia para e a melodia segue' },
     { text: '𝄽 breque', small: 'brk', add: 'word', value: 'breque', cls: 'chordpad__key--stop', title: 'Breque: todos param até o próximo acorde' },
     { text: '%', small: '%', add: 'word', value: '%', title: 'O compasso anterior de novo' },
-    { text: '/ continua', small: '/', add: 'hold', cls: 'chordpad__key--wide', title: 'O acorde de antes continua neste tempo: "/ breque" põe o breque só no tempo 2' },
-    { text: '␣ próximo tempo', small: 'espaço', add: 'next', cls: 'chordpad__key--wide' },
-    { text: '⌫', small: '⌫', add: 'back', title: 'Apaga' },
-    { text: '↶', small: 'Ctrl Z', add: 'undo', title: 'Desfaz' },
   ]],
   ['Marca · depois', ['𝄐 fermata', '𝄋 segno', '𝄌 coda', 'Fim'].map((text) => ({ text, later: 'Depois: vai para as marcas, como o breque' }))],
   ['Duração · partitura', ['𝅝', '𝅗𝅥', '♩', '♪', '𝅘𝅥𝅯', '𝄽 pausa', '.'].map((text) => ({ text, later: 'Com a partitura: a duração de cada nota' }))],
@@ -101,11 +98,11 @@ export class ChordPad {
   }
 
   /**
-   * A tecla vale agora? Sem campo e com vários compassos selecionados, nenhuma que escreve (escrever é
-   * num compasso só; ficam o desfazer e as ações da seleção). As que pedem uma nota antes, só com campo.
+   * A tecla vale agora? Sem campo e com vários compassos selecionados, nenhuma (escrever é num compasso
+   * só; ficam as ações da seleção). As que pedem uma nota antes, só com campo.
    */
   allows(key) {
-    if (!this.input && !this.single && key.add !== 'undo') return false;
+    if (!this.input && !this.single) return false;
     const { needs } = key;
     if (!needs) return true;
     if (!this.input) return false;
@@ -230,12 +227,8 @@ export class ChordPad {
       return;
     }
     input.focus();
-    if (key.add === 'undo') document.execCommand('undo');
-    else if (key.add === 'back') document.execCommand('delete');
-    else if (key.add === 'next') this.type(' ');
-    else if (key.add === 'hold') this.type(`${this.atWordStart() ? '' : ' '}/ `);
     // Um acorde novo começa depois de um espaço (o texto selecionado é trocado, como ao digitar).
-    else if (key.add === 'word') this.type(this.atWordStart() || input.selectionStart !== input.selectionEnd ? key.value : ` ${key.value}`);
+    if (key.add === 'word') this.type(this.atWordStart() || input.selectionStart !== input.selectionEnd ? key.value : ` ${key.value}`);
     else this.type(key.value);
   }
 }

@@ -263,7 +263,6 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await page.locator('#c-grid .cby-cell[data-measures="18"]').click({ modifiers: ['Shift'] });
   await expect(page.locator('.chordpad__key', { hasText: /^Cc$/ })).toBeDisabled();
   await expect(page.locator('.chordpad__key', { hasText: 'N.C.' })).toBeDisabled();
-  await expect(page.locator('.chordpad__key', { hasText: 'Ctrl Z' })).toBeEnabled();
   await expect(page.locator('.chordpad__key', { hasText: /\d\. casa/ })).toBeEnabled();
   await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
   // As qualidades e as alterações só valem depois de uma nota: sem o campo aberto, ficam apagadas.
