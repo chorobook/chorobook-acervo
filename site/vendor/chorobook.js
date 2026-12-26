@@ -1228,9 +1228,9 @@ function barNode(bar) {
     }
     const named = slots.filter((slot) => slot.name).length;
     if (named > 1) chords.classList.add("cby-cell__chords--many");
-    if (named > 2 && slots.length >= 4) {
+    if (named > 2) {
       chords.classList.add("cby-cell__chords--rows");
-      chords.style.setProperty("--cby-columns", String(Math.ceil(slots.length / 2)));
+      chords.style.setProperty("--cby-columns", String(slots.length > 4 ? Math.ceil(slots.length / 2) : slots.length));
     }
   }
   const foot = el("span", "cby-cell__foot", void 0, body);
