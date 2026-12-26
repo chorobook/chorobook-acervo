@@ -1112,6 +1112,211 @@ function signature(meter, className, parent) {
   if (meter === "livre") box.textContent = "livre";
   else for (const number of meter.split("/")) el("span", "", number, box);
 }
+function icon(d) {
+  const svgNamespace = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNamespace, "svg");
+  svg.setAttribute("class", "cby-icon");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(svgNamespace, "path");
+  path.setAttribute("d", d);
+  svg.append(path);
+  return svg;
+}
+
+// src/chart/loop.ts
+var MIN_LOOP_S = 0.2;
+var LOOP_FALLBACK_MEASURES = 4;
+var END_SLACK_S = 0.75;
+var START_SLACK_S = 0.5;
+var ON_MEASURE_S = 0.04;
+function partLoop(measure, spans, count, grid) {
+  if (count <= 0) return null;
+  const at = Math.min(Math.max(measure ?? 0, 0), count - 1);
+  const span = spans[spanIndexAt(at, spans)];
+  const [first, last] = span && span.end > span.start ? [span.start, Math.min(span.end, count) - 1] : [at, Math.min(at + LOOP_FALLBACK_MEASURES, count) - 1];
+  const from = timeOfMeasure2(first, grid);
+  const to = timeOfMeasure2(last + 1, grid);
+  return from === null || to === null || to <= from ? null : { from, to };
+}
+function loopBetween(a, b, span) {
+  const clamp = (t) => Math.min(Math.max(t, span.from), span.to);
+  const from = clamp(Math.min(a, b));
+  const to = clamp(Math.max(a, b));
+  return to - from >= MIN_LOOP_S ? { from, to } : null;
+}
+function loopStep(time, loop) {
+  if (time >= loop.to && time < loop.to + END_SLACK_S) return "wrap";
+  if (time < loop.from - START_SLACK_S || time >= loop.to) return "leave";
+  return "stay";
+}
+var inLoop = (time, loop) => time >= loop.from - START_SLACK_S && time < loop.to;
+function loopMeasure(loop, grid, count) {
+  for (let m = 0; m < count; m++) {
+    const start = timeOfMeasure2(m, grid);
+    if (start === null) continue;
+    if (Math.abs(start - loop.from) <= ON_MEASURE_S) return m;
+    if (start > loop.from) break;
+  }
+  return null;
+}
+function clockText(seconds, decimals = 1) {
+  const total = Math.max(0, seconds);
+  const minutes = Math.floor(total / 60);
+  const rest = total - minutes * 60;
+  return `${minutes}:${rest.toFixed(decimals).padStart(decimals > 0 ? 3 + decimals : 2, "0").replace(".", ",")}`;
+}
+function loopLabel(loop, spans, grid) {
+  const near = (a, b) => a !== null && Math.abs(a - b) <= ON_MEASURE_S;
+  const span = spans.find((s) => near(timeOfMeasure2(s.start, grid), loop.from) && near(timeOfMeasure2(s.end, grid), loop.to));
+  if (span) return `a parte ${spanName(span)}`;
+  return `${clockText(loop.from)}–${clockText(loop.to)}`;
+}
+
+// src/reading/loopbadge.ts
+function badgeButton(className, onClick, parent) {
+  const node2 = el("button", className, void 0, parent);
+  node2.type = "button";
+  node2.addEventListener("mousedown", (event) => event.preventDefault());
+  node2.addEventListener("click", (event) => {
+    event.stopPropagation();
+    onClick();
+  });
+  return node2;
+}
+function typing(target) {
+  const node2 = target;
+  return !!node2 && (node2.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(node2.tagName));
+}
+var LoopBadge = class {
+  constructor(handlers, { escape = false } = {}) {
+    this.handlers = handlers;
+    this.element.hidden = true;
+    this.countToggle = badgeButton("cby-loop__count", () => handlers.onToggleCountIn?.(), this.element);
+    this.countToggle.textContent = "contagem";
+    this.clear = badgeButton("cby-loop__clear", () => this.dismiss(), this.element);
+    this.clear.append(icon("M6 6l12 12 M18 6L6 18"));
+    if (escape) {
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || event.defaultPrevented || typing(event.target)) return;
+        if (!this.counting && !this.looping) return;
+        this.dismiss();
+      });
+    }
+  }
+  element = el("span", "cby-loop");
+  text = el("span", "cby-loop__text", void 0, this.element);
+  beats = el("span", "cby-loop__beats", void 0, this.element);
+  countToggle;
+  clear;
+  counting = false;
+  looping = false;
+  /** O ×: durante a contagem, começa já; senão apaga o loop. */
+  dismiss() {
+    if (this.counting && this.handlers.onSkipCount) this.handlers.onSkipCount();
+    else this.handlers.onClear();
+  }
+  render({ loop, count = null, countIn = false }) {
+    this.counting = count !== null;
+    this.looping = loop !== null;
+    this.element.classList.remove("cby-loop--drag");
+    this.element.hidden = !count && !loop;
+    this.clear.hidden = false;
+    this.beats.hidden = !count;
+    this.countToggle.hidden = !!count || !loop?.counted || !this.handlers.onToggleCountIn;
+    this.countToggle.setAttribute("aria-pressed", String(countIn));
+    this.countToggle.title = countIn ? "Contagem ligada: 4 tempos antes de cada volta. Clique para desligar." : "Contagem desligada. Clique para contar 4 tempos antes de cada volta.";
+    const clearText = count ? "Começar sem contagem (Esc)" : "Apagar o loop (Esc)";
+    this.clear.title = clearText;
+    this.clear.setAttribute("aria-label", clearText);
+    if (count) {
+      this.text.textContent = `${loop ? "↻ " : ""}Contagem para o compasso ${count.measure + 1}`;
+      const dots = Array.from({ length: count.beats }, (_, i) => {
+        const dot = el("b", i === count.current ? "cby-loop__beat cby-loop__beat--on" : "cby-loop__beat", String(i % count.perMeasure + 1));
+        if (i > 0 && i % count.perMeasure === 0) dot.classList.add("cby-loop__beat--bar");
+        return dot;
+      });
+      this.beats.replaceChildren(...dots);
+      this.element.title = "";
+    } else if (loop) {
+      this.text.textContent = `↻ Repetindo ${loop.label}`;
+      this.element.title = "Para mudar o trecho: as alças na régua de tempo (Ctrl: fino)";
+    }
+  }
+  /** Durante um arraste: o trecho que vai ficar ao soltar. */
+  renderDrag(range) {
+    this.element.hidden = false;
+    this.element.classList.add("cby-loop--drag");
+    this.clear.hidden = true;
+    this.countToggle.hidden = true;
+    this.beats.hidden = true;
+    this.text.textContent = `↻ Solte para repetir ${clockText(range.from)}–${clockText(range.to)} · Esc cancela`;
+  }
+};
+
+// src/reading/rulerlayers.ts
+function loadChoice(key) {
+  if (!key) return {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+    return saved && typeof saved === "object" ? saved : {};
+  } catch {
+    return {};
+  }
+}
+var RulerLayers = class {
+  constructor(options) {
+    this.options = options;
+    const saved = loadChoice(options.storageKey);
+    if (options.label) el("span", "cby-layers__label", options.label, this.element);
+    for (const layer of options.layers) {
+      const stored = saved[layer.id];
+      this.state.set(layer.id, typeof stored === "boolean" ? stored : layer.on ?? true);
+      const button = el("button", options.buttonClass ?? "cby-layer", void 0, this.element);
+      button.type = "button";
+      button.dataset.layer = layer.id;
+      if (layer.icon) button.append(layer.icon);
+      el("span", "cby-layer__name", layer.label, button);
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => this.set(layer.id, !this.is(layer.id)));
+      this.buttons.set(layer.id, button);
+      this.draw(layer);
+    }
+  }
+  element = el("span", "cby-layers");
+  state = /* @__PURE__ */ new Map();
+  buttons = /* @__PURE__ */ new Map();
+  /** Se a camada está ligada. */
+  is(id) {
+    return this.state.get(id) ?? false;
+  }
+  /** Liga ou desliga, guarda e avisa (só se mudou). */
+  set(id, on) {
+    const layer = this.options.layers.find((l) => l.id === id);
+    if (!layer || this.is(id) === on) return;
+    this.state.set(id, on);
+    this.draw(layer);
+    this.save();
+    this.options.onChange(id, on);
+  }
+  /** O botão da camada, para pôr algo ao lado (um selo) ou escondê-lo onde a camada não existe. */
+  button(id) {
+    return this.buttons.get(id);
+  }
+  draw(layer) {
+    const on = this.is(layer.id);
+    const button = this.buttons.get(layer.id);
+    button.setAttribute("aria-pressed", String(on));
+    button.title = layer.title?.(on) ?? `${on ? "Esconder" : "Mostrar"} ${layer.label.toLowerCase()}`;
+  }
+  save() {
+    if (!this.options.storageKey) return;
+    try {
+      localStorage.setItem(this.options.storageKey, JSON.stringify(Object.fromEntries(this.state)));
+    } catch {
+    }
+  }
+};
 
 // src/reading/chord.ts
 var musical = (accidental) => accidental === "b" || accidental === "♭" ? "♭" : accidental === "" ? "" : "♯";
@@ -6893,55 +7098,6 @@ var OverviewSelect = class {
 };
 var rangeOf = (d) => ({ from: Math.min(d.anchor, d.to), to: Math.max(d.anchor, d.to) });
 
-// src/chart/loop.ts
-var MIN_LOOP_S = 0.2;
-var LOOP_FALLBACK_MEASURES = 4;
-var END_SLACK_S = 0.75;
-var START_SLACK_S = 0.5;
-var ON_MEASURE_S = 0.04;
-function partLoop(measure, spans, count, grid) {
-  if (count <= 0) return null;
-  const at = Math.min(Math.max(measure ?? 0, 0), count - 1);
-  const span = spans[spanIndexAt(at, spans)];
-  const [first, last] = span && span.end > span.start ? [span.start, Math.min(span.end, count) - 1] : [at, Math.min(at + LOOP_FALLBACK_MEASURES, count) - 1];
-  const from = timeOfMeasure2(first, grid);
-  const to = timeOfMeasure2(last + 1, grid);
-  return from === null || to === null || to <= from ? null : { from, to };
-}
-function loopBetween(a, b, span) {
-  const clamp = (t) => Math.min(Math.max(t, span.from), span.to);
-  const from = clamp(Math.min(a, b));
-  const to = clamp(Math.max(a, b));
-  return to - from >= MIN_LOOP_S ? { from, to } : null;
-}
-function loopStep(time, loop) {
-  if (time >= loop.to && time < loop.to + END_SLACK_S) return "wrap";
-  if (time < loop.from - START_SLACK_S || time >= loop.to) return "leave";
-  return "stay";
-}
-var inLoop = (time, loop) => time >= loop.from - START_SLACK_S && time < loop.to;
-function loopMeasure(loop, grid, count) {
-  for (let m = 0; m < count; m++) {
-    const start = timeOfMeasure2(m, grid);
-    if (start === null) continue;
-    if (Math.abs(start - loop.from) <= ON_MEASURE_S) return m;
-    if (start > loop.from) break;
-  }
-  return null;
-}
-function clockText(seconds, decimals = 1) {
-  const total = Math.max(0, seconds);
-  const minutes = Math.floor(total / 60);
-  const rest = total - minutes * 60;
-  return `${minutes}:${rest.toFixed(decimals).padStart(decimals > 0 ? 3 + decimals : 2, "0").replace(".", ",")}`;
-}
-function loopLabel(loop, spans, grid) {
-  const near = (a, b) => a !== null && Math.abs(a - b) <= ON_MEASURE_S;
-  const span = spans.find((s) => near(timeOfMeasure2(s.start, grid), loop.from) && near(timeOfMeasure2(s.end, grid), loop.to));
-  if (span) return `a parte ${spanName(span)}`;
-  return `${clockText(loop.from)}–${clockText(loop.to)}`;
-}
-
 // src/beats/wave.ts
 var LIGHT_PER_SECOND = 50;
 function lightWave(wave, perSecond = LIGHT_PER_SECOND) {
@@ -7686,6 +7842,7 @@ var RulerZoom = class {
 // src/reading/timeruler.ts
 var TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
 var TICK_MIN_PX = 64;
+var MARK_MIN_PX = 6;
 var DRAG_PX3 = 3;
 var TimeRuler = class {
   constructor(handlers, options = {}) {
@@ -7748,6 +7905,7 @@ var TimeRuler = class {
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
         this.drawTicks();
+        this.drawLayers();
         this.drawWave();
       }).observe(this.track);
     }
@@ -7798,6 +7956,7 @@ var TimeRuler = class {
     this.element.classList.toggle("cby-ruler--edit", view.editable);
     this.element.classList.toggle("cby-ruler--songs", !!view.songs);
     this.element.classList.toggle("cby-ruler--borders", !!view.borders);
+    this.element.classList.toggle("cby-ruler--metronome", !!view.metronome);
     this.songs.render(view.songs ?? null);
     this.borders.render(view.borders ?? null);
     this.redraw();
@@ -7909,11 +8068,14 @@ var TimeRuler = class {
   drawLayers() {
     const { marks = [], strongMarks = [], dim = null } = this.view;
     const span = this.scale;
-    const key = JSON.stringify([marks.length, marks[0], marks.at(-1), strongMarks.length, dim, span]);
+    const width = this.track.clientWidth;
+    const key = JSON.stringify([marks.length, marks[0], marks.at(-1), strongMarks.length, dim, span, width]);
     if (key === this.shownLayers) return;
     this.shownLayers = key;
     const strong = new Set(strongMarks);
-    this.marks.replaceChildren(...marks.filter((t) => t >= span.from && t <= span.to).map((t) => {
+    const shown = marks.filter((t) => t >= span.from && t <= span.to);
+    const crowded = width > 0 && shown.length * MARK_MIN_PX > width;
+    this.marks.replaceChildren(...shown.filter((t) => !crowded || strong.has(t)).map((t) => {
       const node2 = el("span", strong.has(t) ? "cby-ruler__mark cby-ruler__mark--strong" : "cby-ruler__mark");
       node2.style.left = `${this.percent(t)}%`;
       return node2;
@@ -8032,6 +8194,7 @@ export {
   LENS_SECONDS,
   LIGHT_PER_SECOND,
   LinearView,
+  LoopBadge,
   MARK_TYPES,
   NO_CHORD,
   NeedleFollow,
@@ -8041,6 +8204,7 @@ export {
   RangeOutline,
   ReadingSheet,
   ReadingStrip,
+  RulerLayers,
   RulerLens,
   RulerZoom,
   TIME_SIGNATURES,
@@ -8075,6 +8239,7 @@ export {
   gridOf,
   handleEdge,
   hasFixedMeter,
+  icon,
   inLoop,
   irregularBeats,
   keepInside,

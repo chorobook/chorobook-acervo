@@ -15,12 +15,11 @@
 //     seleciona (clique, arrastar, Shift+clique: OverviewSelect), e a régua vai até lá; sem o
 //     retângulo do que está à vista.
 
-import { OverviewSelect, OverviewView, TimeRuler } from '../vendor/chorobook.js';
+import { OverviewSelect, OverviewView, RulerLayers, TimeRuler } from '../vendor/chorobook.js';
 import { aiChip, icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { inSelection, markSelection } from './measureselect.js';
 import { MeasureGestures } from './measuregestures.js';
-import { setPressed } from './toggle.js';
 import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
@@ -33,8 +32,8 @@ const BPM_PX = 34;
 const NUMBER_PX = 14;
 /** Ao abrir uma música, a régua começa no zoom que dá pelo menos isto por segundo (px). */
 const START_PX_PER_SECOND = 40;
-/** Onde fica guardado se a onda aparece na régua de Tempo. */
-const WAVE_KEY = 'chorobook-editor:onda-no-tempo';
+/** Onde fica guardado o que a régua de Tempo mostra (as camadas: batidas ouvidas, onda). */
+const LAYERS_KEY = 'chorobook-editor:tempo-layers';
 
 function node(tag, className, parent, text = '') {
   const element = document.createElement(tag);
@@ -84,7 +83,7 @@ export function bordersOf(measures, statuses) {
 
 export class TempoGrid {
   /**
-   * `onSeek(time)` num clique na régua ou num compasso; `onBeatsToggle(show)` no olho;
+   * `onSeek(time)` num clique na régua ou num compasso;
    * `onSelect(from, to)` quando a seleção de compassos muda (null, null: sem seleção); `onMenu(x, y)` no
    * clique direito num compasso (que entra na seleção, se ainda não estava); `onTempo(text)` quando o
    * andamento escrito na célula (clique duplo) é aplicado aos compassos selecionados; `onAddEnd()` no
@@ -94,7 +93,7 @@ export class TempoGrid {
    * { error }; com done, aplica. `onLoop(loop)`: o loop marcado na régua (arrastar no vazio, as
    * alças; null no duplo clique), como no player.
    */
-  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, onAddStart, onLocked, onBorder, onLoop, limits }) {
+  constructor(root, { onSeek, onSelect, onMenu, onTempo, onAddEnd, onAddStart, onLocked, onBorder, onLoop, limits }) {
     this.onSeek = onSeek;
     this.onLoop = onLoop;
     this.onSelect = onSelect;
@@ -117,7 +116,6 @@ export class TempoGrid {
     /** A música da régua (o zoom de partida vale ao abrir cada uma) e se ele ainda falta. */
     this.zoomKey = null;
     this.wantZoom = false;
-    this.showWave = localStorage.getItem(WAVE_KEY) !== '0';
     this.ruler = new TimeRuler({
       onSeek: (time) => this.onSeek(time),
       onLoop: (loop) => this.onLoop?.(loop),
@@ -129,7 +127,7 @@ export class TempoGrid {
       onScale: () => this.drawCells(this.shown),
     }, { lens: 'above', zoom: true, needleText: (time) => formatClock(time, this.decimals) });
     this.ruler.element.classList.add('cby-reading', 'tgrid__ruler');
-    this.buildHead(root, onBeatsToggle);
+    this.buildHead(root);
     // A visão geral em cima, como nas Cifras.
     this.buildOverview(root);
     root.append(this.ruler.element);
@@ -182,44 +180,41 @@ export class TempoGrid {
    * Em cima, à esquerda, "Mostrar" e as camadas que ligam e desligam (botões com ícone: aceso,
    * aparece): as batidas ouvidas e a onda; à direita, o zoom da régua.
    */
-  buildHead(root, onBeatsToggle) {
+  buildHead(root) {
     const head = node('div', 'tgrid__top', root);
     // O que é do editor entra no começo, antes do "Mostrar" (o Editar/Leitura).
     this.top = head;
-    const layers = node('span', 'tgrid__layers', head);
-    node('span', 'tgrid__layers-label muted small', layers, 'Mostrar');
-    this.beatsToggle = this.layerToggle(layers, 'beats', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
-    // O selo diz que quem ouviu foi o modelo (o aviso inteiro fica na dica), ao lado do botão.
-    this.beatsToggle.after(aiChip());
-    this.notHeard = node('span', 'tgrid__not-heard muted small', layers, NOT_HEARD);
-    this.notHeard.hidden = true;
-    // A onda também se esconde, para ver só as bordas e as batidas (e a régua fica mais baixa).
-    this.waveToggle = this.layerToggle(layers, 'wave', 'Onda', () => {
-      this.showWave = !this.showWave;
-      localStorage.setItem(WAVE_KEY, this.showWave ? '1' : '0');
-      this.drawToggles();
-      if (this.data) this.drawRuler(this.pulling ? this.shown : this.measures);
+    // As camadas da régua (RulerLayers, as mesmas do player): as batidas ouvidas e a onda, guardadas aqui.
+    const layer = (id, label, iconName, title) => ({ id, label, icon: icon(iconName, 16, 2.2), title });
+    const show = (on, what) => `${on ? 'Esconder' : 'Mostrar'} ${what}`;
+    this.layers = new RulerLayers({
+      layers: [
+        // Na dica, o que são (traço alto: tempo 1) e o aviso de que um modelo ouviu.
+        layer('beats', 'Batidas ouvidas', 'beats', (on) => `${show(on, 'as batidas ouvidas')} (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`),
+        // A onda também se esconde, para ver só as bordas e as batidas (e a régua fica mais baixa).
+        layer('wave', 'Onda', 'wave', (on) => show(on, 'a onda')),
+      ],
+      storageKey: LAYERS_KEY,
+      label: 'Mostrar',
+      buttonClass: 'round round--small round--label',
+      onChange: () => {
+        this.drawWaveSize();
+        if (this.data) this.drawRuler(this.pulling ? this.shown : this.measures);
+      },
     });
+    this.layers.element.classList.add('tgrid__layers');
+    head.append(this.layers.element);
+    // O selo diz que quem ouviu foi o modelo (o aviso inteiro fica na dica), ao lado do botão.
+    this.layers.button('beats').after(aiChip());
+    this.notHeard = node('span', 'tgrid__not-heard muted small', this.layers.element, NOT_HEARD);
+    this.notHeard.hidden = true;
     head.append(this.ruler.zoom.element);
-    this.drawToggles();
+    this.drawWaveSize();
   }
 
-  /** Um botão que liga e desliga uma camada da régua: o redondo em pílula, com o ícone e o nome, aceso quando ligado. */
-  layerToggle(parent, iconName, text, onClick) {
-    const button = node('button', 'round round--small round--label', parent);
-    button.type = 'button';
-    button.append(icon(iconName, 16, 2.2), node('span', '', null, text));
-    button.addEventListener('click', onClick);
-    return button;
-  }
-
-  /** O estado dos botões das camadas (as batidas vêm do editor; a onda é guardada aqui). */
-  drawToggles(showBeats = this.data?.showBeats ?? true) {
-    const title = (on, what) => (on ? `Esconder ${what}` : `Mostrar ${what}`);
-    // Na dica, o que são (traço alto: tempo 1) e o aviso de que um modelo ouviu.
-    setPressed(this.beatsToggle, showBeats, `${title(showBeats, 'as batidas ouvidas')} (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`);
-    setPressed(this.waveToggle, this.showWave, title(this.showWave, 'a onda'));
-    this.ruler.element.classList.toggle('tgrid__ruler--no-wave', !this.showWave);
+  /** Sem a onda, a régua fica mais baixa. */
+  drawWaveSize() {
+    this.ruler.element.classList.toggle('tgrid__ruler--no-wave', !this.layers.is('wave'));
   }
 
   /** O zoom de partida, quando a música abriu (e a régua já tem largura: aberta, não recolhida). */
@@ -402,17 +397,17 @@ export class TempoGrid {
    * travados, com cadeado na célula. `selection`: { from, to } ou null. `key`: a música (ao mudar, a
    * régua volta ao zoom de partida).
    */
-  render({ measures, statuses, pulses, heard = true, showBeats, locked, locks, selection, waves = [], key = null }) {
-    this.data = { measures, statuses, pulses, showBeats, selection, locked, locks, waves };
+  render({ measures, statuses, pulses, heard = true, locked, locks, selection, waves = [], key = null }) {
+    this.data = { measures, statuses, pulses, selection, locked, locks, waves };
     if (key !== this.zoomKey) {
       this.zoomKey = key;
       this.wantZoom = true;
     }
     // Sem o que o modelo ouviu, o olho não teria o que mostrar: no lugar, a linha diz por quê.
-    this.beatsToggle.hidden = !heard;
+    this.layers.button('beats').hidden = !heard;
+    this.layers.button('beats').nextElementSibling.hidden = !heard;
     this.notHeard.hidden = heard;
     if (locked) this.editing = null;
-    this.drawToggles(showBeats);
     // Puxando uma borda, a prévia fica: ao soltar, o editor redesenha com o resultado.
     if (this.pulling) return;
     this.draw();
@@ -442,13 +437,14 @@ export class TempoGrid {
 
   /** A régua com as bordas de `measures` (as de agora, ou as da prévia de uma borda puxada). */
   drawRuler(measures) {
-    const { statuses, pulses, showBeats, locked, waves } = this.data;
+    const { statuses, pulses, locked, waves } = this.data;
+    const showBeats = this.layers.is('beats');
     this.ruler.render({
       span: this.span,
       parts: [],
       // O loop se marca aqui como no player (arrastar no vazio; perto de uma borda, a borda ganha).
       editable: true,
-      waves: this.showWave ? waves : [],
+      waves: this.layers.is('wave') ? waves : [],
       borders: {
         borders: bordersOf(measures, statuses),
         pulses: showBeats ? pulses : [],
