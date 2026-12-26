@@ -72,6 +72,28 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
   await expect.poll(async () => JSON.stringify((await draft(page)).songs[0].timing.beats)).not.toBe(before);
   await page.keyboard.press('Control+z');
   await expect.poll(async () => JSON.stringify((await draft(page)).songs[0].timing.beats)).toBe(before);
+  // A seleção: clique escolhe, Shift+clique e arrastar estendem, as setas andam (Shift estende).
+  const sel = page.locator('#sel-title');
+  await page.locator('#grid-area .cell[data-index="3"]').click();
+  await expect(sel).toHaveText('Compasso 4');
+  await page.locator('#grid-area .cell[data-index="6"]').click({ modifiers: ['Shift'] });
+  await expect(sel).toHaveText('Compassos 4–7');
+  await expect(page.locator('#grid-area .cell.msel')).toHaveCount(4);
+  const cell = async (i) => {
+    const box = await page.locator(`#grid-area .cell[data-index="${i}"]`).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  await page.mouse.move(...(await cell(1)));
+  await page.mouse.down();
+  await page.mouse.move(...(await cell(4)), { steps: 6 });
+  await page.mouse.up();
+  await expect(sel).toHaveText('Compassos 2–5');
+  await page.keyboard.press('ArrowRight');
+  await expect(sel).toHaveText('Compasso 6');
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(sel).toHaveText('Compassos 6–7');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sel-bar')).toBeHidden();
   // Selecionar um compasso e digitar um número abre o andamento dele com o número.
   await page.locator('#grid-area .cell[data-index="3"]').click();
   await page.keyboard.type('6');

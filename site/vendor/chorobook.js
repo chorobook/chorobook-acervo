@@ -1032,6 +1032,9 @@ var MIN_MEASURE_PX = 88;
 var MAX_MEASURE_PX = 220;
 var CHAR_PX = 10;
 var SLOT_PADDING_PX = 14;
+function beatLineBefore(slot, index, columns) {
+  return index % columns !== 0 && Number.isInteger(slot.beat);
+}
 function slotsOf(beats, chords) {
   const step = chords.some((c) => !Number.isInteger(c.beat)) ? 0.5 : 1;
   return Array.from({ length: Math.round(beats / step) }, (_, k) => {
@@ -1223,10 +1226,11 @@ function barNode(bar) {
     const slots = bar.chords ? slotsOf(bar.beats, bar.marks) : [];
     const named = slots.filter((slot) => slot.name).length;
     const columns = named > 2 && slots.length > 4 ? Math.ceil(slots.length / 2) : slots.length;
-    slots.forEach(({ name, beat }, k) => {
+    slots.forEach((slot, k) => {
+      const { name, beat } = slot;
       const node2 = name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
       if (silentAt(bar, beat)) node2.classList.add("cby-cell__chord--silent");
-      if (k % columns !== 0 && Number.isInteger(beat)) node2.classList.add("cby-cell__chord--beat");
+      if (beatLineBefore(slot, k, columns)) node2.classList.add("cby-cell__chord--beat");
       chords.append(node2);
     });
     if (named > 1) chords.classList.add("cby-cell__chords--many");
@@ -1403,13 +1407,14 @@ var ReadingStrip = class {
       if (bar.endingStart) el("strong", "cby-m__ending", `${bar.ending}.`, head);
       const body = el("span", "cby-m__body", void 0, cell);
       if (bar.meter) signature(bar.meter, "cby-m__sig", body);
-      const row = el("span", bar.slots[1]?.beat === 0.5 ? "cby-m__slots cby-m__slots--eighths" : "cby-m__slots", void 0, body);
+      const row = el("span", "cby-m__slots", void 0, body);
       if (bar.bpm) el("span", "cby-m__bpm", `♩ ${bar.bpm}`, row);
       this.slotNodes.push(
-        bar.slots.map((slot) => {
+        bar.slots.map((slot, k2) => {
           const node2 = slotNode(slot, slot.name && slot.name !== previous ? drawings.get(slot.name)?.node : void 0);
           if (slot.name) previous = slot.name;
           if (silentAt(bar, slot.beat)) node2.classList.add("cby-m__slot--silent");
+          if (beatLineBefore(slot, k2, bar.slots.length)) node2.classList.add("cby-m__slot--beat");
           row.append(node2);
           return node2;
         })

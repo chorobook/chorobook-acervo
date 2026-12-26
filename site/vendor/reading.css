@@ -652,24 +652,20 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  border-left: 1px dashed var(--cby-edge);
+  border-left: 1px solid transparent;
   font-size: 18px;
   overflow: hidden;
   white-space: nowrap;
 }
 
+/* A linha pontilhada no começo de cada tempo (slots.ts: a mesma regra da grade) */
+.cby-m__slot--beat {
+  border-left: 1px dashed var(--cby-edge);
+}
+
 .cby-lin--diagrams .cby-m__slot {
   justify-content: flex-start;
   padding-top: 6px;
-}
-
-.cby-m__slot:first-child {
-  border-left-color: transparent;
-}
-
-/* Em colcheias, a linha do meio de cada tempo mais apagada. */
-.cby-m__slots--eighths .cby-m__slot:nth-child(even) {
-  border-left-color: var(--cby-raised);
 }
 
 /* O ponto da casa vazia; a cifra tem a fonte dela (.cby-chord). */
