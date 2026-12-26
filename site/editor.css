@@ -3262,3 +3262,54 @@ input:focus-visible,
 .rmeta .cimport__row {
   align-items: flex-start;
 }
+
+/* Tempo: a visão geral embaixo (a música inteira), na cor da situação de cada compasso; a seleção em
+   azul, como nas células */
+.tgrid__overview.cby-ov {
+  margin: 8px 0 0;
+  padding: 6px 2px 7px;
+  background: transparent;
+  --cby-range: var(--info);
+  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
+}
+
+.tgrid__overview .cby-ov__label--none {
+  display: none;
+}
+
+.tgrid__overview .cby-ov__m {
+  cursor: pointer;
+}
+
+.tgrid__overview .cby-ov__m[data-tone='ok'],
+.tgrid__overview .cby-ov__m[data-tone='checked'] {
+  --cby-part: var(--ok);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='near'] {
+  --cby-part: var(--accent);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='off'] {
+  --cby-part: var(--off);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='unknown'] {
+  --cby-part: var(--muted);
+}
+
+.tgrid__overview .cby-ov__m[data-tone] {
+  background: color-mix(in srgb, var(--cby-part) 50%, transparent);
+}
+
+.tgrid__overview.cby-ov--range .cby-ov__m:not(.cby-ov__m--range) {
+  opacity: 0.7;
+}
+
+.tgrid__overview .cby-ov__m[data-tone='free'] {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 2px, transparent 2px 4px);
+}
+
+.tgrid__overview .cby-ov__m--range:not([data-tone='free']) {
+  background: var(--info);
+}

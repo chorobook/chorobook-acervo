@@ -10,8 +10,12 @@
 //   - Nos compassos: clique seleciona (e põe a agulha), Shift+clique ou arrastar estende; clique duplo
 //     no andamento abre o campo ali mesmo, com as setas; clique direito abre o menu. Os tracejados
 //     antes do primeiro e depois do último acrescentam um compasso.
+//   - Embaixo de tudo, a visão geral da música inteira (OverviewView, a das Cifras): uma caixinha por
+//     compasso na cor da situação, para achar o que está vermelho ou amarelo fora do zoom. Só
+//     seleciona (clique, arrastar, Shift+clique: OverviewSelect), e a régua vai até lá; sem o
+//     retângulo do que está à vista.
 
-import { TimeRuler } from '../vendor/chorobook.js';
+import { OverviewSelect, OverviewView, TimeRuler } from '../vendor/chorobook.js';
 import { icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { MeasureSelect } from './measureselect.js';
@@ -131,6 +135,34 @@ export class TempoGrid {
     // A barra de rolagem do zoom vai para baixo dos compassos: rola a régua e eles juntos.
     this.ruler.zoom.bar.classList.add('cby-reading');
     root.append(this.ruler.zoom.bar);
+    this.buildOverview(root);
+  }
+
+  /** A visão geral embaixo: a música inteira, só para ver as situações e selecionar. */
+  buildOverview(root) {
+    this.overview = new OverviewView(() => {});
+    this.overview.element.classList.add('cby-reading', 'tgrid__overview');
+    root.append(this.overview.element);
+    const choose = (from, to) => {
+      this.onSelect(from, to);
+      // A régua vai até o começo do trecho, se ele não está à vista.
+      const measure = this.measures.find((m) => m.index === from);
+      if (measure) this.ruler.zoom?.reveal(measure.start);
+    };
+    new OverviewSelect(this.overview, {
+      current: () => this.selection,
+      onRange: choose,
+      onGoTo: (index) => choose(index, index),
+    });
+  }
+
+  /** As caixinhas da visão geral: situação de cada compasso, travados e seleção. */
+  drawOverview(measures) {
+    const { statuses, locks } = this.data;
+    const real = measures.filter((m) => m.index >= 0);
+    this.overview.draw([], real.length);
+    this.overview.setTones(real.map((m) => (m.free ? 'free' : statuses[m.index] ?? 'unknown')), ['off', 'near', 'unknown', 'free', 'checked', 'ok']);
+    this.overview.setMarks(locks ?? []);
   }
 
   /**
@@ -316,6 +348,7 @@ export class TempoGrid {
   select(selection) {
     this.selection = selection;
     this.picker.select(selection);
+    this.overview.setRange(selection, false);
     for (const cell of this.cells.querySelectorAll('.cell')) {
       const index = Number(cell.dataset.index);
       const chosen = selection !== null && index >= selection.from && index <= selection.to;
@@ -399,6 +432,7 @@ export class TempoGrid {
     this.drawing = true;
     this.drawCells(measures);
     this.drawing = false;
+    this.drawOverview(measures);
     this.select(this.data.selection ?? null);
     if (this.editing !== null) this.drawEditor();
     else this.editor = null;
@@ -519,6 +553,7 @@ export class TempoGrid {
     this.ruler.keepInView(time, playing);
     const current = this.measures.find((m) => m.index >= 0 && time >= m.start && time < m.end)?.index ?? -1;
     if (current === this.current) return;
+    this.overview.setMeasure(current >= 0 ? current : null);
     this.cells.querySelector('.cell--current')?.classList.remove('cell--current');
     this.cells.querySelector(`[data-index="${current}"]`)?.classList.add('cell--current');
     this.current = current;
