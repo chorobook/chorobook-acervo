@@ -3419,3 +3419,36 @@ input:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .busy--ai::before { animation: none; }
 }
+
+/* Cifras: o seletor Tocada / Leitura e a leitura (a ReadingSheet, com o CSS em vendor/reading.css) */
+.cview {
+  display: flex;
+  align-items: center;
+  margin: 4px 0 8px;
+}
+
+.cview[hidden],
+.creading[hidden] {
+  display: none;
+}
+
+/* A grade já rola sozinha (cby-sheet): aqui só a altura */
+.creading {
+  --cby-sheet-height: 560px;
+}
+
+/* Selecionado: contorno azul; o fundo só fora do compasso aceso (a agulha), que fica laranja */
+.creading .cby-cell--sel {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
+}
+
+.creading .cby-cell--sel:not(.cby-cell--current) {
+  background: color-mix(in srgb, var(--info) 18%, transparent);
+}
+
+.creading__edit {
+  position: absolute;
+  z-index: 3;
+  font-weight: 700;
+}
