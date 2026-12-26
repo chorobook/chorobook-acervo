@@ -1221,16 +1221,18 @@ function barNode(bar) {
     chords.textContent = "%";
   } else {
     const slots = bar.chords ? slotsOf(bar.beats, bar.marks) : [];
-    for (const { name, beat } of slots) {
+    const named = slots.filter((slot) => slot.name).length;
+    const columns = named > 2 && slots.length > 4 ? Math.ceil(slots.length / 2) : slots.length;
+    slots.forEach(({ name, beat }, k) => {
       const node2 = name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
       if (silentAt(bar, beat)) node2.classList.add("cby-cell__chord--silent");
+      if (k % columns !== 0) node2.classList.add("cby-cell__chord--beat");
       chords.append(node2);
-    }
-    const named = slots.filter((slot) => slot.name).length;
+    });
     if (named > 1) chords.classList.add("cby-cell__chords--many");
     if (named > 2) {
       chords.classList.add("cby-cell__chords--rows");
-      chords.style.setProperty("--cby-columns", String(slots.length > 4 ? Math.ceil(slots.length / 2) : slots.length));
+      chords.style.setProperty("--cby-columns", String(columns));
     }
   }
   const foot = el("span", "cby-cell__foot", void 0, body);

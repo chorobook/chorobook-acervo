@@ -3425,11 +3425,11 @@ input:focus-visible,
   color: var(--text);
 }
 
-.cview__toggle:hover:not(:disabled) {
+.cview__toggle:hover:not([aria-disabled='true']) {
   border-color: var(--accent);
 }
 
-.cview__toggle:disabled {
+.cview__toggle[aria-disabled='true'] {
   cursor: default;
 }
 
@@ -3461,12 +3461,16 @@ input:focus-visible,
 }
 
 /* O teclado de símbolos (chordpad.js): aparece com o campo de escrever aberto */
-/* Preso embaixo da tela, logo acima do player (--dock-h, medido no editor.js): à vista mesmo no fim de
-   uma música longa, como o teclado do iReal */
-.chordpad {
+/* Preso (o alfinete): embaixo da tela, logo acima do player (--dock-h, medido no editor.js), à vista
+   mesmo no fim de uma música longa, como o teclado do iReal */
+.chordpad--pinned {
   position: sticky;
   bottom: calc(var(--dock-h, 0px) + 24px);
   z-index: 4;
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.35);
+}
+
+.chordpad {
   /* As linhas uma ao lado da outra quando cabem: preso embaixo, o teclado toma pouca altura */
   display: flex;
   flex-wrap: wrap;
@@ -3477,7 +3481,6 @@ input:focus-visible,
   border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--inset);
-  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.35);
 }
 
 /* O cabeçalho da seleção: o que está selecionado e as ações dele */
@@ -3486,9 +3489,30 @@ input:focus-visible,
   display: none;
 }
 
-.chordpad__head,
+.chordpad__top,
 .chordpad > .chord-help {
   flex-basis: 100%;
+}
+
+.chordpad__top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.chordpad__head {
+  flex: 1;
+}
+
+.chordpad__pin {
+  margin-left: auto;
+}
+
+.chordpad__pin[aria-pressed='true'] {
+  border-color: var(--accent-dim);
+  color: var(--accent);
 }
 
 .chordpad__sel {
@@ -3500,8 +3524,6 @@ input:focus-visible,
   flex-wrap: wrap;
   gap: 4px 12px;
   align-items: center;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--edge);
   font-size: 13px;
 }
 

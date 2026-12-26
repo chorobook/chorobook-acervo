@@ -95,6 +95,12 @@
   letter-spacing: 0.04em;
 }
 
+/* Sobre o laranja (o compasso e o tempo de agora), o N.C. fica na cor do texto de lá: o cinza sumia. */
+.cby-reading .cby-cell--current .cby-chord.cby-chord--nc,
+.cby-reading .cby-m__slot--now .cby-chord.cby-chord--nc {
+  color: inherit;
+}
+
 /* Breque: a pausa (todos param); ocupa só o lugar de um sinal. */
 .cby-reading .cby-chord.cby-chord--rest {
   font: 400 1.6em/1 'Segoe UI Symbol', 'Noto Music', 'Noto Sans Symbols 2', serif;
@@ -345,6 +351,22 @@
 
 .cby-cell__chord:not(:empty) {
   min-width: max-content;
+}
+
+/* A linha pontilhada antes de cada tempo, como na linear (sheet.ts): mais alta que o nome, até onde o
+   corte da célula deixa */
+.cby-cell__chord--beat {
+  position: relative;
+  padding-left: 4px;
+}
+
+.cby-cell__chord--beat::before {
+  content: '';
+  position: absolute;
+  top: -0.4em;
+  bottom: -0.4em;
+  left: 0;
+  border-left: 1px dashed var(--cby-edge);
 }
 
 /* A cifra na grade: a raiz maior que o texto da célula, porque a qualidade sai com metade dela. */

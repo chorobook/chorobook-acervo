@@ -154,6 +154,13 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   // Com um compasso selecionado, o teclado de símbolos fica à vista: uma tecla já começa a escrever.
   await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
   await expect(page.locator('.chordpad')).toBeVisible();
+  // O alfinete solta o teclado (volta ao lugar dele na página) e prende de novo; a escolha fica guardada.
+  await expect(page.locator('.chordpad')).toHaveClass(/chordpad--pinned/);
+  await page.locator('.chordpad__pin').click();
+  await expect(page.locator('.chordpad')).not.toHaveClass(/chordpad--pinned/);
+  expect(await page.evaluate(() => localStorage.getItem('chorobook-editor:pad-pinned'))).toBe('false');
+  await page.locator('.chordpad__pin').click();
+  await expect(page.locator('.chordpad')).toHaveClass(/chordpad--pinned/);
   // As qualidades e as alterações só valem depois de uma nota: sem o campo aberto, ficam apagadas.
   await expect(page.locator('.chordpad__key', { hasText: 'sus4' })).toBeDisabled();
   await page.locator('.chordpad__key', { hasText: /^Gg$/ }).click();
@@ -182,7 +189,9 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   // O olho esconde a grade, e a linear (a última à vista) não se esconde.
   await page.click('#c-view [data-view="grid"]');
   await expect(page.locator('#c-grid')).toBeHidden();
-  await expect(page.locator('#c-view [data-view="played"]')).toBeDisabled();
+  await expect(page.locator('#c-view [data-view="played"]')).toHaveAttribute('aria-disabled', 'true');
+  await page.locator('#c-view [data-view="played"]').click({ force: true });
+  await expect(page.locator('#chord-strip')).toBeVisible();
   await page.click('#c-view [data-view="grid"]');
 });
 

@@ -7,10 +7,13 @@
 // Com compassos selecionados e nenhum campo aberto (idle), o teclado é também o lugar das ações da
 // seleção: quem chama entrega o cabeçalho (o que está selecionado, copiar, colar...) e as linhas dela
 // (as partes, as casas), que valem para a seleção e ficam inertes enquanto se escreve num campo. O
-// teclado fica preso embaixo da tela (CSS), à vista mesmo no fim de uma música longa.
+// teclado fica preso embaixo da tela, à vista mesmo no fim de uma música longa; o alfinete no canto o
+// solta (volta ao lugar dele na página) e prende de novo, e quem chama guarda a escolha (onPin).
 //
 // As linhas de Marca e de Duração ficam à vista, desativadas: mostram o que vem depois (fermata, segno,
 // coda e a partitura), sem a pessoa procurar.
+
+import { icon } from './icons.js';
 
 /**
  * Cada linha: o rótulo e as teclas. `add` diz o que a tecla faz; `small`, o atalho que ela mostra.
@@ -45,8 +48,11 @@ const ROWS = [
 ];
 
 export class ChordPad {
-  /** @param {{ help?: HTMLElement }} options `help`: a ajuda de escrever, embaixo das teclas. */
-  constructor({ help } = {}) {
+  /**
+   * @param {{ help?: HTMLElement, pinned?: boolean, onPin?: (pinned: boolean) => void }} options `help`: a
+   * ajuda de escrever, embaixo das teclas; `pinned`: preso embaixo da tela (o alfinete muda e chama onPin).
+   */
+  constructor({ help, pinned = true, onPin = () => {} } = {}) {
     this.root = document.createElement('div');
     this.root.className = 'chordpad';
     this.root.setAttribute('role', 'group');
@@ -56,12 +62,24 @@ export class ChordPad {
     // O cabeçalho e as linhas da seleção (idle) entram aqui: antes das teclas e depois dos símbolos.
     this.head = document.createElement('div');
     this.head.className = 'chordpad__head';
+    this.pin = document.createElement('button');
+    this.pin.type = 'button';
+    this.pin.className = 'sq sq--small chordpad__pin';
+    this.pin.append(icon('pin', 14));
+    this.pin.addEventListener('click', () => {
+      this.setPinned(!this.pinned);
+      onPin(this.pinned);
+    });
+    this.setPinned(pinned);
+    const top = document.createElement('div');
+    top.className = 'chordpad__top';
+    top.append(this.head, this.pin);
     this.selRows = document.createElement('div');
     this.selRows.className = 'chordpad__sel';
     this.needing = [];
     const rows = ROWS.map(([label, keys]) => this.row(label, keys));
     const symbols = ROWS.findIndex(([label]) => label === 'Símbolo') + 1;
-    this.root.replaceChildren(this.head, ...rows.slice(0, symbols), this.selRows, ...rows.slice(symbols));
+    this.root.replaceChildren(top, ...rows.slice(0, symbols), this.selRows, ...rows.slice(symbols));
     if (help) this.root.append(help);
     // Nada no teclado tira o foco do campo (nem abrir a ajuda): o campo fecharia. Só os campos da
     // seleção (o nome de outra parte) recebem o foco.
@@ -71,6 +89,15 @@ export class ChordPad {
     this.onBlur = () => this.detach();
     // A cada tecla ou clique no campo, as teclas que pedem uma nota antes acendem ou apagam.
     this.onCaret = () => this.refresh();
+  }
+
+  /** Preso embaixo da tela ou no lugar dele na página. */
+  setPinned(pinned) {
+    this.pinned = pinned;
+    this.root.classList.toggle('chordpad--pinned', pinned);
+    this.pin.setAttribute('aria-pressed', String(pinned));
+    this.pin.title = pinned ? 'Soltar o teclado (volta ao lugar dele, depois da grade)' : 'Prender o teclado embaixo da tela';
+    this.pin.setAttribute('aria-label', this.pin.title);
   }
 
   /** O acorde em que o cursor está ainda pede o que a tecla escreve? Sem campo, nenhuma vale. */

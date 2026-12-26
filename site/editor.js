@@ -394,8 +394,16 @@ const selMeter = new MeterPicker(ui.selMeters, {
     editSelection(withMeterFrom(timing, from, meter), `A partir do compasso ${from + 1}, ${meter}.`);
   },
 });
+/** Se o teclado de símbolos fica preso embaixo da tela (o alfinete dele): guardado neste navegador. */
+const PAD_PINNED_KEY = 'chorobook-editor:pad-pinned';
 /** O teclado de símbolos dos campos de escrever acordes (o do compasso, a casa da faixa e o da leitura). */
-const measureField = new MeasureField(new ChordPad({ help: byId('chord-help') }));
+const measureField = new MeasureField(
+  new ChordPad({
+    help: byId('chord-help'),
+    pinned: localStorage.getItem(PAD_PINNED_KEY) !== 'false',
+    onPin: (pinned) => localStorage.setItem(PAD_PINNED_KEY, String(pinned)),
+  }),
+);
 const chordStrip = new ChordStrip(byId('chord-strip'), {
   onSelect: (from, to) => (from === null ? clearCifraSelection() : selectCifra({ from, to })),
   onPickPart: (start) => pickPart(start),
@@ -2833,8 +2841,11 @@ function renderCifraView(hasCifra) {
   for (const button of ui.cView.querySelectorAll('[data-view]')) {
     const on = cview.view[button.dataset.view];
     button.setAttribute('aria-pressed', String(on));
-    // A última à vista não se esconde.
-    button.disabled = on && !(played && gridShown);
+    // A última à vista não se esconde: continua com cara de ligada (não opaca), só não responde.
+    const last = on && !(played && gridShown);
+    button.dataset.title ??= button.title;
+    button.setAttribute('aria-disabled', String(last));
+    button.title = last ? `${button.dataset.view === 'grid' ? 'A grade' : 'A linear'} é a única à vista: mostre a outra antes de esconder esta` : button.dataset.title;
     button.querySelector('.cview__eye')?.replaceWith(eyeIcon(on));
   }
   const stripShown = !hasCifra || (editing && played);
@@ -2883,8 +2894,9 @@ function readingKeys() {
 }
 
 ui.cView.addEventListener('click', (event) => {
-  const view = event.target.closest('[data-view]')?.dataset.view;
-  if (!view) return;
+  const button = event.target.closest('[data-view]');
+  const view = button?.dataset.view;
+  if (!view || button.getAttribute('aria-disabled') === 'true') return;
   saveView({ [view]: !cview.view[view] });
   renderCifras();
 });
