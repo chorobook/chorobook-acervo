@@ -1142,6 +1142,26 @@ input:focus-visible,
   text-overflow: ellipsis;
 }
 
+/* Os pontos a conferir da etapa: um número no canto do cartão */
+.step__issues {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--off) 22%, transparent);
+  color: var(--off);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
+.step__issues[hidden] {
+  display: none;
+}
+
 /* Entre as abas, só um traço curto (verde quando a anterior está concluída). */
 .steps-bar__link {
   flex: none;

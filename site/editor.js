@@ -2726,6 +2726,7 @@ function renderReview() {
   if (!timing) {
     ui.rHint.textContent = '';
     panels.set('revisao', { done: false, summary: 'depois de calcular o tempo' });
+    for (const name of ['tempo', 'cifras', 'revisao']) panels.issues(name, 0);
     return;
   }
   const doubts = doubtful(timing, model);
@@ -2734,8 +2735,12 @@ function renderReview() {
   renderIssues(issues);
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
   ui.rHint.textContent = reviewHint(missing, issues);
-  const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
-  panels.set('revisao', { done, summary: open });
+  // Cada etapa mostra os pontos dela; a Revisão, os dos dados (a lista dela tem todos).
+  const count = (where) => issues.filter((issue) => issue.where === where).length;
+  panels.issues('tempo', count('tempo'));
+  panels.issues('cifras', count('cifras'));
+  panels.issues('revisao', count('dados'));
+  panels.set('revisao', { done, summary: issues.length ? 'confira e envie ao acervo' : 'nada a conferir' });
 }
 
 /** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
