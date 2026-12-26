@@ -178,7 +178,7 @@ const ui = {
   result: byId('result'),
   noGrid: byId('no-grid'),
   frozen: byId('frozen'),
-  howto: document.querySelector('#grid-area .howto'),
+  tempoHelp: byId('tempo-help'),
   tReadingHint: byId('t-reading-hint'),
   reopen: byId('reopen'),
   gridArea: byId('grid-area'),
@@ -1272,7 +1272,7 @@ function renderTempo() {
   // Concluído, o Editar/Leitura sai: já é só de ler.
   tempoMode.root.hidden = locked;
   ui.tReadingHint.hidden = locked || !readOnly;
-  ui.howto.hidden = readOnly;
+  ui.tempoHelp.hidden = readOnly;
   ui.toolbar.hidden = readOnly || !!view.sel;
   ui.undoHint.hidden = locked;
   ui.concludeRow.hidden = locked;
@@ -1324,6 +1324,9 @@ function renderSelection(scope = null) {
   ui.selBar.hidden = !sel || !timing;
   // Uma barra de cada vez, no mesmo lugar: a da seleção ou a da música toda.
   ui.toolbar.hidden = !ui.selBar.hidden || tempoReadOnly() || !timing;
+  // A ajuda de ajustar vai no rodapé da barra à vista, como a de escrever no teclado das Cifras.
+  const bar = ui.selBar.hidden ? ui.toolbar : ui.selBar;
+  if (ui.tempoHelp.parentElement !== bar) bar.append(ui.tempoHelp);
   if (ui.selBar.hidden) {
     ui.selScope.textContent = timing ? view.selNote : '';
     return;

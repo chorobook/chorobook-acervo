@@ -864,29 +864,29 @@ input:focus-visible,
 }
 
 /* Ajuda para escrever acordes (embaixo do teclado de símbolos): exemplos em duas colunas. */
-.chord-help {
+.helpbox {
   margin-top: 4px;
   font-size: 13px;
 }
 
-.chord-help summary {
+.helpbox summary {
   width: max-content;
   color: var(--accent);
   cursor: pointer;
 }
 
-.chord-help__list {
+.helpbox__list {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 4px 16px;
   margin: 8px 0;
 }
 
-.chord-help__list dt {
+.helpbox__list dt {
   white-space: nowrap;
 }
 
-.chord-help__list dd {
+.helpbox__list dd {
   margin: 0;
   color: var(--soft);
 }
@@ -1445,16 +1445,7 @@ input:focus-visible,
 }
 
 /* Como ajustar a grade: recolhido, abre a lista dos gestos */
-.howto summary {
-  cursor: pointer;
-  color: var(--soft);
-}
-
-.howto summary:hover {
-  color: var(--text);
-}
-
-/* Atalho e o que faz, em duas colunas (o "Como ajustar") */
+/* Atalho e o que faz, em duas colunas (o "Como ajustar o tempo") */
 .keys {
   margin: 8px 0 0;
   border-collapse: collapse;
@@ -1549,16 +1540,6 @@ input:focus-visible,
 }
 
 /* Painel 2: tempo e compassos */
-.grid-info {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: baseline;
-  margin-top: 8px;
-  color: var(--soft);
-}
-
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1869,7 +1850,7 @@ input:focus-visible,
   font-size: 13px;
 }
 
-.selbar > :not(:first-child) {
+.selbar > :not(:first-child, .helpbox) {
   padding-top: 8px;
   border-top: 1px solid rgb(245 239 230 / 0.14);
 }
@@ -3543,7 +3524,7 @@ input:focus-visible,
 }
 
 .chordpad__keys[hidden],
-.chord-help[hidden] {
+.helpbox[hidden] {
   display: none;
 }
 
@@ -3566,7 +3547,7 @@ input:focus-visible,
   align-items: flex-start;
 }
 
-.chordpad__foot > .chord-help {
+.chordpad__foot > .helpbox {
   flex: 1;
 }
 
