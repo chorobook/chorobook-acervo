@@ -1183,6 +1183,7 @@
    régua, a lupa e as células do editor caem na mesma linha (docs/REFATORACAO-REGUA.md). */
 .cby-ruler__tick,
 .cby-ruler__mark,
+.cby-ruler__pulse,
 .cby-ruler__needle,
 .cby-ruler__border,
 .cby-ruler__lens-mark,
@@ -1702,15 +1703,40 @@
 
 .cby-ruler__pulse {
   position: absolute;
-  bottom: 2px;
+  bottom: 3px;
   width: 1px;
-  height: 7px;
-  background: color-mix(in srgb, var(--cby-info, #7fb3d5) 60%, transparent);
+  height: 13px;
+  background: color-mix(in srgb, var(--cby-info, #7fb3d5) 90%, transparent);
 }
 
+/* O tempo 1: mais alto e cheio, mas fino como os outros (para acertar a borda em cima) */
 .cby-ruler__pulse--down {
-  height: 12px;
+  height: 24px;
   background: var(--cby-info, #7fb3d5);
+}
+
+/* Com as batidas ouvidas, elas são o principal: a onda apaga e sobe, e as batidas ficam numa faixa
+   escura embaixo. A borda do compasso para no topo da faixa, logo acima do tempo 1 que ela deve acertar */
+.cby-ruler--pulses {
+  --cby-wave: color-mix(in srgb, var(--cby-soft) 30%, transparent);
+}
+
+.cby-ruler--borders.cby-ruler--pulses .cby-ruler__track > .cby-ruler__wave {
+  height: calc(100% - 62px);
+}
+
+.cby-ruler--pulses .cby-ruler__pulses::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30px;
+  background: rgb(0 0 0 / 0.3);
+}
+
+.cby-ruler--pulses .cby-ruler__border {
+  bottom: 30px;
 }
 
 /* A seleção de compassos projetada na régua (só mostra) */

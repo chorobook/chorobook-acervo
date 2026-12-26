@@ -7963,6 +7963,7 @@ var TimeRuler = class {
     this.element.classList.toggle("cby-ruler--edit", view.editable);
     this.element.classList.toggle("cby-ruler--songs", !!view.songs);
     this.element.classList.toggle("cby-ruler--borders", !!view.borders);
+    this.element.classList.toggle("cby-ruler--pulses", (view.borders?.pulses.length ?? 0) > 0);
     this.element.classList.toggle("cby-ruler--metronome", !!view.metronome);
     this.songs.render(view.songs ?? null);
     this.borders.render(view.borders ?? null);
@@ -8100,7 +8101,8 @@ var TimeRuler = class {
   drawWave() {
     const { waves = [] } = this.view;
     const span = this.scale;
-    const key = `${span.from}|${span.to}|${this.track.clientWidth}|${waves.map((w) => `${w.start}:${w.peaks.length}`).join()}`;
+    const color = waves.length ? getComputedStyle(this.wave).color : "";
+    const key = `${span.from}|${span.to}|${this.track.clientWidth}|${color}|${waves.map((w) => `${w.start}:${w.peaks.length}`).join()}`;
     if (key === this.shownWave) return;
     this.shownWave = key;
     this.wave.hidden = waves.length === 0;
