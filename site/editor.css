@@ -1032,33 +1032,65 @@ input:focus-visible,
 .steps-bar {
   margin-bottom: -12px;
   display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 16px;
+  gap: 6px;
+  align-items: stretch;
+  padding: 8px;
   border-radius: 12px;
   background: var(--panel);
 }
 
+/* Cada etapa é uma aba: cartão com borda, mãozinha e destaque ao passar; a aberta fica preenchida. */
 .step {
+  position: relative;
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   gap: 10px;
   align-items: center;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--raised);
   color: var(--text);
   text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
 }
 
 .step:hover {
-  background: var(--raised);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--edge));
+  background: color-mix(in srgb, var(--accent) 6%, var(--raised));
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.step[aria-current='step'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--raised));
+  cursor: default;
+}
+
+/* A aba aberta: uma barra de destaque embaixo, como numa pasta. */
+.step[aria-current='step']::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  bottom: -1px;
+  left: 10px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
 }
 
 .step--ahead {
-  opacity: 0.45;
+  opacity: 0.6;
+}
+
+.step--ahead:hover {
+  opacity: 0.85;
 }
 
 .step__dot {
@@ -1066,8 +1098,8 @@ input:focus-visible,
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border: 2px solid var(--edge);
   border-radius: 50%;
   color: var(--soft);
@@ -1104,16 +1136,17 @@ input:focus-visible,
 
 .step__summary {
   overflow: hidden;
-  max-width: 240px;
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+/* Entre as abas, só um traço curto (verde quando a anterior está concluída). */
 .steps-bar__link {
-  flex: 1 1 24px;
-  min-width: 12px;
+  flex: none;
+  align-self: center;
+  width: 10px;
   height: 2px;
   background: var(--edge);
 }
