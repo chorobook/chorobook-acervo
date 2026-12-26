@@ -327,10 +327,6 @@ for (const [card, area] of [[ui.videoCard, 'video'], [ui.songCard, 'song']]) {
 }
 const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onSeek: (time) => player.seek(time),
-  onBeatsToggle: (show) => {
-    view.showBeats = show;
-    renderTempo();
-  },
   onSelect: (from, to) => (from === null ? clearSelection() : select({ from, to })),
   onMenu: (x, y) => tempoMenu(x, y),
   onTempo: (text) => applyBpm(text, view.sel),
@@ -499,7 +495,7 @@ let doc = null;
  * o vídeo todo, e o loop se marca até entre músicas) ou 'song' (as etapas da música aberta: o player
  * mostra só ela).
  */
-const view = { area: 'video', loop: null, loopOn: false, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '', tempoMode: localStorage.getItem(TEMPO_MODE_KEY) === 'reading' ? 'reading' : 'edit' };
+const view = { area: 'video', loop: null, loopOn: false, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '', tempoMode: localStorage.getItem(TEMPO_MODE_KEY) === 'reading' ? 'reading' : 'edit' };
 /** O Tempo só de ler: concluído, ou com a Leitura acesa (o clique leva a agulha, nada se edita). */
 const tempoReadOnly = () => tempoDone() || view.tempoMode === 'reading';
 // Editar ou Leitura (switcher.js), o mesmo das Cifras: no começo da linha do "Mostrar".
@@ -1292,7 +1288,7 @@ function renderTempo() {
   // Recomeçar volta ao que o modelo calculou: sem ele (tempos do acervo), não há para onde voltar.
   ui.restart.hidden = noModel;
   if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
-  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked: readOnly, locks, selection: view.sel, waves: [playerWave(song())].filter(Boolean), key: `${doc.videoId}:${doc.current}` });
+  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, locked: readOnly, locks, selection: view.sel, waves: [playerWave(song())].filter(Boolean), key: `${doc.videoId}:${doc.current}` });
   renderSelection();
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {

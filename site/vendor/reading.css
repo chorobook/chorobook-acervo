@@ -14,6 +14,7 @@
   --cby-muted: #a59c8f;
   --cby-accent: #e0a458;
   --cby-ok: #9ccf7a;
+  --cby-info: #6fb3d2;
   /* Um trecho de compassos (o contorno, as alças e a visão geral): branco; enquanto está sendo
      escolhido, um branco mais fraco. O editor troca pela cor da seleção. */
   --cby-range: var(--cby-text);
@@ -1249,7 +1250,12 @@
 }
 
 /* As batidas da grade, embaixo, sobre a faixa das partes: o tempo 1 de cada compasso (--strong) mais
-   alto e mais claro. --cby-mark troca a cor (o editor do acervo pinta de azul com o metrônomo ligado). */
+   alto e mais claro. Com o metrônomo ligado (--metronome), azuis: as batidas que ele toca. --cby-mark
+   troca a cor. */
+.cby-ruler--metronome {
+  --cby-mark: var(--cby-info, #6fb3d2);
+}
+
 .cby-ruler__mark {
   position: absolute;
   bottom: 6px;
@@ -1784,4 +1790,157 @@
 /* Perto do fim da régua, a etiqueta da agulha fica à esquerda dela */
 .cby-ruler__badge--left {
   transform: translateX(calc(-100% - 10px));
+}
+
+/* O aviso do loop e da contagem (loopbadge.ts), na faixa da extensão e no player do editor: temporário
+   e o foco enquanto acontece, por isso invertido (fundo branco, letras escuras). Fora da .cby-reading,
+   as cores caem nas dela. */
+.cby-loop {
+  --cby-loop-bg: var(--cby-loop, #f5efe6);
+  --cby-loop-fg: var(--cby-ground, #1f1b16);
+  --cby-loop-ink: color-mix(in srgb, var(--cby-loop-fg) 35%, transparent);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 2px 1px 10px;
+  border: 1px solid var(--cby-loop-bg);
+  border-radius: 999px;
+  background: var(--cby-loop-bg);
+  color: var(--cby-loop-fg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cby-loop--drag {
+  padding-right: 10px;
+}
+
+.cby-loop[hidden],
+.cby-loop [hidden] {
+  display: none;
+}
+
+.cby-loop__count,
+.cby-loop__clear {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cby-loop__count:hover,
+.cby-loop__clear:hover {
+  background: color-mix(in srgb, var(--cby-loop-fg) 12%, transparent);
+}
+
+/* O × que apaga: redondo, no fim do aviso */
+.cby-loop__clear {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.cby-loop__clear svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Durante a contagem: os bips, o que está soando aceso; uma barra entre os compassos */
+.cby-loop__beats {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+
+.cby-loop__beat {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--cby-loop-fg);
+  border-radius: 50%;
+  font-size: 11px;
+  opacity: 0.4;
+}
+
+.cby-loop__beat--bar {
+  margin-left: 8px;
+}
+
+.cby-loop__beat--on {
+  background: var(--cby-loop-fg);
+  color: var(--cby-loop-bg);
+  opacity: 1;
+}
+
+/* "contagem" no aviso do loop: riscado quando desligada */
+.cby-loop__count {
+  padding: 0 6px;
+  border-left: 1px solid var(--cby-loop-ink);
+  border-radius: 0;
+  font-weight: 400;
+}
+
+.cby-loop__count[aria-pressed='false'] {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+/* As camadas da régua (rulerlayers.ts): pílulas com o ícone e o nome, acesas quando ligadas. O editor
+   troca pelo redondo dele (buttonClass). */
+.cby-layers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cby-layers__label {
+  color: var(--cby-muted, #a59c8f);
+  font-size: 12px;
+}
+
+.cby-layer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 8px;
+  border: 1px solid var(--cby-edge, #4a4136);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cby-muted, #a59c8f);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cby-layer:hover {
+  background: var(--cby-raised, #3a332a);
+}
+
+.cby-layer[aria-pressed='true'] {
+  color: var(--cby-text, #f5efe6);
+}
+
+.cby-layer[aria-pressed='true'] svg {
+  color: var(--cby-accent, #e0a458);
+}
+
+.cby-layer svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }

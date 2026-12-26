@@ -11,7 +11,7 @@
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { setPressed } from './toggle.js';
-import { clockText, fillTag, keepInside, partKey, TimeRuler } from '../vendor/chorobook.js';
+import { fillTag, keepInside, LoopBadge, partKey, RulerLayers, TimeRuler } from '../vendor/chorobook.js';
 
 export const SPEEDS = [0.5, 0.75, 1];
 /** Quanto as setas andam na régua (segundos). */
@@ -19,8 +19,8 @@ const KEY_STEP_SECONDS = 5;
 
 const byId = (id) => document.getElementById(id);
 const speedText = (rate) => `${rate}x`.replace('.', ',');
-/** "0:33–0:47", o selo do ↻. */
-const loopBadge = ({ from, to }) => `${clockText(from, 0)}–${clockText(to, 0)}`;
+/** Onde fica o que se escolheu nas camadas da régua do player. */
+const LAYERS_KEY = 'chorobook-editor:player-layers';
 
 export class PlayerBar {
   /**
@@ -47,6 +47,9 @@ export class PlayerBar {
       speed: byId('p-speed'),
       speedText: byId('p-speed-text'),
       speeds: byId('p-speeds'),
+      whereRow: byId('p-where-row'),
+      layers: byId('p-layers'),
+      layerList: byId('p-layer-list'),
     };
     this.span = { from: 0, to: 0 };
     this.time = 0;
@@ -56,11 +59,27 @@ export class PlayerBar {
       {
         onSeek: (time) => actions.onSeek(time),
         onLoop: (loop) => actions.onLoopRange(loop),
-        onPreview: (loop) => this.showBadge(loop),
+        onPreview: (loop) => (loop ? this.badge.renderDrag(loop) : this.showBadge()),
       },
       { lens: 'above' },
     );
     this.ui.track.append(this.ruler.element);
+    // O aviso do loop, o mesmo da extensão: o × apaga (o Esc fica com a seleção e as gavetas).
+    this.badge = new LoopBadge({ onClear: () => actions.onLoopRange(null) });
+    this.ui.whereRow.append(this.badge.element);
+    // As camadas da régua, na gaveta do botão: o redondo com nome, como no Tempo.
+    const layer = (id, label, iconName, what) => ({ id, label, icon: icon(iconName, 16, 2.2), title: (on) => `${on ? 'Esconder' : 'Mostrar'} ${what}` });
+    this.layers = new RulerLayers({
+      layers: [
+        layer('wave', 'Onda', 'wave', 'a onda do som'),
+        layer('beats', 'Batidas', 'beats', 'as batidas da grade (traço alto: tempo 1)'),
+        layer('parts', 'Partes', 'parts', 'as partes da música (as cores embaixo da régua)'),
+      ],
+      storageKey: LAYERS_KEY,
+      buttonClass: 'round round--small round--label',
+      onChange: () => this.shown && this.render(this.shown),
+    });
+    this.ui.layerList.append(this.layers.element);
     this.buildSpeeds();
     this.bind();
   }
@@ -90,7 +109,8 @@ export class PlayerBar {
     ui.mute.addEventListener('click', () => actions.onMute());
     ui.song.addEventListener('click', () => this.toggleDrawer('songs'));
     ui.speed.addEventListener('click', () => this.toggleDrawer('speed'));
-    // Fora das gavetas, um clique ou o Esc fecha as duas.
+    ui.layers.addEventListener('click', () => this.toggleDrawer('layers'));
+    // Fora das gavetas, um clique ou o Esc fecha todas.
     document.addEventListener('pointerdown', (event) => {
       if (!event.target.closest('[data-drawer]')) this.closeDrawers();
     });
@@ -101,7 +121,8 @@ export class PlayerBar {
   }
 
   toggleDrawer(name, open) {
-    const [button, drawer] = name === 'songs' ? [this.ui.song, this.ui.songs] : [this.ui.speed, this.ui.speeds];
+    const { ui } = this;
+    const [button, drawer] = { songs: [ui.song, ui.songs], speed: [ui.speed, ui.speeds], layers: [ui.layers, ui.layerList] }[name];
     const next = open ?? drawer.hidden;
     drawer.hidden = !next;
     button.setAttribute('aria-expanded', String(next));
@@ -110,6 +131,7 @@ export class PlayerBar {
   closeDrawers() {
     this.toggleDrawer('songs', false);
     this.toggleDrawer('speed', false);
+    this.toggleDrawer('layers', false);
   }
 
   key(event) {
@@ -123,10 +145,9 @@ export class PlayerBar {
     this.actions.onSeek(Math.min(this.span.to, Math.max(this.span.from, time)));
   }
 
-  /** O selo do ↻: o trecho repetindo ou, durante um arraste na régua, o que vai ficar. */
-  showBadge(preview = null) {
-    const shown = preview ?? (this.loopOn ? this.loop : null);
-    this.ui.loop.dataset.badge = shown ? loopBadge(shown) : '';
+  /** O aviso do loop: o trecho repetindo (durante um arraste na régua, a régua mostra o que vai ficar). */
+  showBadge() {
+    this.badge.render({ loop: this.loopOn && this.loop ? { label: this.loop.label } : null });
   }
 
   /**
@@ -135,8 +156,14 @@ export class PlayerBar {
    * `title`: na visão geral, o nome fixo no lugar do seletor ('Vídeo todo'); senão null.
    * `dim`: fora dele, apagado (a folga). `loop`: { from, to, label } ou null; `loopOn`: repetindo.
    * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s), `strongMarks` as do tempo 1 (o traço alto); `waves`: a onda do som (decodeWave), uma por música calculada; `loopWhat`: o que o ↻ repete sem trecho.
+   * As camadas escondidas no botão das camadas (onda, batidas, partes) não vão para a régua.
    */
-  render({ title = null, songs, current, span, dim, loop, loopOn, metronome, metronomeReady = true, muted, rate, parts = [], marks = [], strongMarks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
+  render(view) {
+    this.shown = view;
+    this.draw(view);
+  }
+
+  draw({ title = null, songs, current, span, dim, loop, loopOn, metronome, metronomeReady = true, muted, rate, parts = [], marks = [], strongMarks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
     const { ui } = this;
     const song = songs[current];
     this.span = span;
@@ -163,8 +190,7 @@ export class PlayerBar {
         : `Repetir ${loop.label} de novo`;
     this.showBadge();
     setPressed(ui.metro, metronome);
-    // Com o metrônomo ligado, as batidas da régua ficam azuis (o que se ouve aparece); sem som, a onda apaga.
-    ui.track.classList.toggle('p-track--metro', metronome);
+    // Com o metrônomo ligado, as batidas da régua ficam azuis (a régua, por `metronome`); sem som, a onda apaga.
     ui.metro.disabled = !metronomeReady;
     ui.metro.title = metronomeReady ? 'Metrônomo da grade, junto com o play' : 'O metrônomo segue o tempo: calcule o tempo da música na etapa Tempo';
     if (ui.mute.getAttribute('aria-pressed') !== String(muted) || !ui.mute.firstChild) {
@@ -176,14 +202,16 @@ export class PlayerBar {
     ui.speedText.textContent = speedText(rate);
     ui.speed.classList.toggle('p-speed--changed', rate !== 1);
     for (const { rate: value, button } of this.speedButtons) button.setAttribute('aria-pressed', String(value === rate));
-    this.parts = parts;
+    const { layers } = this;
+    this.parts = layers.is('parts') ? parts : [];
     this.ruler.render({
       span,
       parts: this.parts.map(({ label, from, to }) => ({ label, from, to })),
       editable: true,
-      marks,
-      strongMarks,
-      waves,
+      marks: layers.is('beats') ? marks : [],
+      strongMarks: layers.is('beats') ? strongMarks : [],
+      metronome,
+      waves: layers.is('wave') ? waves : [],
       dim,
     });
     // O loop a régua guarda; aqui ficam só o ↻ e o selo dele (this.loop, com o nome do trecho).

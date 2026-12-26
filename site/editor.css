@@ -1635,8 +1635,10 @@ input:focus-visible,
   align-items: center;
 }
 
-.tgrid__layers-label {
+.tgrid__layers .cby-layers__label {
   margin-right: 2px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* Sem a onda, a régua fica baixa: só as marcas, as bordas e as batidas */
@@ -2018,6 +2020,29 @@ input:focus-visible,
   display: none;
 }
 
+/* Onde a agulha está e, ao lado, o aviso do loop (LoopBadge, o mesmo da extensão) */
+.p-where-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.p-where-row .cby-loop {
+  flex: none;
+  font-size: 12px;
+}
+
+/* A gaveta das camadas da régua: os botões um embaixo do outro */
+.layers-menu {
+  position: relative;
+}
+
+.layers-menu .cby-layers {
+  flex-direction: column;
+  align-items: stretch;
+}
+
 .p-where {
   font-size: 13px;
   color: var(--muted);
@@ -2081,11 +2106,7 @@ input:focus-visible,
   height: calc(100% - 32px);
 }
 
-/* O metrônomo ligado: as batidas em azul; sem som: a onda apagada */
-.p-track--metro {
-  --cby-mark: var(--info);
-}
-
+/* Sem som: a onda apagada */
 .p-track--muted .cby-ruler__wave {
   opacity: 0.35;
 }
@@ -2102,23 +2123,6 @@ input:focus-visible,
   background: var(--accent);
   color: var(--ground);
   box-shadow: 0 0 0 3px rgb(224 164 88 / 0.28);
-}
-
-#p-loop[data-badge]:not([data-badge=''])::after {
-  content: attr(data-badge);
-  position: absolute;
-  top: -11px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--text);
-  color: var(--ground);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 15px;
-  white-space: nowrap;
-  z-index: 2;
 }
 
 .drawer__list {
