@@ -27,6 +27,8 @@ import {
   withEnding,
   withChordAt,
   withMeasureText,
+  withMeasuresText,
+  readingPlays,
   withoutMeasures,
   withMeasureAtStart as cifraWithMeasureAtStart,
 } from './editor/cifras.js';
@@ -104,7 +106,7 @@ import {
   checkedByHand,
   withTimeSignature,
 } from './editor/timing.js';
-import { creditText, decodeWave, encodeWave, inLoop, lightWave, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+import { creditText, decodeWave, encodeWave, inLoop, lightWave, loopStep, meterAt, normalizeKey, compactLines, positionInGrid, ReadingSheet } from './vendor/chorobook.js';
 import { SongList } from './editor/songlist.js';
 import { SongTrack } from './editor/songtrack.js';
 import { FALLBACK_MEASURES, loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
@@ -233,6 +235,12 @@ const ui = {
   selScope: byId('sel-scope'),
   cGate: byId('c-gate'),
   cArea: byId('c-area'),
+  cView: byId('c-view'),
+  cViewBar: document.querySelector('.cview'),
+  cStrip: byId('chord-strip'),
+  cStripHint: byId('c-strip-hint'),
+  cReading: byId('c-reading'),
+  cReadingHint: byId('c-reading-hint'),
   cFrozen: byId('c-frozen'),
   cReopen: byId('c-reopen'),
   cNow: byId('c-now'),
@@ -515,7 +523,13 @@ const view = { area: 'video', loop: null, loopOn: false, showBeats: true, rate: 
  * importar e o aviso do painel.
  */
 /** `importing`: o menu de importar aberto pelo botão (sem cifra, ele fica sempre à vista). */
-const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [] };
+/** A vista das Cifras guardada neste navegador: 'played' (a faixa) ou 'reading' (a leitura). */
+const CIFRA_VIEW_KEY = 'chorobook-editor:cifras-view';
+/**
+ * A vista das Cifras. `view`: 'played' ou 'reading'; `readSel`: na leitura, os compassos tocados do
+ * compasso escrito selecionado (todas as vezes iguais), ou null.
+ */
+const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [], view: localStorage.getItem(CIFRA_VIEW_KEY) === 'reading' ? 'reading' : 'played', readSel: null };
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
 const rview = { tried: false };
 /**
@@ -2024,6 +2038,7 @@ function tempoKeys() {
 /** O que as teclas da seleção fazem nas Cifras (com a cifra aberta para editar). */
 function cifraKeys(event) {
   if (!song().cifra || cifraDone()) return { selection: null };
+  if (cview.view === 'reading') return readingKeys();
   // Enter num compasso da faixa já é tratado por ela.
   const onBar = event.target instanceof Element && event.target.closest('.cby-m');
   return {
@@ -2297,7 +2312,7 @@ ui.reopen.addEventListener('click', async () => {
 // Painel 3: cifras
 
 function resetCifraView() {
-  Object.assign(cview, { sel: null, part: null, editing: false, importing: false, note: '' });
+  Object.assign(cview, { sel: null, part: null, editing: false, importing: false, note: '', readSel: null });
 }
 
 /** Tempos de cada compasso e quantos compassos tem a música em edição. */
@@ -2346,6 +2361,7 @@ function renderCifras() {
     const { count } = cifraGrid();
     if (cview.sel && cview.sel.to >= count) cview.sel = null;
     chordStrip.render({ lines: readingLines(song()), spans: [], count, selection: cview.sel, part: null });
+    renderCifraView(false);
     panels.set('cifras', { done: false, summary: 'sem cifra (opcional)' });
     return;
   }
@@ -2357,6 +2373,7 @@ function renderCifras() {
   if (cview.sel && cview.sel.to >= count) cview.sel = null;
   if (cview.part !== null && !parts.some((p) => p.start === cview.part)) cview.part = null;
   chordStrip.render({ lines: readingLines(song()), spans: parts, count, selection: cview.sel, part: cview.part });
+  renderCifraView(true);
   ui.cFrozen.hidden = !done;
   ui.cConclude.hidden = done;
   ui.cConclude.disabled = cifra.chords.length === 0;
@@ -2458,6 +2475,7 @@ function renderCifraSelection(cifra, beatsOf) {
 function followCifra(time, playing, grid) {
   const { cifra } = song();
   const position = positionInGrid(time, grid);
+  if (cview.view === 'reading') readingSheet.follow(position && position.measure >= 0 ? position.measure : null);
   chordStrip.follow(position && position.measure >= 0 ? position.offset : null, playing);
   // O tempo contínuo dentro do compasso (os acordes podem cair no contratempo).
   const beat = position && position.measure >= 0 ? (position.offset - position.measure) * cview.beatsOf[position.measure] : 0;
@@ -2726,6 +2744,140 @@ ui.cRestart.addEventListener('click', async () => {
   resetCifraView();
   cview.note = 'Cifras recomeçadas: importe uma cifra ou comece em branco.';
   updateSong({ cifra: null });
+});
+
+// A leitura nas Cifras: a forma escrita (a ReadingSheet da extensão, compacta), onde cada compasso
+// escrito vale por todas as vezes em que é tocado igual. Escrever nele muda todas (withMeasuresText).
+
+const readingSheet = new ReadingSheet((measure) => seekMeasure(measure), ui.cReading);
+/** As vezes de cada compasso escrito, pela primeira (readingPlays), da última leitura desenhada. */
+let readPlays = new Map();
+
+function seekMeasure(measure) {
+  const found = measuresOf(song().timing).find((m) => m.index === measure);
+  if (found) player.seek(found.start);
+}
+
+/** O seletor Tocada / Leitura e, na leitura, a grade no lugar da faixa. */
+function renderCifraView(hasCifra) {
+  const reading = hasCifra && cview.view === 'reading';
+  ui.cViewBar.hidden = !hasCifra;
+  for (const button of ui.cView.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.view === cview.view));
+  ui.cStrip.hidden = reading;
+  ui.cStripHint.hidden = reading;
+  ui.cReading.hidden = !reading;
+  ui.cReadingHint.hidden = !reading;
+  if (!reading) return;
+  const lines = readingLines(song());
+  readPlays = readingPlays(compactLines(lines));
+  readingSheet.draw(lines, true);
+  if (cview.readSel && !readPlays.has(cview.readSel[0])) cview.readSel = null;
+  paintReading();
+}
+
+/** As vezes do compasso escrito de uma célula da grade. */
+const playsOf = (cell) => readPlays.get(Number(cell.dataset.measures.split(' ')[0])) ?? cell.dataset.measures.split(' ').map(Number);
+const cellOfPlay = (measure) => [...ui.cReading.querySelectorAll('.cby-cell[data-measures]')].find((cell) => playsOf(cell).includes(measure)) ?? null;
+
+function paintReading() {
+  const key = cview.readSel?.[0];
+  for (const cell of ui.cReading.querySelectorAll('.cby-cell[data-measures]')) cell.classList.toggle('cby-cell--sel', key !== undefined && playsOf(cell)[0] === key);
+}
+
+function pickReading(measures) {
+  if (cifraDone()) return;
+  cview.readSel = measures;
+  const list = measures.map((m) => m + 1);
+  cview.note = measures.length === 1
+    ? `Compasso ${list[0]}: tocado uma vez.`
+    : `Tocado ${measures.length} vezes igual (compassos ${listText(list)}): escrever aqui muda todas.`;
+  paintReading();
+  ui.cNote.textContent = cview.note;
+}
+
+/** Escreve os acordes de um compasso escrito, num campo sobre a célula; vale para todas as vezes. */
+function editReading(cell) {
+  if (cifraDone() || !song().cifra || !cell) return;
+  const measures = playsOf(cell);
+  pickReading(measures);
+  const { beatsOf } = cifraGrid();
+  const input = document.createElement('input');
+  input.className = 'field creading__edit';
+  input.setAttribute('aria-label', `Acordes do compasso, nas ${measures.length} vezes`);
+  input.value = textOfChords(song().cifra.chords.filter((c) => c.measure === measures[0]), beatsOf[measures[0]]);
+  const box = ui.cReading.getBoundingClientRect();
+  const rect = cell.getBoundingClientRect();
+  Object.assign(input.style, {
+    left: `${rect.left - box.left + ui.cReading.scrollLeft}px`,
+    top: `${rect.top - box.top + ui.cReading.scrollTop}px`,
+    width: `${Math.max(rect.width, 160)}px`,
+    height: `${rect.height}px`,
+  });
+  ui.cReading.append(input);
+  input.focus();
+  input.select();
+  let closed = false;
+  const close = (save) => {
+    if (closed) return;
+    closed = true;
+    const text = input.value.trim();
+    input.remove();
+    if (!save) return;
+    const where = measures.length === 1 ? `Compasso ${measures[0] + 1}` : `Compassos ${listText(measures.map((m) => m + 1))}`;
+    changeCifra(withMeasuresText(song().cifra, measures, text, beatsOf), `${where}: ${text || 'sem acorde'}.`);
+  };
+  input.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Enter') close(true);
+    if (event.key === 'Escape') close(false);
+  });
+  input.addEventListener('blur', () => close(true));
+}
+
+/** As teclas da seleção na leitura: Esc tira, Enter escreve, Delete apaga os acordes de todas as vezes. */
+function readingKeys() {
+  const sel = cview.readSel;
+  return {
+    selection: sel && { from: sel[0], to: sel[0] },
+    clear: () => {
+      cview.readSel = null;
+      cview.note = '';
+      paintReading();
+      ui.cNote.textContent = '';
+    },
+    remove: () => changeCifra(withMeasuresText(song().cifra, sel, '', cifraGrid().beatsOf), `Compassos ${listText(sel.map((m) => m + 1))}: sem acorde.`),
+    edit: () => editReading(ui.cReading.querySelector('.cby-cell--sel')),
+  };
+}
+
+ui.cReading.addEventListener('click', (event) => {
+  const cell = event.target.closest('.cby-cell[data-measures]');
+  if (cell) pickReading(playsOf(cell));
+});
+ui.cReading.addEventListener('dblclick', (event) => editReading(event.target.closest('.cby-cell[data-measures]')));
+ui.cReading.addEventListener('keydown', (event) => {
+  const cell = event.target.closest?.('.cby-cell[data-measures]');
+  if (event.key !== 'Enter' || !cell) return;
+  // O Enter numa célula (um botão) escreve, em vez de clicar.
+  event.preventDefault();
+  event.stopPropagation();
+  editReading(cell);
+});
+
+ui.cView.addEventListener('click', (event) => {
+  const view = event.target.closest('[data-view]')?.dataset.view;
+  if (!view || view === cview.view) return;
+  // A seleção acompanha: de um compasso tocado para o escrito dele, e de volta para a primeira vez.
+  const from = view === 'reading' ? cview.sel?.from ?? null : cview.readSel?.[0] ?? null;
+  cview.view = view;
+  localStorage.setItem(CIFRA_VIEW_KEY, view);
+  Object.assign(cview, { sel: null, part: null, editing: false, readSel: null, note: '' });
+  if (view === 'played' && from !== null) cview.sel = { from, to: from };
+  renderCifras();
+  if (view === 'reading' && from !== null) {
+    const cell = cellOfPlay(from);
+    if (cell) pickReading(playsOf(cell));
+  }
 });
 
 // Concluir e reabrir

@@ -60,6 +60,45 @@ export function withMeasureText(cifra, measure, text, beats) {
   return { ...cifra, chords: sortChords([...others, ...placed.map((c) => ({ measure, ...c }))]) };
 }
 
+/**
+ * O mesmo texto em vários compassos (as vezes de um compasso da leitura): cada um com os seus tempos.
+ * Se não couber em algum, nada muda.
+ */
+export function withMeasuresText(cifra, measures, text, beatsOf) {
+  let next = cifra;
+  for (const measure of measures) {
+    next = withMeasureText(next, measure, text, beatsOf[measure]);
+    if (next.error) return next;
+  }
+  return next;
+}
+
+/**
+ * Na leitura (as linhas de compactLines), todas as vezes de cada compasso escrito: as que ele mesmo
+ * representa (`indices`, com o ritornelo) e as das linhas "como acima" que apontam para ele. A chave é
+ * o primeiro compasso da célula escrita (o primeiro de `indices`, como no data-measures da grade).
+ */
+export function readingPlays(shown) {
+  const plays = new Map();
+  const owner = new Map();
+  for (const line of shown) {
+    if (line.ref) continue;
+    for (const bar of line.bars) {
+      plays.set(bar.indices[0], [...bar.indices]);
+      for (const m of bar.indices) owner.set(m, bar.indices[0]);
+    }
+  }
+  for (const line of shown) {
+    if (!line.ref) continue;
+    line.ref.bars.forEach((m, k) => {
+      const key = owner.get(line.ref.of[k]);
+      if (key !== undefined) plays.get(key).push(m);
+    });
+  }
+  for (const list of plays.values()) list.sort((x, y) => x - y);
+  return plays;
+}
+
 /** O acorde do tempo `beat` do compasso `measure` (vazio apaga); um nome só, sem espaço. */
 export function withChordAt(cifra, measure, beat, text) {
   const name = text.trim();

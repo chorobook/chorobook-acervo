@@ -20,6 +20,8 @@ import {
   withChordAt,
   withEnding,
   withMeasureText,
+  withMeasuresText,
+  readingPlays,
 } from '../site/editor/cifras.js';
 
 const chord = (measure, beat, name) => ({ measure, beat, name });
@@ -178,4 +180,28 @@ test('cifras: o acorde de um tempo, na célula', () => {
   assert.deepEqual(withChordAt(cifra, 0, 1, '').chords.map((c) => c.name), ['C'], 'vazio apaga');
   assert.deepEqual(withChordAt(cifra, 1, 0, 'F').chords.map((c) => [c.measure, c.name]), [[0, 'C'], [0, 'G7'], [1, 'F']], 'põe em ordem');
   assert.match(withChordAt(cifra, 0, 0, 'C G').error, /Um acorde por tempo/);
+});
+
+test('cifras: o mesmo texto nas vezes de um compasso da leitura', () => {
+  const cifra = { parts: [], chords: [chord(0, 0, 'Dm'), chord(4, 0, 'Dm'), chord(9, 0, 'G7')], endings: [] };
+  const beatsOf = [2, 2, 2, 2, 2, 2, 2, 2, 2, 3];
+  const next = withMeasuresText(cifra, [0, 4, 9], 'A7 A7/C#', beatsOf);
+  assert.deepEqual(next.chords, [chord(0, 0, 'A7'), chord(0, 1, 'A7/C#'), chord(4, 0, 'A7'), chord(4, 1, 'A7/C#'), chord(9, 0, 'A7'), chord(9, 2, 'A7/C#')], 'cada um nos seus tempos (em 3 tempos, o segundo vai no 3)');
+  assert.ok(withMeasuresText(cifra, [0, 4], 'A B C D E', beatsOf).error, 'não cabe: nada muda');
+});
+
+test('cifras: as vezes de cada compasso da leitura, com as linhas "como acima"', () => {
+  // A (0–3) em ritornelo com a 2ª metade (4–7); depois B (8–9); depois "como o A acima" (10–13).
+  const bar = (...indices) => ({ indices });
+  const shown = [
+    { label: 'A', bars: [bar(0, 4), bar(1, 5), bar(2), bar(6)] },
+    { label: 'B', bars: [bar(8), bar(9)] },
+    { label: 'A', bars: [], ref: { line: 0, label: 'A', bars: [10, 11, 12], of: [0, 1, 2], partial: true } },
+  ];
+  const plays = readingPlays(shown);
+  assert.deepEqual(plays.get(0), [0, 4, 10]);
+  assert.deepEqual(plays.get(1), [1, 5, 11]);
+  assert.deepEqual(plays.get(2), [2, 12], 'a casa 1 também é a da vez "como acima" que passa por ela');
+  assert.deepEqual(plays.get(6), [6]);
+  assert.deepEqual(plays.get(8), [8]);
 });
