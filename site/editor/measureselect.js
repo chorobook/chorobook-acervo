@@ -1,0 +1,112 @@
+// A seleção de compassos numa linha de compassos, a mesma em Tempo (as células) e em Cifras (a faixa
+// linear): um clique escolhe um compasso; Shift+clique ou arrastar estende a partir da âncora; de
+// novo no único selecionado, tira a seleção (Reclick, depois da espera do clique duplo); clique
+// direito num compasso de fora escolhe ele e abre o menu; Enter pelo teclado (um click sem ponteiro)
+// escolhe o compasso em foco. Com `edge`, as alças do contorno (Cifras) arrastam uma ponta.
+//
+// Só os gestos: quem usa desenha a seleção (`select`) e decide o que escolher um compasso faz (levar
+// a agulha, rolar a faixa). As teclas das ações ficam em selectionkeys.js.
+
+import { Reclick } from './reclick.js';
+
+export class MeasureSelect {
+  /**
+   * `row`: o elemento com os compassos. `indexOf(event)`: o compasso do alvo (ou null); `indexAt(clientX)`:
+   * o compasso sob o ponteiro, para o arraste; `edge(event)`: 'from' | 'to' numa alça, ou null.
+   * `onSelect(from, to)` (null, null: sem seleção); `onPick(index)` depois de escolher um compasso só;
+   * `onMenu(x, y)` no clique direito.
+   */
+  constructor(row, { indexOf, indexAt, edge = () => null, onSelect, onPick = () => {}, onMenu = null }) {
+    this.row = row;
+    this.options = { indexOf, indexAt, edge, onSelect, onPick, onMenu };
+    this.selection = null;
+    this.anchor = null;
+    this.dragging = false;
+    this.reclick = new Reclick(() => this.clear());
+    row.addEventListener('pointerdown', (event) => this.down(event));
+    row.addEventListener('pointermove', (event) => {
+      if (this.dragging) this.extendTo(indexAt(event.clientX));
+    });
+    row.addEventListener('pointerup', () => {
+      this.dragging = false;
+    });
+    row.addEventListener('click', (event) => {
+      this.reclick.click();
+      // Pelo teclado (Enter ou espaço num compasso em foco): escolhe só ele.
+      const index = indexOf(event);
+      if (event.detail === 0 && index !== null) this.pick(index);
+    });
+    if (onMenu) {
+      row.addEventListener('contextmenu', (event) => {
+        const index = indexOf(event);
+        if (index === null) return;
+        event.preventDefault();
+        if (!this.has(index)) this.pick(index);
+        onMenu(event.clientX, event.clientY);
+      });
+    }
+  }
+
+  down(event) {
+    if (event.button !== 0) return;
+    const { indexOf, edge } = this.options;
+    // Uma alça do contorno: arrasta aquela ponta, a partir da outra.
+    const side = this.selection ? edge(event) : null;
+    if (side) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.anchor = side === 'from' ? this.selection.to : this.selection.from;
+      this.grab(event);
+      return;
+    }
+    const index = indexOf(event);
+    if (index === null || event.target.closest?.('input')) return;
+    if (this.reclick.press(index, this.selection, event)) return;
+    this.grab(event);
+    if (event.shiftKey && this.anchor !== null) this.extendTo(index);
+    else this.pick(index);
+  }
+
+  grab(event) {
+    this.dragging = true;
+    this.row.setPointerCapture?.(event.pointerId);
+  }
+
+  /** Se o compasso `index` está na seleção. */
+  has(index) {
+    return this.selection !== null && index >= this.selection.from && index <= this.selection.to;
+  }
+
+  /** Um compasso só: vira a âncora da seleção. */
+  pick(index) {
+    this.anchor = index;
+    this.options.onSelect(index, index);
+    this.options.onPick(index);
+  }
+
+  /** Da âncora até `index`. */
+  extendTo(index) {
+    if (index === null || this.anchor === null) return;
+    const from = Math.min(this.anchor, index);
+    const to = Math.max(this.anchor, index);
+    if (this.selection?.from !== from || this.selection?.to !== to) this.options.onSelect(from, to);
+  }
+
+  /** Um trecho escolhido de fora (a visão geral das Cifras), com a âncora no começo. */
+  range(from, to) {
+    this.anchor = from;
+    this.options.onSelect(from, to);
+  }
+
+  clear() {
+    this.anchor = null;
+    this.options.onSelect(null, null);
+  }
+
+  /** A seleção de agora (desenhada por quem usa): a âncora fica dentro dela. */
+  select(selection) {
+    this.selection = selection;
+    if (!selection) this.anchor = null;
+    else if (this.anchor === null || this.anchor < selection.from || this.anchor > selection.to) this.anchor = selection.from;
+  }
+}

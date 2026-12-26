@@ -32,6 +32,7 @@ import {
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
 import { NeedleClock } from './editor/needleclock.js';
+import { selectionKey } from './editor/selectionkeys.js';
 import { chartDocument, documentFileName } from './editor/document.js';
 import { listDrafts, loadDraft, removeDraft, saveDraft, stepOf } from './editor/draft.js';
 import { draftsFile, importDrafts, importText } from './editor/draftfile.js';
@@ -1978,22 +1979,47 @@ document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     undo();
-  } else if (tempoDone()) {
-    cifraKey(event);
-  } else if (event.key === 'Escape' && view.sel) {
-    event.preventDefault();
-    clearSelection();
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel) {
-    // Sempre responde: apaga, ou diz por que não dá (no meio da música, com travados, ouvindo).
-    event.preventDefault();
-    const blocked = deleteBlock();
-    if (blocked) editSelection({ error: blocked });
-    else deleteSelection();
-  } else if (event.key.toLowerCase() === 'l' && view.sel && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    event.preventDefault();
-    toggleLock();
+    return;
   }
+  // As teclas da seleção vão para a etapa aberta (selectionkeys.js), cada uma com as ações dela.
+  if (inVideo()) return;
+  if (panels.current === 'tempo') selectionKey(event, tempoKeys(event));
+  else if (panels.current === 'cifras') selectionKey(event, cifraKeys(event));
 });
+
+/** O que as teclas da seleção fazem no Tempo (nada com o tempo concluído). */
+function tempoKeys() {
+  if (tempoDone() || !song().timing) return { selection: null };
+  return {
+    selection: view.sel,
+    clear: clearSelection,
+    // Sempre responde: apaga, ou diz por que não dá (no meio da música, com travados, ouvindo).
+    remove: () => {
+      const blocked = deleteBlock();
+      if (blocked) editSelection({ error: blocked });
+      else deleteSelection();
+    },
+    edit: (index) => tempoGrid.startEdit(index),
+    lock: toggleLock,
+  };
+}
+
+/** O que as teclas da seleção fazem nas Cifras (com a cifra aberta para editar). */
+function cifraKeys(event) {
+  if (!song().cifra || cifraDone()) return { selection: null };
+  // Enter num compasso da faixa já é tratado por ela.
+  const onBar = event.target instanceof Element && event.target.closest('.cby-m');
+  return {
+    selection: cview.sel,
+    clearable: cview.part !== null,
+    clear: clearCifraSelection,
+    remove: clearCifraMeasures,
+    edit: onBar ? null : (index) => startEditing(index),
+    copy: () => copySelection(),
+    cut: () => copySelection(true),
+    paste: pasteSelection,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Painel 2: os compassos selecionados
@@ -2509,26 +2535,6 @@ function moveSelectedPart(delta) {
   const result = movePart(song().cifra, start, delta, ui.cWithNext.checked, cifraGrid().count);
   if (result && !result.error) cview.part = start + delta;
   changeCifra(result, `A parte agora começa no compasso ${start + delta + 1}.`);
-}
-
-/** As teclas das cifras (com o tempo concluído): Esc, Delete, Enter, Ctrl+C, Ctrl+X, Ctrl+V. */
-function cifraKey(event) {
-  if (!song().cifra || cifraDone()) return;
-  const mod = event.ctrlKey || event.metaKey;
-  const key = event.key.toLowerCase();
-  const act = (run) => {
-    event.preventDefault();
-    run();
-  };
-  if (event.key === 'Escape' && (cview.sel || cview.part !== null)) act(clearCifraSelection);
-  if (!cview.sel) return;
-  // Enter num compasso da faixa já é tratado por ela.
-  const onBar = event.target instanceof Element && event.target.closest('.cby-m');
-  if (event.key === 'Delete' || event.key === 'Backspace') act(clearCifraMeasures);
-  else if (event.key === 'Enter' && cview.sel.from === cview.sel.to && !onBar) act(() => startEditing(cview.sel.from));
-  else if (mod && key === 'c') act(() => copySelection());
-  else if (mod && key === 'x') act(() => copySelection(true));
-  else if (mod && key === 'v') act(pasteSelection);
 }
 
 /** Clique direito na faixa das cifras: as ações dos compassos selecionados. */

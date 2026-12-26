@@ -14,7 +14,7 @@
 import { TimeRuler } from '../vendor/chorobook.js';
 import { icon } from './icons.js';
 import { Stepper } from './stepper.js';
-import { Reclick } from './reclick.js';
+import { MeasureSelect } from './measureselect.js';
 import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
@@ -99,14 +99,9 @@ export class TempoGrid {
     this.onLocked = onLocked;
     this.onBorder = onBorder;
     this.limits = limits;
-    this.reclick = new Reclick(() => {
-      this.anchor = null;
-      this.onSelect(null, null);
-    });
     /** O compasso com o andamento aberto para escrever, ou null. */
     this.editing = null;
     this.selection = null;
-    this.anchor = null;
     /** Puxando uma borda: a prévia fica até soltar (o editor redesenha por outros motivos no meio). */
     this.pulling = false;
     this.measures = [];
@@ -202,26 +197,20 @@ export class TempoGrid {
     this.cells = node('div', 'tgrid__cells', root);
     // Ctrl+roda (zoom) e Shift+roda (de lado) valem também sobre as células, como na régua.
     this.ruler.zoom.attach(this.cells, (clientX) => this.timeAt(clientX));
-    this.cells.addEventListener('pointerdown', (event) => this.pressCell(event));
-    this.cells.addEventListener('pointermove', (event) => {
-      if (this.selecting) this.extendTo(this.measureAt(event.clientX));
-    });
-    this.cells.addEventListener('pointerup', () => {
-      this.selecting = false;
-    });
-    this.cells.addEventListener('contextmenu', (event) => {
+    // A seleção: os mesmos gestos da faixa das Cifras (measureselect.js).
+    const cellIndex = (event) => {
       const index = Number(event.target.closest('.cell')?.dataset.index);
-      if (!Number.isInteger(index)) return;
-      event.preventDefault();
-      const inside = this.selection && index >= this.selection.from && index <= this.selection.to;
-      if (!inside) this.pick(index);
-      this.onMenu(event.clientX, event.clientY);
-    });
-    // Pelo teclado (Enter num compasso): seleciona só ele.
-    this.cells.addEventListener('click', () => this.reclick.click());
-    this.cells.addEventListener('click', (event) => {
-      const index = Number(event.target.closest('.cell')?.dataset.index);
-      if (event.detail === 0 && Number.isInteger(index)) this.pick(index);
+      return Number.isInteger(index) ? index : null;
+    };
+    this.picker = new MeasureSelect(this.cells, {
+      indexOf: cellIndex,
+      indexAt: (clientX) => this.measureAt(clientX),
+      onSelect: (from, to) => this.onSelect(from, to),
+      onPick: (index) => {
+        const measure = this.measures.find((m) => m.index === index);
+        if (measure) this.onSeek(measure.start);
+      },
+      onMenu: (x, y) => this.onMenu(x, y),
     });
     // Clique duplo no andamento (♩ 112) abre o campo. O ponteiro fica preso na faixa ao clicar: o
     // compasso e o número saem da posição, não do alvo.
@@ -229,7 +218,7 @@ export class TempoGrid {
       if (event.target.closest('.cell-edit, .cell-add')) return;
       const index = this.measureAt(event.clientX);
       if (index === null || !this.onTempoText(index, event)) return;
-      this.reclick.cancel();
+      this.picker.reclick.cancel();
       this.startEdit(index);
     });
   }
@@ -323,31 +312,6 @@ export class TempoGrid {
 
   // --- seleção
 
-  pressCell(event) {
-    const index = Number(event.target.closest('.cell')?.dataset.index);
-    if (!Number.isInteger(index) || event.button !== 0) return;
-    if (this.reclick.press(index, this.selection, event)) return;
-    this.selecting = true;
-    this.cells.setPointerCapture?.(event.pointerId);
-    if (event.shiftKey && this.anchor !== null) this.extendTo(index);
-    else this.pick(index);
-  }
-
-  /** Um compasso só: vira o ponto de partida da seleção e leva a agulha ao começo dele. */
-  pick(index) {
-    this.anchor = index;
-    this.onSelect(index, index);
-    const measure = this.measures.find((m) => m.index === index);
-    if (measure) this.onSeek(measure.start);
-  }
-
-  extendTo(index) {
-    if (index === null || this.anchor === null) return;
-    const from = Math.min(this.anchor, index);
-    const to = Math.max(this.anchor, index);
-    if (this.selection?.from !== from || this.selection?.to !== to) this.onSelect(from, to);
-  }
-
   /** O compasso sob o ponteiro (o primeiro ou o último, fora deles). */
   measureAt(clientX) {
     const time = this.timeAt(clientX);
@@ -359,8 +323,7 @@ export class TempoGrid {
   /** Marca a seleção nos compassos já desenhados (só nas células). */
   select(selection) {
     this.selection = selection;
-    if (!selection) this.anchor = null;
-    else if (this.anchor === null || this.anchor < selection.from || this.anchor > selection.to) this.anchor = selection.from;
+    this.picker.select(selection);
     for (const cell of this.cells.querySelectorAll('.cell')) {
       const index = Number(cell.dataset.index);
       const chosen = selection !== null && index >= selection.from && index <= selection.to;

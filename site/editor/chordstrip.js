@@ -14,7 +14,7 @@
 // ele.
 
 import { handleEdge, LinearView, OverviewBrowse, OverviewSelect, OverviewView, RangeOutline } from '../vendor/chorobook.js';
-import { Reclick } from './reclick.js';
+import { MeasureSelect } from './measureselect.js';
 
 /** O nome da marca da seleção nos compassos (LinearView.markRange). */
 const SELECTED = 'cby-m--sel';
@@ -44,8 +44,7 @@ export class ChordStrip {
     new OverviewSelect(this.overview, {
       current: () => this.selection,
       onRange: (from, to) => {
-        this.anchor = from;
-        onSelect(from, to);
+        this.picker.range(from, to);
         const seen = this.linear.visibleRange();
         if (!seen || from > seen.to || to < seen.from) this.linear.scrollToMeasure(from);
       },
@@ -59,11 +58,6 @@ export class ChordStrip {
     this.playing = false;
     this.pickedPart = null;
     this.selection = null;
-    this.anchor = null;
-    this.reclick = new Reclick(() => {
-      this.anchor = null;
-      onSelect(null, null);
-    });
     this.listen();
   }
 
@@ -78,40 +72,24 @@ export class ChordStrip {
       const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('.cby-m__slot');
       return slot ? Number(slot.dataset.beat) : null;
     };
-    this.measureRow.addEventListener('pointerdown', (event) => {
-      // Uma alça do contorno: arrasta aquela ponta, a partir da outra.
-      const edge = handleEdge(event.target);
-      if (edge && this.selection && event.button === 0) {
-        event.preventDefault();
-        event.stopPropagation();
-        this.anchor = edge === 'from' ? this.selection.to : this.selection.from;
-        this.dragging = true;
-        this.measureRow.setPointerCapture?.(event.pointerId);
-        return;
-      }
-      const index = indexOf(event);
-      if (index === null || event.button !== 0 || event.target.closest('input')) return;
-      if (this.reclick.press(index, this.selection, event)) return;
-      this.dragging = true;
-      this.measureRow.setPointerCapture?.(event.pointerId);
-      if (event.shiftKey && this.anchor !== null) this.extendTo(index);
-      else this.pick(index);
-    });
-    this.measureRow.addEventListener('pointermove', (event) => {
-      if (this.dragging) this.extendTo(this.strip.indexAtX(event.clientX));
-    });
-    this.measureRow.addEventListener('pointerup', () => {
-      this.dragging = false;
-    });
-    this.measureRow.addEventListener('click', (event) => {
-      this.reclick.click();
-      const index = indexOf(event);
-      if (event.detail === 0 && index !== null) this.pick(index);
+    // A seleção: os mesmos gestos das células do Tempo (measureselect.js), com as alças do contorno.
+    this.picker = new MeasureSelect(this.measureRow, {
+      indexOf,
+      indexAt: (clientX) => this.strip.indexAtX(clientX),
+      edge: (event) => handleEdge(event.target),
+      onSelect: (from, to) => this.callbacks.onSelect(from, to),
+      onPick: (index) => {
+        // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).
+        this.linear.hold(false);
+        const bar = this.strip.shown[index];
+        if (bar) this.callbacks.onSeek(bar.start);
+      },
+      onMenu: (x, y) => onMenu(x, y),
     });
     // Com o ponteiro capturado ao arrastar, o duplo clique chega à linha, não ao compasso.
     this.measureRow.addEventListener('dblclick', (event) => {
       const index = this.strip.indexAtX(event.clientX);
-      this.reclick.cancel();
+      this.picker.reclick.cancel();
       if (index === null) return;
       const beat = beatAt(event);
       if (beat === null) onEdit(index);
@@ -121,17 +99,9 @@ export class ChordStrip {
       const index = indexOf(event);
       if (event.key === 'Enter' && index !== null) {
         event.preventDefault();
-        if (this.selection?.from !== index || this.selection?.to !== index) this.pick(index);
+        if (this.selection?.from !== index || this.selection?.to !== index) this.picker.pick(index);
         onEdit(index);
       }
-    });
-    this.measureRow.addEventListener('contextmenu', (event) => {
-      const index = indexOf(event);
-      if (index === null) return;
-      event.preventDefault();
-      const inside = this.selection && index >= this.selection.from && index <= this.selection.to;
-      if (!inside) this.pick(index);
-      onMenu(event.clientX, event.clientY);
     });
     this.partRow.addEventListener('click', (event) => {
       const start = Number(event.target.closest('[data-start]')?.dataset.start);
@@ -190,22 +160,6 @@ export class ChordStrip {
     if (bar) this.callbacks.onSeek(bar.start);
   }
 
-  pick(index) {
-    this.anchor = index;
-    // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).
-    this.linear.hold(false);
-    this.callbacks.onSelect(index, index);
-    const bar = this.strip.shown[index];
-    if (bar) this.callbacks.onSeek(bar.start);
-  }
-
-  extendTo(index) {
-    if (index === null || this.anchor === null) return;
-    const from = Math.min(this.anchor, index);
-    const to = Math.max(this.anchor, index);
-    if (this.selection?.from !== from || this.selection?.to !== to) this.callbacks.onSelect(from, to);
-  }
-
   /**
    * `lines`: de readingLines; `spans`: as partes (partSpans) e `count` os compassos, para a visão
    * geral; `selection`: { from, to } ou null; `part`: início da parte selecionada ou null.
@@ -220,8 +174,7 @@ export class ChordStrip {
   /** Marca a seleção nos compassos já desenhados, com o contorno e as alças. */
   select(selection) {
     this.selection = selection;
-    if (!selection) this.anchor = null;
-    else if (this.anchor === null || this.anchor < selection.from || this.anchor > selection.to) this.anchor = selection.from;
+    this.picker.select(selection);
     const box = this.linear.markRange(selection, SELECTED);
     if (box) this.outline.show(this.measureRow, [box], false);
     else this.outline.hide();
@@ -245,7 +198,7 @@ export class ChordStrip {
     // Ao começar a tocar, a faixa volta a seguir a agulha (depois de olhar outro trecho).
     if (playing && !this.playing) this.linear.hold(false);
     this.playing = playing;
-    this.linear.follow(offset, playing && !this.dragging);
+    this.linear.follow(offset, playing && !this.picker.dragging);
     const measure = offset === null ? null : Math.floor(offset);
     this.overview.setMeasure(measure !== null && measure >= 0 ? measure : null);
   }
