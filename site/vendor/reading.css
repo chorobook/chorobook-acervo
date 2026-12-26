@@ -1822,7 +1822,10 @@
 
 .cby-loop__count,
 .cby-loop__clear {
+  display: grid;
+  place-items: center;
   min-width: 0;
+  padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -1832,19 +1835,10 @@
 
 .cby-loop__count:hover,
 .cby-loop__clear:hover {
-  background: color-mix(in srgb, var(--cby-loop-fg) 12%, transparent);
+  background: color-mix(in srgb, var(--cby-loop-fg) 16%, transparent);
 }
 
-/* O × que apaga: redondo, no fim do aviso */
-.cby-loop__clear {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border-radius: 50%;
-}
-
+.cby-loop__count svg,
 .cby-loop__clear svg {
   width: 14px;
   height: 14px;
@@ -1852,6 +1846,20 @@
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* O × que apaga: redondo, no fim do aviso, grande o bastante para acertar tocando */
+.cby-loop__clear {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+.cby-loop__clear svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
 }
 
 /* Durante a contagem: os bips, o que está soando aceso; uma barra entre os compassos */
@@ -1883,17 +1891,17 @@
   opacity: 1;
 }
 
-/* "contagem" no aviso do loop: riscado quando desligada */
+/* A contagem no aviso do loop: o metrônomo aceso (ligada) ou apagado (desligada), separado do texto */
 .cby-loop__count {
-  padding: 0 6px;
+  width: 26px;
+  height: 24px;
+  margin-left: 2px;
   border-left: 1px solid var(--cby-loop-ink);
-  border-radius: 0;
-  font-weight: 400;
+  border-radius: 0 6px 6px 0;
 }
 
 .cby-loop__count[aria-pressed='false'] {
-  opacity: 0.5;
-  text-decoration: line-through;
+  opacity: 0.4;
 }
 
 /* As camadas da régua (rulerlayers.ts): pílulas com o ícone e o nome, acesas quando ligadas. O editor
@@ -1929,7 +1937,13 @@
 }
 
 .cby-layer[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--cby-accent, #e0a458) 60%, transparent);
+  background: color-mix(in srgb, var(--cby-accent, #e0a458) 14%, transparent);
   color: var(--cby-text, #f5efe6);
+}
+
+.cby-layer[aria-pressed='false'] {
+  opacity: 0.6;
 }
 
 .cby-layer[aria-pressed='true'] svg {

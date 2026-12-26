@@ -189,10 +189,11 @@ export class TempoGrid {
     const show = (on, what) => `${on ? 'Esconder' : 'Mostrar'} ${what}`;
     this.layers = new RulerLayers({
       layers: [
-        // Na dica, o que são (traço alto: tempo 1) e o aviso de que um modelo ouviu.
-        layer('beats', 'Batidas ouvidas', 'beats', (on) => `${show(on, 'as batidas ouvidas')} (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`),
+        // Na ordem do player: a onda, depois as batidas.
         // A onda também se esconde, para ver só as bordas e as batidas (e a régua fica mais baixa).
         layer('wave', 'Onda', 'wave', (on) => show(on, 'a onda')),
+        // Na dica, o que são (traço alto: tempo 1) e o aviso de que um modelo ouviu.
+        layer('beats', 'Batidas ouvidas', 'beats', (on) => `${show(on, 'as batidas ouvidas')} (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`),
       ],
       storageKey: LAYERS_KEY,
       label: 'Mostrar',

@@ -47,7 +47,6 @@ export class PlayerBar {
       speed: byId('p-speed'),
       speedText: byId('p-speed-text'),
       speeds: byId('p-speeds'),
-      whereRow: byId('p-where-row'),
       layers: byId('p-layers'),
       layerList: byId('p-layer-list'),
     };
@@ -64,10 +63,11 @@ export class PlayerBar {
       { lens: 'above' },
     );
     this.ui.track.append(this.ruler.element);
-    // O aviso do loop, o mesmo da extensão: o × apaga (o Esc fica com a seleção e as gavetas).
+    // O aviso do loop, o mesmo da extensão, logo depois do ↻ que o liga: o × apaga (o Esc fica com a
+    // seleção e as gavetas).
     this.badge = new LoopBadge({ onClear: () => actions.onLoopRange(null) });
-    this.ui.whereRow.append(this.badge.element);
-    // As camadas da régua, na gaveta do botão: o redondo com nome, como no Tempo.
+    this.ui.loop.after(this.badge.element);
+    // As camadas da régua, na gaveta do botão: uma lista com ✓, como as outras gavetas do player.
     const layer = (id, label, iconName, what) => ({ id, label, icon: icon(iconName, 16, 2.2), title: (on) => `${on ? 'Esconder' : 'Mostrar'} ${what}` });
     this.layers = new RulerLayers({
       layers: [
@@ -76,10 +76,14 @@ export class PlayerBar {
         layer('parts', 'Partes', 'parts', 'as partes da música (as cores embaixo da régua)'),
       ],
       storageKey: LAYERS_KEY,
-      buttonClass: 'round round--small round--label',
-      onChange: () => this.shown && this.render(this.shown),
+      buttonClass: 'drawer__item drawer__layer',
+      onChange: () => {
+        this.drawLayersButton();
+        if (this.shown) this.render(this.shown);
+      },
     });
     this.ui.layerList.append(this.layers.element);
+    this.drawLayersButton();
     this.buildSpeeds();
     this.bind();
   }
@@ -143,6 +147,13 @@ export class PlayerBar {
     if (time === null) return;
     event.preventDefault();
     this.actions.onSeek(Math.min(this.span.to, Math.max(this.span.from, time)));
+  }
+
+  /** O botão das camadas: um ponto quando alguma está escondida (para não achar que ela sumiu). */
+  drawLayersButton() {
+    const partial = !this.layers.allOn;
+    this.ui.layers.classList.toggle('p-layers--partial', partial);
+    this.ui.layers.title = partial ? 'O que a régua mostra: há camadas escondidas' : 'O que a régua mostra: onda, batidas, partes';
   }
 
   /** O aviso do loop: o trecho repetindo (durante um arraste na régua, a régua mostra o que vai ficar). */
