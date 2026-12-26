@@ -2764,6 +2764,32 @@ input:focus-visible,
   color: var(--muted);
 }
 
+/* A explicação do arquivo e da importação, recolhida embaixo da escolha */
+.importer__help {
+  margin-top: 6px;
+  color: var(--soft);
+}
+
+.importer__help summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.importer__help p {
+  margin: 6px 0;
+}
+
+.importer__example {
+  margin: 6px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--inset);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .importer__content {
   flex: 1;
   min-width: 0;

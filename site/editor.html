@@ -310,6 +310,25 @@
                     <input id="c-file" type="file" accept=".json,application/json" hidden />
                   </div>
                   <p id="c-file-info" class="small hint--bad" aria-live="polite"></p>
+                  <details class="importer__help small">
+                    <summary>Que arquivo é esse e o que a importação faz?</summary>
+                    <p><b>O arquivo:</b> uma cifra pronta em <code>.json</code>, no formato de cifra do ChoroBook (o mesmo das músicas do caderno do app, convertidas). Ele traz o título, o tom e a fórmula de compasso (os dois opcionais) e as partes na ordem em que são tocadas, cada uma com os compassos e os acordes de cada compasso. Os acordes de um compasso se dividem por igual entre os tempos, e um compasso pode ser a casa 1 ou 2 de uma repetição.</p>
+                    <pre class="importer__example">{
+  "schemaVersion": 1,
+  "title": "Ingênuo",
+  "key": "Dm",
+  "timeSignature": "2/4",
+  "parts": [
+    { "label": "A", "measures": [
+      { "chords": ["Dm"] },
+      { "chords": ["A7", "A7/C#"] },
+      { "chords": ["Dm"], "ending": 1 }
+    ] }
+  ]
+}</pre>
+                    <p><b>O que a importação faz:</b> põe os acordes sobre os compassos que você já marcou no Tempo (os tempos não mudam), a partir do compasso escolhido, e marca as partes. <b>Inteira</b> segue a forma da gravação (por exemplo, <code>A A B A</code>; vazio, a ordem do arquivo); <b>Por partes</b> põe uma parte de cada vez onde você quiser. Os acordes que já estavam dali em diante são trocados (pergunta antes, e o Desfazer volta). Depois, corrija à mão o que a gravação toca diferente.</p>
+                    <p>Sem arquivo? <b>Começar em branco</b> e escreva os acordes na linear ou na grade.</p>
+                  </details>
                 </div>
               </section>
               <section id="c-imp-step2" class="importer__step" aria-label="Etapa 2: como importar" hidden>
