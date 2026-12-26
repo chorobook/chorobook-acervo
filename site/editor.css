@@ -1321,15 +1321,10 @@ input:focus-visible,
   align-items: center;
 }
 
-/* Depois do cálculo: uma linha de resumo (fórmula · tempos · compassos · alinhados), o Calcular de
-   novo pequeno à direita */
+/* Depois do cálculo: uma linha de resumo (tempos · compassos · alinhados); a fórmula e o Calcular
+   vão para a barra da música toda */
 .calc--done {
   margin-bottom: 4px;
-}
-
-.calc--done #compute {
-  order: 10;
-  margin-left: auto;
 }
 
 .calc__aligned:empty,
@@ -1344,6 +1339,14 @@ input:focus-visible,
 }
 
 /* Como ajustar a grade: recolhido, abre a lista dos gestos */
+.toolbar__end {
+  margin-left: auto;
+}
+
+.toolbar__end:empty {
+  display: none;
+}
+
 .howto summary {
   cursor: pointer;
   color: var(--soft);
@@ -1901,6 +1904,12 @@ input:focus-visible,
   border-top: 1px solid rgb(245 239 230 / 0.14);
 }
 
+/* A barra da música toda, no formato da seleção, sem a cor da seleção */
+.selbar--song {
+  border-color: var(--line);
+  background: var(--inset);
+}
+
 .selbar__head,
 .selbar__tools {
   display: flex;
@@ -1921,6 +1930,18 @@ input:focus-visible,
 
 .selbar__close {
   margin-left: auto;
+}
+
+/* O Recalcular no canto, junto do ×: o × não precisa empurrar */
+.toolbar__end + .selbar__close {
+  margin-left: 0;
+}
+
+#compute,
+#sel-recalc {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
 }
 
 .selbar__scope {
@@ -3296,7 +3317,7 @@ input:focus-visible,
 }
 
 .tgrid__overview .cby-ov__m--range:not([data-tone='free']) {
-  background: color-mix(in srgb, var(--cby-part, var(--info)) 85%, transparent);
+  background: var(--info);
 }
 
 /* Importar a primeira cifra: a faixa só com os compassos, para clicar onde começa */

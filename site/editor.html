@@ -160,7 +160,7 @@
               <p class="calc__text">Calcule o tempo de <strong id="calc-song"></strong> (<span id="calc-span"></span>): a extensão ouve o trecho em velocidade dobrada, sem som, e encontra os tempos e os compassos.</p>
               <div class="calc__row">
                 <div id="meters" title="Fórmula de compasso da música"></div>
-                <button id="compute" class="btn btn--primary" type="button"><span data-icon="playSmall" data-size="14"></span><span id="compute-text">Calcular o tempo do trecho</span></button>
+                <button id="compute" class="btn btn--primary" type="button"><span data-icon="metronome" data-size="14"></span><span id="compute-text">Calcular o tempo do trecho</span></button>
                 <button id="import" class="btn" type="button" hidden title="Traz a versão publicada no acervo, com as músicas e os tempos"><span data-icon="download" data-size="16"></span><span id="import-text">Trazer do acervo</span></button>
                 <span id="no-acervo" class="muted small" hidden>sem versão no acervo</span>
                 <span id="song-status" class="muted small"></span>
@@ -187,32 +187,45 @@
                 </details>
                 <p class="small muted">Agulha em <strong id="needle-text" class="strong"></strong></p>
               </div>
-              <div id="toolbar" class="toolbar" role="group" aria-label="Ferramentas da música toda">
-                <strong>Música toda</strong>
-                <span id="average" title="Andamento médio da música toda"></span>
-                <div class="toolbar__group"><span class="toolbar__label">Andamento</span>
-                  <button id="half" class="sq" type="button" aria-label="Andamento da música toda dividido por 2" title="÷2 na música toda: quando os cliques saem no dobro">÷2</button>
-                  <button id="double" class="sq" type="button" aria-label="Andamento da música toda multiplicado por 2" title="×2 na música toda: quando os cliques saem na metade">×2</button>
+              <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato -->
+              <div id="toolbar" class="selbar selbar--song" role="group" aria-label="Ferramentas da música toda">
+                <div class="selbar__head">
+                  <strong class="selbar__title">Música toda</strong>
+                  <span id="average" class="muted small" title="Andamento médio da música toda"></span>
+                  <!-- Depois do cálculo, o Calcular mora aqui (antes, na linha do cálculo) -->
+                  <span id="toolbar-calc" class="toolbar__end"></span>
                 </div>
-                <span class="toolbar__sep" aria-hidden="true"></span>
-                <div class="toolbar__group"><span class="toolbar__label">Tempo 1:</span>
-                  <strong id="pickup-text" class="num"></strong>
-                  <button id="pickup-minus" class="sq sq--small" type="button" aria-label="Um tempo a menos de anacruse" title="Um tempo a menos de anacruse: muda qual tempo é o 1">‹</button>
-                  <button id="pickup-plus" class="sq sq--small" type="button" aria-label="Um tempo a mais de anacruse" title="Um tempo a mais de anacruse: muda qual tempo é o 1">›</button>
-                </div>
-                <div class="toolbar__group"><span class="toolbar__label">Início:</span>
-                  <strong id="start-text" class="num"></strong>
-                  <button id="earlier" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos antes" title="Início −10 ms: move o trecho sem mudar o andamento">−10 ms</button>
-                  <button id="later" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos depois" title="Início +10 ms: move o trecho sem mudar o andamento">+10 ms</button>
-                  <button id="start-here" class="sq" type="button" aria-label="O compasso 1 começa na agulha" title="Começa na agulha: o 1º compasso passa a começar onde está a agulha, sem mudar o andamento"><span data-icon="needle" data-size="16"></span></button>
+                <div class="selbar__tools">
+                  <div class="toolbar__group"><span class="toolbar__label">Andamento</span>
+                    <button id="half" class="sq" type="button" aria-label="Andamento da música toda dividido por 2" title="÷2 na música toda: quando os cliques saem no dobro">÷2</button>
+                    <button id="double" class="sq" type="button" aria-label="Andamento da música toda multiplicado por 2" title="×2 na música toda: quando os cliques saem na metade">×2</button>
+                  </div>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <div class="toolbar__group"><span class="toolbar__label">Tempo 1:</span>
+                    <strong id="pickup-text" class="num"></strong>
+                    <button id="pickup-minus" class="sq sq--small" type="button" aria-label="Um tempo a menos de anacruse" title="Um tempo a menos de anacruse: muda qual tempo é o 1">‹</button>
+                    <button id="pickup-plus" class="sq sq--small" type="button" aria-label="Um tempo a mais de anacruse" title="Um tempo a mais de anacruse: muda qual tempo é o 1">›</button>
+                  </div>
+                  <div class="toolbar__group"><span class="toolbar__label">Início:</span>
+                    <strong id="start-text" class="num"></strong>
+                    <button id="earlier" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos antes" title="Início −10 ms: move o trecho sem mudar o andamento">−10 ms</button>
+                    <button id="later" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos depois" title="Início +10 ms: move o trecho sem mudar o andamento">+10 ms</button>
+                    <button id="start-here" class="sq" type="button" aria-label="O compasso 1 começa na agulha" title="Começa na agulha: o 1º compasso passa a começar onde está a agulha, sem mudar o andamento"><span data-icon="needle" data-size="16"></span></button>
+                  </div>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <!-- Depois do cálculo, a fórmula mora aqui (antes, na linha do cálculo) -->
+                  <div id="toolbar-meter" class="toolbar__group"><span class="toolbar__label">Fórmula</span></div>
                 </div>
               </div>
-              <div id="tempo-grid" class="tgrid"></div>
               <div id="sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
                 <div class="selbar__head">
                   <strong id="sel-title" class="selbar__title"></strong>
                   <span id="sel-now" class="muted small"></span>
                   <label class="selbar__check small" title="Estende a seleção até o último compasso; desmarque para voltar a um só"><input id="sel-to-end" type="checkbox" /> até o fim</label>
+                  <!-- No mesmo canto do Calcular toda a música, com o mesmo ícone: os dois calculam o tempo -->
+                  <span class="toolbar__end">
+                    <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está"><span data-icon="metronome" data-size="14"></span><span id="sel-recalc-text">Recalcular o trecho</span></button>
+                  </span>
                   <button id="sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
                 </div>
                 <div class="selbar__tools">
@@ -221,10 +234,9 @@
                     <input id="sel-bpm" class="field field--bpm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="sel-scope" />
                     <button id="sel-apply" class="btn btn--small" type="button" title="Os compassos selecionados ficam todos com esse andamento; os seguintes só deslocam (Enter no campo)">Aplicar</button>
                   </div>
-                  <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está">Recalcular</button>
                   <span class="toolbar__sep" aria-hidden="true"></span>
                   <div class="toolbar__group">
-                    <span class="toolbar__label">Compasso</span>
+                    <span class="toolbar__label">Fórmula</span>
                     <div id="sel-meters" class="meterpick--small"></div>
                   </div>
                   <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
@@ -232,6 +244,7 @@
                 </div>
               </div>
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
+              <div id="tempo-grid" class="tgrid"></div>
               <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
               <div id="conclude-row" class="conclude">
                 <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo ouviu">Refazer os em dúvida</button>

@@ -196,6 +196,9 @@ const ui = {
   aligned: byId('aligned'),
   needleText: byId('needle-text'),
   toolbar: byId('toolbar'),
+  toolbarMeter: byId('toolbar-meter'),
+  toolbarCalc: byId('toolbar-calc'),
+  calcRow: document.querySelector('#calc-area .calc__row'),
   average: byId('average'),
   half: byId('half'),
   double: byId('double'),
@@ -219,6 +222,7 @@ const ui = {
   selBpm: byId('sel-bpm'),
   selApply: byId('sel-apply'),
   selRecalc: byId('sel-recalc'),
+  selRecalcText: byId('sel-recalc-text'),
   selMeters: byId('sel-meters'),
   selLock: byId('sel-lock'),
   selFree: byId('sel-free'),
@@ -1175,8 +1179,8 @@ function renderCalc() {
   const locked = tempoDone();
   ui.calcArea.hidden = !isConfirmed(current) || locked || !range;
   ui.calcText.hidden = !!timing;
-  // Depois do cálculo, o destaque vai para a grade: a linha vira um resumo, com o Calcular de novo
-  // pequeno no canto.
+  // Depois do cálculo, o destaque vai para a grade: a linha vira um resumo, e o Calcular (pequeno)
+  // vai para a barra da música toda.
   ui.calcArea.classList.toggle('calc--done', !!timing);
   ui.compute.classList.toggle('btn--primary', !timing);
   ui.compute.classList.toggle('btn--small', !!timing);
@@ -1187,7 +1191,18 @@ function renderCalc() {
   // Com compassos travados, nada que mexa na música toda (a fórmula reagrupa todos).
   songMeter.disabled = locked || current.locks.length > 0;
   ui.songStatus.textContent = timing ? `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos` : '';
-  ui.computeText.textContent = timing ? 'Calcular de novo' : 'Calcular o tempo do trecho';
+  ui.computeText.textContent = timing ? 'Calcular toda a música' : 'Calcular o tempo do trecho';
+  // Com tempo calculado, a fórmula e o Calcular vão para a barra da música toda (que dá lugar à da
+  // seleção quando há compassos escolhidos: calcular a música toda e recalcular um trecho não
+  // aparecem juntos); antes, ficam na linha do cálculo.
+  if (timing && ui.meters.parentElement !== ui.toolbarMeter) ui.toolbarMeter.append(ui.meters);
+  if (!timing && ui.meters.parentElement !== ui.calcRow) ui.calcRow.prepend(ui.meters);
+  ui.meters.classList.toggle('meterpick--small', !!timing);
+  const computeHome = timing ? ui.toolbarCalc : ui.calcRow;
+  if (ui.compute.parentElement !== computeHome) {
+    if (timing) computeHome.append(ui.compute);
+    else ui.meters.after(ui.compute);
+  }
   ui.compute.disabled = !bridge.connected || job !== null || locked || !range || !isConfirmed(current);
   ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : '';
   ui.importButton.hidden = !acervoEntry;
@@ -1234,7 +1249,7 @@ function renderTempo() {
   ui.pickupText.textContent = timing.pickupBeats === 0 ? 'sem anacruse' : `anacruse de ${timing.pickupBeats}`;
   const first = firstMeasureTime(timing);
   ui.startText.textContent = first === null ? '' : formatClock(first, 2);
-  ui.toolbar.hidden = locked;
+  ui.toolbar.hidden = locked || !!view.sel;
   ui.undoHint.hidden = locked;
   ui.concludeRow.hidden = locked;
   const noModel = !model;
@@ -1266,8 +1281,8 @@ const SCOPE = {
   },
   recalc: (sel, last) =>
     sel.to === last
-      ? `Recalcular: a extensão ouve de novo do compasso ${sel.from + 1} ao fim; os de antes não mudam.`
-      : `Recalcular: a extensão ouve de novo ${measuresText(sel.from, sel.to)}; os de antes não mudam, os seguintes acompanham o fim da seleção.`,
+      ? `Recalcular o trecho: a extensão ouve de novo do compasso ${sel.from + 1} ao fim; os de antes não mudam.`
+      : `Recalcular o trecho: a extensão ouve de novo ${measuresText(sel.from, sel.to)}; os de antes não mudam, os seguintes acompanham o fim da seleção.`,
   lock: () => 'Cadeado (L): estes compassos ficam onde estão no vídeo. Uma mudança antes deles se encaixa no compasso vizinho.',
   meter: (sel) => `Fórmula a partir do compasso ${sel.from + 1}, até a próxima mudança; os compassos dali se reagrupam.`,
   free: () => 'Livre: sem andamento e sem metrônomo; contam só o início e o fim (fermata, cadência, breque).',
@@ -1278,6 +1293,8 @@ function renderSelection(scope = null) {
   const { timing } = song();
   const sel = view.sel;
   ui.selBar.hidden = !sel || !timing;
+  // Uma barra de cada vez, no mesmo lugar: a da seleção ou a da música toda.
+  ui.toolbar.hidden = !ui.selBar.hidden || tempoDone() || !timing;
   if (ui.selBar.hidden) {
     ui.selScope.textContent = timing ? view.selNote : '';
     return;
@@ -1288,7 +1305,7 @@ function renderSelection(scope = null) {
   const listening = job !== null;
   const recalculating = job?.selection !== undefined;
   const free = sel.from <= sel.to && Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => timing.freeMeasures.includes(m));
-  ui.selTitle.textContent = sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
+  ui.selTitle.textContent = sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1}–${sel.to + 1}`;
   ui.selNow.textContent = bpm ? `agora ♩ ${Math.round(bpm)}` : 'livre';
   ui.selToEnd.checked = sel.to === last && sel.from < last;
   ui.selToEnd.disabled = sel.from === last || listening;
@@ -1309,7 +1326,7 @@ function renderSelection(scope = null) {
   selStepper.disabled = listening || pinned;
   for (const control of [ui.selApply, ui.selFree, selMeter]) control.disabled = listening || pinned;
   ui.selApply.disabled = listening || pinned || bpm === null;
-  ui.selRecalc.textContent = recalculating ? 'Cancelar' : 'Recalcular';
+  ui.selRecalcText.textContent = recalculating ? 'Cancelar' : 'Recalcular o trecho';
   ui.selRecalc.disabled = !recalculating && (listening || pinned || !bridge.connected);
   ui.selLock.setAttribute('aria-pressed', String(allPinned));
   const lockText = allPinned ? 'Travado: tirar o cadeado (L)' : 'Travar (L)';
@@ -1709,7 +1726,7 @@ ui.compute.addEventListener('click', async () => {
   }
   const unlocks = song().locks.length > 0 ? ' Os cadeados dos compassos saem.' : '';
   if (!(await soundAccepted())) return;
-  if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular de novo'))) return;
+  if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular toda a música'))) return;
   // Ainda no clique: o som do metrônomo, que liga sozinho quando o cálculo termina.
   metronome.prime();
   ui.compute.disabled = true;
@@ -2511,7 +2528,7 @@ function tempoMenu(x, y) {
   if (!sel || tempoDone()) return;
   renderSelection();
   menu.show(x, y, sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
-    { label: 'Recalcular', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
+    { label: 'Recalcular o trecho', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
     { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
     { label: ui.selLock.getAttribute('aria-pressed') === 'true' ? 'Tirar o cadeado' : 'Travar', key: 'L', run: toggleLock, disabled: ui.selLock.disabled },
     'sep',
