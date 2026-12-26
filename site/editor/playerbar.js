@@ -178,13 +178,13 @@ export class PlayerBar {
     this.ruler.render({
       span,
       parts: this.parts.map(({ label, from, to }) => ({ label, from, to })),
-      loop,
-      loopOn,
       editable: true,
       marks,
       waves,
       dim,
     });
+    // O loop a régua guarda; aqui ficam só o ↻ e o selo dele (this.loop, com o nome do trecho).
+    this.ruler.setLoop(loop, loopOn);
     ui.tags.hidden = this.parts.length === 0;
     ui.tags.replaceChildren(...this.parts.map((part) => this.tagOf(part)));
     ui.track.setAttribute('aria-label', `Posição em ${song.name}`);

@@ -35,12 +35,9 @@ export class SongTrack {
     this.draw();
   }
 
-  /** O loop ({ from, to } ou null), o mesmo do player; `on`: repetindo. */
+  /** O loop ({ from, to } ou null), o mesmo do player; `on`: repetindo. A régua o guarda e redesenha. */
   setLoop(loop, on) {
-    if (this.loop?.from === loop?.from && this.loop?.to === loop?.to && this.loopOn === on) return;
-    this.loop = loop;
-    this.loopOn = on;
-    this.draw();
+    this.ruler.setLoop(loop, on);
   }
 
   draw() {
@@ -49,8 +46,6 @@ export class SongTrack {
     this.ruler.render({
       span: { from: 0, to: Math.max(0, duration || 0) },
       parts: [],
-      loop: this.loop ?? null,
-      loopOn: this.loopOn ?? false,
       editable: true,
       waves,
       songs: { songs, current, editable, minLength },
