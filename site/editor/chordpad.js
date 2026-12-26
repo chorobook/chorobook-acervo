@@ -12,19 +12,24 @@
 // As linhas de Marca e de Duração ficam à vista, desativadas: mostram o que vem depois (fermata, segno,
 // coda e a partitura), sem a pessoa procurar.
 
-/** Cada linha: o rótulo e as teclas. `add` diz o que a tecla faz; `small`, o atalho que ela mostra. */
+/**
+ * Cada linha: o rótulo e as teclas. `add` diz o que a tecla faz; `small`, o atalho que ela mostra.
+ * `needs`: a tecla só vale depois de uma nota (`note`: ♭ e ♯, também no baixo) ou num acorde começado e
+ * ainda sem baixo (`chord`: as qualidades e a barra do baixo); antes disso, fica apagada.
+ */
 const ROWS = [
   ['Nota', ['C', 'D', 'E', 'F', 'G', 'A', 'B'].map((note) => ({ text: note, small: note.toLowerCase(), add: 'word', value: note }))],
   ['Alteração', [
-    { text: '♭', small: 'b', add: 'text', value: 'b' },
-    { text: '♯', small: '#', add: 'text', value: '#' },
-    { text: '/', small: '/', add: 'text', value: '/', title: 'O baixo: A7/C♯' },
+    { text: '♭', small: 'b', add: 'text', value: 'b', needs: 'note' },
+    { text: '♯', small: '#', add: 'text', value: '#', needs: 'note' },
+    { text: '/', small: '/', add: 'text', value: '/', title: 'O baixo: A7/C♯', needs: 'chord' },
   ]],
   ['Qualidade', [['m', '-'], ['7'], ['m7'], ['7M', '^'], ['6'], ['°', 'o'], ['ø', 'h', 'm7(b5)'], ['7(9)'], ['7(b9)'], ['sus4']].map(([text, small, value]) => ({
     text: text.replace('b9', '♭9'),
     small,
     add: 'text',
     value: value ?? text,
+    needs: 'chord',
   }))],
   ['Símbolo', [
     { text: 'N.C.', small: 'nc', add: 'word', value: 'N.C.', cls: 'chordpad__key--nc', title: 'Sem acorde: a harmonia para e a melodia segue' },
@@ -53,6 +58,7 @@ export class ChordPad {
     this.head.className = 'chordpad__head';
     this.selRows = document.createElement('div');
     this.selRows.className = 'chordpad__sel';
+    this.needing = [];
     const rows = ROWS.map(([label, keys]) => this.row(label, keys));
     const symbols = ROWS.findIndex(([label]) => label === 'Símbolo') + 1;
     this.root.replaceChildren(this.head, ...rows.slice(0, symbols), this.selRows, ...rows.slice(symbols));
@@ -63,6 +69,21 @@ export class ChordPad {
       if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
     });
     this.onBlur = () => this.detach();
+    // A cada tecla ou clique no campo, as teclas que pedem uma nota antes acendem ou apagam.
+    this.onCaret = () => this.refresh();
+  }
+
+  /** O acorde em que o cursor está ainda pede o que a tecla escreve? Sem campo, nenhuma vale. */
+  allows(needs) {
+    if (!needs) return true;
+    if (!this.input) return false;
+    const chord = this.input.value.slice(0, this.input.selectionStart).split(/\s/).at(-1);
+    if (needs === 'note') return /^[A-Ga-g]/.test(chord.split('/').at(-1));
+    return /^[A-Ga-g]/.test(chord) && !chord.includes('/');
+  }
+
+  refresh() {
+    for (const [button, key] of this.needing) button.disabled = !this.allows(key.needs);
   }
 
   row(label, keys) {
@@ -89,6 +110,10 @@ export class ChordPad {
     button.title = key.later ?? key.title ?? '';
     button.disabled = Boolean(key.later || key.disabled);
     if (key.pressed !== undefined) button.setAttribute('aria-pressed', String(key.pressed));
+    if (key.needs) {
+      this.needing.push([button, key]);
+      button.title ||= 'Depois de uma nota';
+    }
     button.addEventListener('click', () => (key.run ? key.run(button) : this.press(key)));
     return button;
   }
@@ -103,6 +128,7 @@ export class ChordPad {
     this.head.replaceChildren(...(head ? [head] : []));
     this.selRows.replaceChildren(...rows.map(([label, keys]) => this.row(label, keys)));
     if (this.input) return;
+    this.refresh();
     anchor.after(this.root);
     this.root.hidden = false;
   }
@@ -129,13 +155,17 @@ export class ChordPad {
     anchor.after(this.root);
     this.root.hidden = false;
     input.addEventListener('blur', this.onBlur);
+    for (const type of ['input', 'keyup', 'mouseup', 'select']) input.addEventListener(type, this.onCaret);
+    this.refresh();
   }
 
   detach() {
     if (!this.input) return;
     this.input.removeEventListener('blur', this.onBlur);
+    for (const type of ['input', 'keyup', 'mouseup', 'select']) this.input.removeEventListener(type, this.onCaret);
     this.input = null;
     this.typing(false);
+    this.refresh();
     // Com a seleção ainda lá, o teclado continua à vista.
     if (this.idleOptions) this.idleOptions.anchor.after(this.root);
     else this.root.hidden = true;

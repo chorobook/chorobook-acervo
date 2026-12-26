@@ -154,6 +154,12 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   // Com um compasso selecionado, o teclado de símbolos fica à vista: uma tecla já começa a escrever.
   await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
   await expect(page.locator('.chordpad')).toBeVisible();
+  // As qualidades e as alterações só valem depois de uma nota: sem o campo aberto, ficam apagadas.
+  await expect(page.locator('.chordpad__key', { hasText: 'sus4' })).toBeDisabled();
+  await page.locator('.chordpad__key', { hasText: /^Gg$/ }).click();
+  await expect(page.locator('.chordpad__key', { hasText: 'sus4' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.chordpad__key', { hasText: 'sus4' })).toBeDisabled();
   await page.locator('.chordpad__key', { hasText: 'N.C.' }).click();
   await expect(page.locator('.mfield')).toHaveValue('N.C.');
   await page.keyboard.press('Enter');
