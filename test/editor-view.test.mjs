@@ -35,6 +35,21 @@ test('metrônomo: agenda à frente, sem repetir e sem tocar o passado depois de 
   assert.equal(clicks.length, 4, 'depois da pausa, segue do ponto atual');
 });
 
+test('metrônomo: prime() prepara o som no clique (uma vez só) e o toggle depois liga sem criar outro', () => {
+  let created = 0;
+  let resumed = 0;
+  const context = { state: 'suspended', resume: () => { resumed++; context.state = 'running'; return Promise.resolve(); } };
+  const metronome = new Metronome(() => { created++; return context; });
+  metronome.prime();
+  assert.equal(created, 1);
+  assert.equal(resumed, 1);
+  assert.equal(metronome.on, false, 'preparar não liga');
+  metronome.toggle();
+  assert.equal(metronome.on, true);
+  assert.equal(created, 1, 'liga com o som já preparado');
+  assert.equal(resumed, 1);
+});
+
 test('acervo: acha o vídeo no índice e traz os tempos validados', async () => {
   const song = { ...emptySong('Ingênuo', '2/4'), start: 1, end: 2, beats: [1, 1.5, 2], pickupBeats: 1, freeMeasures: [0] };
   const chart = { ...emptyDocument('z6nA_gmZcSM'), songs: [song] };

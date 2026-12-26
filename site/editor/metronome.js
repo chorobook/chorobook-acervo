@@ -31,13 +31,19 @@ export class Metronome {
     this.lastTime = null;
   }
 
-  /** Liga ou desliga; ligar precisa acontecer num clique (o navegador exige para o som). */
+  /**
+   * Prepara o som dentro de um clique (o navegador só libera o áudio num gesto), para ligar depois,
+   * fora dele: o Calcular liga o metrônomo quando o cálculo termina, muitos segundos após o clique.
+   */
+  prime() {
+    this.context ??= this.createContext();
+    if (this.context.state === 'suspended') this.context.resume().catch(() => undefined);
+  }
+
+  /** Liga ou desliga; ligar precisa acontecer num clique ou depois de prime(). */
   toggle() {
     this.on = !this.on;
-    if (this.on) {
-      this.context ??= this.createContext();
-      if (this.context.state === 'suspended') this.context.resume().catch(() => undefined);
-    }
+    if (this.on) this.prime();
     this.lastTime = null;
     return this.on;
   }

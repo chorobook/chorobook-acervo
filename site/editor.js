@@ -1710,6 +1710,8 @@ ui.compute.addEventListener('click', async () => {
   const unlocks = song().locks.length > 0 ? ' Os cadeados dos compassos saem.' : '';
   if (!(await soundAccepted())) return;
   if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular de novo'))) return;
+  // Ainda no clique: o som do metrônomo, que liga sozinho quando o cálculo termina.
+  metronome.prime();
   ui.compute.disabled = true;
   const result = await listenTo(range, index, (text) => {
     ui.calcResult.textContent = text;
