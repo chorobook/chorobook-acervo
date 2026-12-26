@@ -1192,6 +1192,26 @@ input:focus-visible,
   font-size: 14px;
 }
 
+/* O Ouvir o vídeo cheio e maior: é o primeiro passo num vídeo novo */
+.vwave-row--lead #listen-wave {
+  min-height: 40px;
+  padding: 0 18px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.vwave-row--lead #listen-wave:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.vwave-row--lead #listen-wave:disabled {
+  box-shadow: none;
+}
+
 .cby-zoom__button {
   width: 32px;
   height: 30px;

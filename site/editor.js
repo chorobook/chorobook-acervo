@@ -1663,6 +1663,7 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
   };
   const progress = (value) => busy.progress(value);
   let parts = [];
+  let stalled = null;
   try {
     tell('Preparando o vídeo…');
     // O clique libera o som; o player precisa ter tocado no trecho para a extensão ouvir.
@@ -1679,11 +1680,24 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
       parts = [...parts, decodeWave(part)];
       busy.wave(parts, span.to);
     };
+    // Ouviu tudo: a barra vira espera e o texto diz o que vem (o modelo leva uns segundos).
+    const processing = () => {
+      progress(null);
+      tell(waveOnly ? 'Ouviu tudo. Desenhando a onda…' : 'Ouviu tudo. Calculando o andamento e os compassos…');
+    };
     const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
-      progress(heard < 1 ? heard : null);
+      clearTimeout(stalled);
+      if (heard >= 1) {
+        processing();
+        return;
+      }
+      progress(heard);
       // O andamento dentro do que se ouve (o trecho da música, não o vídeo todo).
       const step = waveOnly ? 'Ouvindo o vídeo' : 'Procurando as batidas';
-      tell(heard < 1 ? `${step}: ${Math.round(heard * 100)}% (${formatClock(heard * length)} de ${formatClock(length)})` : waveOnly ? 'Desenhando a onda…' : 'Encontrando o andamento e os compassos…');
+      tell(`${step}: ${Math.round(heard * 100)}% (${formatClock(heard * length)} de ${formatClock(length)})`);
+      // Perto do fim, avisos que param querem dizer que a escuta acabou e a extensão já calcula (a
+      // extensão de antes do protocolo novo não manda o 100%): sem isso, os números ficam parados.
+      if (heard >= STALL_FROM) stalled = setTimeout(processing, STALL_MS);
     }, { waveOnly, onWavePart });
     job = { id, index, selection, waveOnly };
     progress(0);
@@ -1694,11 +1708,16 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
     say(error instanceof BridgeError ? error.message : String(error));
     return null;
   } finally {
+    clearTimeout(stalled);
     job = null;
     busy.hide();
     render();
   }
 }
+
+/** A partir de quanto da escuta (0 a 1), avisos parados por STALL_MS ms querem dizer que ela acabou. */
+const STALL_FROM = 0.85;
+const STALL_MS = 1500;
 
 /** Onde fica guardado que a pessoa já leu o aviso sobre o som (a loja pede o aviso na própria tela). */
 const SOUND_KEY = 'chorobook-editor:aviso-do-som';
