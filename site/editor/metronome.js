@@ -40,6 +40,13 @@ export class Metronome {
     if (this.context.state === 'suspended') this.context.resume().catch(() => undefined);
   }
 
+  /** Liga ou desliga sem tocar no som: o som começa no próximo prime() (num clique, como o play). */
+  set(on) {
+    if (on === this.on) return;
+    this.on = on;
+    this.lastTime = null;
+  }
+
   /** Liga ou desliga; ligar precisa acontecer num clique ou depois de prime(). */
   toggle() {
     this.on = !this.on;

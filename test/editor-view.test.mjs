@@ -48,6 +48,13 @@ test('metrônomo: prime() prepara o som no clique (uma vez só) e o toggle depoi
   assert.equal(metronome.on, true);
   assert.equal(created, 1, 'liga com o som já preparado');
   assert.equal(resumed, 1);
+  // set: liga ou desliga sem mexer no som (ao recarregar, o som espera o clique do play).
+  const later = new Metronome(() => { created++; return context; });
+  later.set(true);
+  assert.equal(later.on, true);
+  assert.equal(created, 1, 'set não cria o som');
+  later.set(false);
+  assert.equal(later.on, false);
 });
 
 test('acervo: acha o vídeo no índice e traz os tempos validados', async () => {

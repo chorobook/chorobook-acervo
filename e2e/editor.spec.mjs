@@ -65,6 +65,20 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
   await calculate(page);
   const saved = await draft(page);
   expect(saved.songs[0].timing.timeSignature).toBe('2/4');
+  // O metrônomo liga sozinho depois do cálculo e a escolha fica ao recarregar (ligado e desligado).
+  const metro = page.locator('#p-metro');
+  const reload = async () => {
+    await page.reload();
+    await expandSong(page);
+    await page.evaluate(() => (document.querySelector('.dock').style.display = 'none'));
+  };
+  await expect(metro).toHaveAttribute('aria-pressed', 'true');
+  await reload();
+  await expect(metro).toHaveAttribute('aria-pressed', 'true');
+  await metro.dispatchEvent('click');
+  await expect(metro).toHaveAttribute('aria-pressed', 'false');
+  await reload();
+  await expect(metro).toHaveAttribute('aria-pressed', 'false');
   // Apagar o primeiro compasso (o Delete só apaga nas pontas) muda os tempos; Ctrl+Z volta ao que o modelo ouviu.
   const before = JSON.stringify(saved.songs[0].timing.beats);
   await page.locator('#grid-area .cell[data-index="0"]').click();

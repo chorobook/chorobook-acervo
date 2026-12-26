@@ -319,6 +319,13 @@ const bridge = new Bridge(frameWindow, {
 /** Estados anteriores dos tempos, cada um com a música a que pertence: { index, timing, model }. */
 const history = new History();
 const metronome = new Metronome();
+/** O metrônomo ligado ou não, neste navegador: fica ligado ao recarregar (se a música tem tempo). */
+const METRO_KEY = 'chorobook-editor:metronome';
+let metroWanted = localStorage.getItem(METRO_KEY) === '1';
+function wantMetronome(on) {
+  metroWanted = on;
+  localStorage.setItem(METRO_KEY, on ? '1' : '0');
+}
 const panels = new Panels(byId('song-body'));
 // O player muda de camadas com a etapa (as batidas em Tempo, o acorde da vez em Cifras).
 panels.onOpen = () => {
@@ -481,7 +488,7 @@ const playerBar = new PlayerBar({
   },
   onMetronome: () => {
     if (!metronomeReady()) return;
-    metronome.toggle();
+    wantMetronome(metronome.toggle());
     renderPlayer();
   },
   onMute: toggleMute,
@@ -1505,7 +1512,8 @@ function renderPlayer() {
   const loop = shownLoop();
   // Antes de ouvir o vídeo (ou de escolher marcar sem ouvir), só o vídeo e o Ouvir o vídeo.
   ui.dock.hidden = !trechosReady();
-  if (metronome.on && !metronomeReady()) metronome.toggle();
+  // Sem o tempo calculado, apagado; com ele, como a pessoa deixou (guardado ao recarregar).
+  metronome.set(metroWanted && metronomeReady());
   playerBar.render({
     title: macro ? 'Vídeo todo' : null,
     songs: doc.songs.map((item, i) => ({ name: nameOf(i), range: item.range })),
@@ -1666,6 +1674,8 @@ function togglePlay() {
     const { from, to } = span();
     if (time < from || time >= to - 0.2) player.seek(from);
   }
+  // Ligado desde o recarregar, o som do metrônomo só pode começar num clique: este.
+  if (metronome.on) metronome.prime();
   player.play();
 }
 
@@ -1818,7 +1828,7 @@ ui.compute.addEventListener('click', async () => {
   const metro = index === doc.current && !metronome.on;
   change({ ...placed, locks: [] }, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.${metro ? ' Metrônomo ligado: dê play e confira se os cliques batem com a música.' : ''}`, index);
   if (metro && metronomeReady()) {
-    metronome.toggle();
+    wantMetronome(metronome.toggle());
     renderPlayer();
   }
 });
