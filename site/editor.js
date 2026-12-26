@@ -1262,7 +1262,7 @@ function renderTempo() {
   ui.repair.textContent = doubts.length > 0 ? `Refazer os em dúvida (${doubts.length})` : 'Refazer os em dúvida';
   ui.undo.disabled = !history.canUndo;
   if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
-  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked, locks, selection: view.sel });
+  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked, locks, selection: view.sel, waves: [playerWave(song())].filter(Boolean), key: `${doc.videoId}:${doc.current}` });
   renderSelection();
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {
@@ -1583,7 +1583,7 @@ function frame() {
   if (doc) {
     const time = currentTime();
     const playing = isPlaying();
-    songTrack.follow(time);
+    songTrack.follow(time, playing);
     tempoGrid.follow(time, playing);
     playerBar.follow({ time, playing, where: whereText(time), badge: panels.current === 'cifras' ? cview.nowChord : null });
     ui.needleText.textContent = formatClock(time, tempoGrid.decimals);

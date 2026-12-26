@@ -6893,7 +6893,7 @@ var RulerLens = class {
     this.element.classList.toggle("cby-ruler__lens--below", options.below === true);
     this.element.hidden = true;
   }
-  show({ time, bounds, range, waves, fine, x, hostWidth, visibleSeconds }) {
+  show({ time, bounds, range, waves, fine, x, hostWidth, visibleSeconds, marks = [] }) {
     this.element.hidden = false;
     const seconds = visibleSeconds === void 0 ? LENS_SECONDS : lensSeconds(visibleSeconds, hostWidth, this.track.clientWidth);
     const half = seconds / 2;
@@ -6908,6 +6908,12 @@ var RulerLens = class {
       band.style.width = `${Math.min(100, at(range.to)) - a}%`;
       nodes.unshift(band);
     }
+    for (const mark of marks) {
+      if (mark.time < from || mark.time > time + half) continue;
+      const node2 = el("span", `cby-ruler__lens-mark cby-ruler__lens-mark--${mark.kind}`);
+      node2.style.left = `${at(mark.time)}%`;
+      nodes.push(node2);
+    }
     nodes.push(el("span", "cby-ruler__lens-center"));
     if (waves.length) nodes.unshift(this.wave);
     this.track.replaceChildren(...nodes);
@@ -6919,6 +6925,187 @@ var RulerLens = class {
   }
   hide() {
     this.element.hidden = true;
+  }
+};
+
+// src/reading/rulerborders.ts
+var GRAB_PX = 6;
+var SNAP_PX2 = 5;
+var DRAG_PX = 3;
+var LABEL_PX = 22;
+function nearestBorder(xs, x, max = GRAB_PX) {
+  let best = null;
+  for (const [i, bx] of xs.entries()) {
+    const gap = Math.abs(bx - x);
+    if (gap <= max && (best === null || gap < Math.abs(xs[best] - x))) best = i;
+  }
+  return best;
+}
+function snapTime(time, pulses, tolerance) {
+  let best = null;
+  for (const pulse of pulses) {
+    const gap = Math.abs(pulse.time - time);
+    if (gap <= tolerance && (best === null || gap < Math.abs(best - time))) best = pulse.time;
+  }
+  return best ?? time;
+}
+function labelEvery(gap) {
+  let every = 1;
+  while (every < 64 && gap * every < LABEL_PX) every *= 2;
+  return every;
+}
+var RulerBorders = class {
+  constructor(track, host, handlers) {
+    this.host = host;
+    this.handlers = handlers;
+    track.append(this.pulsesLayer, this.sel, this.layer, this.tip);
+    this.sel.hidden = true;
+    this.tip.hidden = true;
+  }
+  layer = el("div", "cby-ruler__borders");
+  pulsesLayer = el("div", "cby-ruler__pulses");
+  sel = el("div", "cby-ruler__sel");
+  tip = el("span", "cby-ruler__border-tip");
+  view = null;
+  pull = null;
+  shown = "";
+  /** Se a camada está na régua (com bordas). */
+  get active() {
+    return this.view !== null;
+  }
+  get dragging() {
+    return this.pull?.moved ?? false;
+  }
+  /** Se o botão está apertado numa borda (puxando ou ainda não). */
+  get pulling() {
+    return this.pull !== null;
+  }
+  render(view) {
+    this.view = view;
+    for (const node2 of [this.layer, this.pulsesLayer]) node2.hidden = !view;
+    if (!view) {
+      this.sel.hidden = true;
+      this.tip.hidden = true;
+      this.shown = "";
+    }
+  }
+  /** Redesenha o que mudou (a escala, as bordas, as batidas, a seleção). */
+  place() {
+    const view = this.view;
+    if (!view) return;
+    const span = this.host.visible();
+    const width = this.host.width();
+    const { borders, pulses, selection } = view;
+    const key = JSON.stringify([span, width, borders.map((b) => [b.time, b.tone, b.label]), pulses.length, pulses[0]?.time, selection, this.pull?.index ?? null]);
+    if (key === this.shown) return;
+    this.shown = key;
+    const length = span.to - span.from;
+    const px = (t) => (t - span.from) / (length || 1) * width;
+    let gap = Number.POSITIVE_INFINITY;
+    for (let i = 1; i < borders.length; i++) gap = Math.min(gap, px(borders[i].time) - px(borders[i - 1].time));
+    const every = labelEvery(gap);
+    const nodes = [];
+    for (const [i, border] of borders.entries()) {
+      if (border.time < span.from - 1e-3 || border.time > span.to + 1e-3) continue;
+      const node2 = el("span", "cby-ruler__border");
+      node2.dataset.tone = border.tone;
+      node2.style.left = `${this.host.percent(border.time)}%`;
+      if (i === this.pull?.index) node2.classList.add("cby-ruler__border--pulled");
+      const shown = i % every === 0 || i === this.pull?.index;
+      if (!shown) node2.classList.add("cby-ruler__border--faint");
+      if (shown && border.label) el("span", "cby-ruler__border-label", border.label, node2);
+      nodes.push(node2);
+    }
+    this.layer.replaceChildren(...nodes);
+    this.pulsesLayer.replaceChildren(...pulses.filter((p) => p.time >= span.from && p.time <= span.to).map((pulse) => {
+      const node2 = el("span", pulse.down ? "cby-ruler__pulse cby-ruler__pulse--down" : "cby-ruler__pulse");
+      node2.style.left = `${this.host.percent(pulse.time)}%`;
+      return node2;
+    }));
+    const showSel = !!selection && selection.to > span.from && selection.from < span.to;
+    this.sel.hidden = !showSel;
+    if (showSel) {
+      const a = this.host.percent(selection.from);
+      this.sel.style.left = `${a}%`;
+      this.sel.style.width = `${this.host.percent(selection.to) - a}%`;
+    }
+  }
+  /** As bordas em px na régua, para achar a que o ponteiro pega. */
+  borderAt(clientX, box) {
+    const view = this.view;
+    if (!view?.editable) return null;
+    const span = this.host.visible();
+    const length = span.to - span.from || 1;
+    const xs = view.borders.map((b) => b.time < span.from || b.time > span.to ? Number.NaN : (b.time - span.from) / length * box.width);
+    return nearestBorder(xs, clientX - box.left);
+  }
+  /** Se o ponteiro está sobre uma borda que se puxa (para o cursor). */
+  over(event, track) {
+    return this.borderAt(event.clientX, track.getBoundingClientRect()) !== null;
+  }
+  /** Começa a puxar, se o ponteiro pegou uma borda; senão, devolve false (a régua trata o clique). */
+  down(event, track) {
+    const index = this.borderAt(event.clientX, track.getBoundingClientRect());
+    if (index === null || !this.view) return false;
+    event.preventDefault();
+    this.pull = { index, time: this.view.borders[index].time, x: event.clientX, startX: event.clientX, moved: false };
+    return true;
+  }
+  move(event) {
+    const pull = this.pull;
+    const view = this.view;
+    if (!pull || !view) return;
+    if (!pull.moved && Math.abs(event.clientX - pull.startX) < DRAG_PX) return;
+    pull.moved = true;
+    const span = this.host.visible();
+    const length = span.to - span.from;
+    const width = this.host.width() || 1;
+    let time = event.ctrlKey ? pull.time + (event.clientX - pull.x) / width * (length / FINE_FACTOR) : this.host.timeAt(event.clientX);
+    pull.x = event.clientX;
+    pull.time = time;
+    if (!event.ctrlKey && !event.shiftKey) time = snapTime(time, view.pulses, SNAP_PX2 / width * length);
+    this.send(event, time, false);
+  }
+  /** Solta (`event`) ou desiste (null). Devolve se havia uma borda sendo puxada. */
+  up(event) {
+    const pull = this.pull;
+    if (!pull) return false;
+    this.pull = null;
+    this.host.hideLens();
+    this.tip.hidden = true;
+    this.shown = "";
+    if (!pull.moved) return false;
+    if (!event) {
+      this.handlers.onBorderCancel?.();
+      this.place();
+      return true;
+    }
+    const view = this.view;
+    let time = pull.time;
+    if (view && !event.ctrlKey && !event.shiftKey) {
+      const span = this.host.visible();
+      time = snapTime(time, view.pulses, SNAP_PX2 / (this.host.width() || 1) * (span.to - span.from));
+    }
+    this.handlers.onBorder?.({ index: pull.index, time, squeeze: event.altKey, done: true });
+    this.place();
+    return true;
+  }
+  send(event, time, done) {
+    const pull = this.pull;
+    const answer = this.handlers.onBorder?.({ index: pull.index, time, squeeze: event.altKey, done }) ?? null;
+    this.shown = "";
+    this.place();
+    const text2 = answer?.error ?? answer?.tip ?? "";
+    this.tip.hidden = !text2;
+    this.tip.textContent = text2;
+    this.tip.classList.toggle("cby-ruler__border-tip--error", !!answer?.error);
+    this.tip.style.left = `${this.host.percent(time)}%`;
+    const view = this.view;
+    const marks = [
+      ...view.pulses.map((p) => ({ time: p.time, kind: p.down ? "down" : "pulse" })),
+      ...view.borders.filter((_, i) => i !== pull.index).map((b) => ({ time: b.time, kind: "border" }))
+    ];
+    this.host.showLens(time, event.ctrlKey, marks);
   }
 };
 
@@ -6940,7 +7127,7 @@ function lockIcon() {
   return svg;
 }
 var movable = (view) => view.editable && !view.songs[view.current]?.confirmed;
-var DRAG_PX = 4;
+var DRAG_PX2 = 4;
 var KEY_STEP = 0.1;
 var KEY_STEP_BIG = 1;
 function songGaps(songs, span, min) {
@@ -7080,7 +7267,7 @@ var RulerSongs = class {
     const drag = this.drag;
     const view = this.view;
     if (!drag || !view || drag.kind !== "edge" && drag.kind !== "create") return;
-    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX) return;
+    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX2) return;
     drag.moved = true;
     const span = this.host.span();
     const visible = this.host.visible();
@@ -7220,12 +7407,25 @@ var RulerZoom = class {
   get level() {
     return this.zoom;
   }
-  /** A escala inteira; se mudou, volta a 1×. Devolve se mudou. */
+  /**
+   * A escala inteira. Se ela só cresceu ou encolheu um pouco (a maior parte é a mesma, como quando um
+   * compasso estica), o zoom e a janela ficam; se mudou de verdade (outra música), volta a 1×.
+   * Devolve se mudou.
+   */
   setSpan(span) {
     if (span.from === this.span.from && span.to === this.span.to) return false;
+    const old = this.span;
+    const shared = Math.min(old.to, span.to) - Math.max(old.from, span.from);
+    const same = this.zoom > 1 && shared >= (old.to - old.from) * 0.5 && shared >= (span.to - span.from) * 0.5;
     this.span = { from: span.from, to: span.to };
-    this.window = { ...this.span };
-    this.zoom = 1;
+    if (same && this.zooms.includes(this.zoom)) {
+      const length = Math.min(this.window.to - this.window.from, this.length);
+      const start = Math.max(span.from, Math.min(span.to - length, this.window.from));
+      this.window = { from: start, to: start + length };
+    } else {
+      this.window = { ...this.span };
+      this.zoom = 1;
+    }
     this.show();
     return true;
   }
@@ -7248,6 +7448,29 @@ var RulerZoom = class {
     this.zoom = next;
     const length = this.length / next;
     this.move(at - share * length, length);
+  }
+  /**
+   * Tocando com zoom: se `time` sai da janela (ou chega perto do fim dela), a janela pula para ele
+   * ficar a `share` da largura. Sem zoom, nada.
+   */
+  reveal(time, share = 0.3) {
+    if (this.zoom === 1) return;
+    const { from, to } = this.window;
+    const length = to - from;
+    if (time >= from && time <= to - length * 0.08) return;
+    this.move(time - share * length, length);
+  }
+  /**
+   * O zoom mais perto de `pxPerSecond` sem passar de pouco (o menor que dá pelo menos isso), com a
+   * janela começando em `from`: o zoom de partida de quem abre (a etapa Tempo). `width`: a largura
+   * da régua (px).
+   */
+  fit(pxPerSecond, width, from = this.span.from) {
+    if (this.length <= 0 || width <= 0) return;
+    const zooms = this.zooms;
+    const next = zooms.find((z) => width * z / this.length >= pxPerSecond) ?? zooms.at(-1);
+    this.zoom = next;
+    this.move(from, this.length / next);
   }
   /** Anda `seconds` de lado (só com zoom). */
   pan(seconds) {
@@ -7292,7 +7515,7 @@ var RulerZoom = class {
 // src/reading/timeruler.ts
 var TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
 var TICK_MIN_PX = 64;
-var DRAG_PX2 = 3;
+var DRAG_PX3 = 3;
 var TimeRuler = class {
   constructor(handlers, options = {}) {
     this.handlers = handlers;
@@ -7309,6 +7532,14 @@ var TimeRuler = class {
       showLens: (time, range, fine) => this.lens.show({ time, bounds: this.view.span, range, waves: this.view.waves ?? [], fine, x: this.percent(time) / 100 * this.element.clientWidth, hostWidth: this.element.clientWidth, visibleSeconds: this.scale.to - this.scale.from }),
       hideLens: () => this.lens.hide()
     }, { ...handlers, onSeek: (time) => handlers.onSeek(time) });
+    this.borders = new RulerBorders(this.track, {
+      percent: (t) => this.percent(t),
+      timeAt: (x) => this.timeAt(x),
+      visible: () => this.scale,
+      width: () => this.track.clientWidth,
+      showLens: (time, fine, marks) => this.lens.show({ time, bounds: this.view.span, range: null, waves: this.view.waves ?? [], fine, marks, x: this.percent(time) / 100 * this.element.clientWidth, hostWidth: this.element.clientWidth, visibleSeconds: this.scale.to - this.scale.from }),
+      hideLens: () => this.lens.hide()
+    }, handlers);
     this.track.append(this.needle, this.badge);
     this.loop.hidden = true;
     this.badge.hidden = true;
@@ -7317,11 +7548,23 @@ var TimeRuler = class {
     }
     this.track.addEventListener("pointerdown", (event) => this.down(event));
     this.track.addEventListener("pointermove", (event) => this.move(event));
-    this.track.addEventListener("pointerup", (event) => this.songs.active ? this.songs.up(event, true) : this.up(true));
-    this.track.addEventListener("pointercancel", () => this.songs.active ? this.songs.up(null, false) : this.up(false));
+    this.track.addEventListener("pointerup", (event) => {
+      if (this.borders.pulling) {
+        if (!this.borders.up(event)) this.handlers.onSeek(this.timeAt(event.clientX));
+      } else if (this.songs.active) this.songs.up(event, true);
+      else this.up(true);
+    });
+    this.track.addEventListener("pointercancel", () => {
+      if (this.borders.pulling) this.borders.up(null);
+      else if (this.songs.active) this.songs.up(null, false);
+      else this.up(false);
+    });
     this.track.addEventListener("dblclick", (event) => this.dblclick(event));
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && this.songs.dragging) {
+      if (event.key === "Escape" && this.borders.dragging) {
+        event.stopPropagation();
+        this.borders.up(null);
+      } else if (event.key === "Escape" && this.songs.dragging) {
         event.stopPropagation();
         this.songs.up(null, false);
       } else if (event.key === "Escape" && this.drag?.moved) {
@@ -7358,12 +7601,18 @@ var TimeRuler = class {
   /** O zoom, se a régua tem (os botões em `zoom.element`, para pôr onde couber). */
   zoom;
   songs;
+  borders;
+  shownScale = "";
+  /** Onde a agulha estava no quadro anterior (parada, a janela só pula quando ela muda). */
+  keptTime = null;
   render(view) {
     this.view = view;
     this.zoom?.setSpan(view.span);
     this.element.classList.toggle("cby-ruler--edit", view.editable);
     this.element.classList.toggle("cby-ruler--songs", !!view.songs);
+    this.element.classList.toggle("cby-ruler--borders", !!view.borders);
     this.songs.render(view.songs ?? null);
+    this.borders.render(view.borders ?? null);
     this.redraw();
   }
   /** Tudo o que depende da escala (cada desenho se pula se nada dele mudou). */
@@ -7374,7 +7623,28 @@ var TimeRuler = class {
     this.drawWave();
     this.drawLoop(this.drag?.moved ? this.drag.range : this.view.loop);
     if (!this.songs.dragging) this.songs.place();
+    this.borders.place();
     this.follow(this.time, this.badge.hidden ? null : this.badge.textContent);
+    const scale = `${this.scale.from}|${this.scale.to}`;
+    if (scale !== this.shownScale) {
+      this.shownScale = scale;
+      this.handlers.onScale?.(this.scale);
+    }
+  }
+  /** A parte da escala à vista (com zoom, a janela; senão, `span` todo). */
+  get visible() {
+    return this.scale;
+  }
+  /**
+   * Com zoom, a janela acompanha a agulha aos saltos: a régua fica parada e a agulha anda por cima
+   * dela (para conferir o metrônomo com os compassos parados); perto do fim da janela, ou fora dela,
+   * a janela pula. Parada, só pula quando a agulha muda de lugar (dá para olhar outro trecho).
+   */
+  keepInView(time, playing) {
+    const moved = time !== this.keptTime;
+    this.keptTime = time;
+    if (!this.zoom || this.dragging || !playing && !moved) return;
+    this.zoom.reveal(time);
   }
   /** A agulha (a cada quadro) e, se houver, a etiqueta junto dela (o acorde da vez). */
   follow(time, badge = null) {
@@ -7393,7 +7663,7 @@ var TimeRuler = class {
   }
   /** Se um arraste está marcando o trecho. */
   get dragging() {
-    return (this.drag?.moved ?? false) || this.songs.dragging;
+    return (this.drag?.moved ?? false) || this.songs.dragging || this.borders.dragging;
   }
   // --- desenho
   /** A parte da escala à vista: a janela do zoom, ou `span` todo. */
@@ -7493,6 +7763,10 @@ var TimeRuler = class {
   }
   down(event) {
     if (event.button !== 0 || this.length <= 0) return;
+    if (this.borders.active && this.borders.down(event, this.track)) {
+      this.track.setPointerCapture(event.pointerId);
+      return;
+    }
     if (this.songs.active) {
       if (this.songs.down(event)) this.track.setPointerCapture(event.pointerId);
       return;
@@ -7507,10 +7781,12 @@ var TimeRuler = class {
     event.preventDefault();
   }
   move(event) {
+    if (this.borders.pulling) return this.borders.move(event);
+    if (this.borders.active && !this.drag) this.element.classList.toggle("cby-ruler--on-border", this.borders.over(event, this.track));
     if (this.songs.active) return this.songs.move(event);
     const drag = this.drag;
     if (!drag) return;
-    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX2) return;
+    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX3) return;
     if (!this.view.editable) return;
     drag.moved = true;
     const width = this.track.clientWidth || 1;

@@ -41,7 +41,9 @@ export class SongTrack {
     });
   }
 
-  follow(time) {
+  /** A cada quadro: a agulha e, com zoom, a janela atrás dela (tocando, sem pulos). */
+  follow(time, playing = false) {
     this.ruler.follow(time);
+    this.ruler.keepInView(time, playing);
   }
 }

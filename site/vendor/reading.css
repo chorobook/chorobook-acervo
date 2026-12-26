@@ -1219,16 +1219,34 @@
 }
 
 /* O loop onde ele não se marca: uma linha fina em cima */
+/* O loop, em todas as réguas: uma faixa branca clara de cima a baixo, com uma linha fina no começo e
+   no fim e uma mais grossa em cima (acesa quando repete). Com zoom, a ponta fora da janela fica sem
+   a linha. */
 .cby-ruler__loop {
   position: absolute;
   top: 0;
-  height: 3px;
-  background: color-mix(in srgb, var(--cby-loop) 35%, transparent);
+  bottom: 0;
+  box-sizing: border-box;
+  border-top: 3px solid color-mix(in srgb, var(--cby-loop) 40%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--cby-loop) 55%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--cby-loop) 55%, transparent);
+  background: color-mix(in srgb, var(--cby-loop) 7%, transparent);
   pointer-events: none;
 }
 
 .cby-ruler__loop.cby-ruler__loop--on {
-  background: var(--cby-loop);
+  border-top-color: var(--cby-loop);
+  border-right-color: color-mix(in srgb, var(--cby-loop) 80%, transparent);
+  border-left-color: color-mix(in srgb, var(--cby-loop) 80%, transparent);
+  background: color-mix(in srgb, var(--cby-loop) 11%, transparent);
+}
+
+.cby-ruler__loop--cut-from {
+  border-left: 0;
+}
+
+.cby-ruler__loop--cut-to {
+  border-right: 0;
 }
 
 .cby-ruler__loop[hidden] {
@@ -1521,4 +1539,146 @@
   font: 600 11px/1.2 Roboto, Arial, sans-serif;
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+/* As bordas dos compassos (rulerborders.ts, a etapa Tempo do editor): a régua fica mais alta, com os
+   números das marcas em cima, as bolinhas das bordas logo abaixo, a onda no meio e as batidas ouvidas
+   embaixo. A cor de cada borda é a situação do compasso que começa ali. */
+.cby-ruler--borders .cby-ruler__track {
+  cursor: pointer;
+}
+
+.cby-ruler--borders.cby-ruler--on-border .cby-ruler__track,
+.cby-ruler--borders.cby-ruler--dragging .cby-ruler__track {
+  cursor: ew-resize;
+}
+
+.cby-ruler--borders .cby-ruler__track > .cby-ruler__wave {
+  top: 30px;
+  height: calc(100% - 48px);
+}
+
+.cby-ruler__borders,
+.cby-ruler__pulses {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cby-ruler__border {
+  --cby-border: var(--cby-muted);
+  position: absolute;
+  top: 20px;
+  bottom: 16px;
+  width: 0;
+  border-left: 1px solid color-mix(in srgb, var(--cby-border) 85%, transparent);
+}
+
+.cby-ruler__border::before {
+  content: '';
+  position: absolute;
+  top: -3.5px;
+  left: -4.5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cby-border);
+}
+
+.cby-ruler__border[data-tone='ok'],
+.cby-ruler__border[data-tone='checked'] {
+  --cby-border: var(--cby-ok);
+}
+
+.cby-ruler__border[data-tone='near'] {
+  --cby-border: var(--cby-accent);
+}
+
+.cby-ruler__border[data-tone='off'] {
+  --cby-border: var(--cby-off, #d9776b);
+}
+
+.cby-ruler__border--faint {
+  opacity: 0.4;
+}
+
+.cby-ruler__border--faint::before {
+  display: none;
+}
+
+.cby-ruler__border--pulled {
+  --cby-border: var(--cby-text);
+  border-left-width: 2px;
+}
+
+.cby-ruler__border-label {
+  position: absolute;
+  top: 6px;
+  left: 4px;
+  font-size: 11px;
+  line-height: 1;
+  color: color-mix(in srgb, var(--cby-text) 85%, transparent);
+  white-space: nowrap;
+}
+
+.cby-ruler__pulse {
+  position: absolute;
+  bottom: 2px;
+  width: 1px;
+  height: 7px;
+  background: color-mix(in srgb, var(--cby-info, #7fb3d5) 60%, transparent);
+}
+
+.cby-ruler__pulse--down {
+  height: 12px;
+  background: var(--cby-info, #7fb3d5);
+}
+
+/* A seleção de compassos projetada na régua (só mostra) */
+.cby-ruler__sel {
+  position: absolute;
+  top: 17px;
+  bottom: 0;
+  border-top: 3px solid var(--cby-info, #7fb3d5);
+  background: color-mix(in srgb, var(--cby-info, #7fb3d5) 16%, transparent);
+  pointer-events: none;
+}
+
+/* O andamento que vai ficar, junto da borda puxada */
+.cby-ruler__border-tip {
+  position: absolute;
+  top: 34px;
+  z-index: 3;
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--cby-ground, #1c1814);
+  color: var(--cby-text);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.cby-ruler__border-tip--error {
+  color: var(--cby-off, #d9776b);
+}
+
+/* Na lupa: as batidas ouvidas embaixo e as outras bordas de cima a baixo */
+.cby-ruler__lens-mark {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  height: 6px;
+  background: color-mix(in srgb, var(--cby-info, #7fb3d5) 60%, transparent);
+}
+
+.cby-ruler__lens-mark--down {
+  height: 10px;
+  background: var(--cby-info, #7fb3d5);
+}
+
+.cby-ruler__lens-mark--border {
+  top: 0;
+  height: auto;
+  background: color-mix(in srgb, var(--cby-soft) 45%, transparent);
 }
