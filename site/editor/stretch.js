@@ -10,17 +10,25 @@
 
 import { downbeatIndex, measureCount } from '../vendor/chorobook.js';
 import { keepLocks } from './locks.js';
-import { gridOf } from './timing.js';
+import { endOfBeats, gridOf } from './timing.js';
 
 const roundTime = (seconds) => Math.round(seconds * 1000) / 1000;
 const error = (text) => ({ error: text });
 /** Nenhum compasso fica mais curto que isto (s): seria um compasso que não se toca. */
 export const MIN_MEASURE_SECONDS = 0.2;
 
-/** Os índices, em `beats`, do tempo 1 do compasso `measure` e do tempo 1 do seguinte (o fim). */
+/**
+ * Os índices, em `beats`, do tempo 1 do compasso `measure` e do tempo 1 do seguinte (o fim), e onde
+ * ele termina (`end`, s). O último compasso não tem o tempo 1 seguinte (`open`): `last` é a última
+ * batida dele, e o fim é estimado como no desenho (endOfBeats, linear nas duas últimas batidas, por
+ * isso acompanha quando o compasso estica ou encolhe por dentro).
+ */
 function spanOf(timing, measure) {
   const grid = gridOf(timing);
-  return { first: downbeatIndex(measure, grid), last: Math.min(downbeatIndex(measure + 1, grid), timing.beats.length - 1), count: measureCount(grid) };
+  const next = downbeatIndex(measure + 1, grid);
+  const open = !(next < timing.beats.length);
+  const last = open ? timing.beats.length - 1 : next;
+  return { first: downbeatIndex(measure, grid), last, open, end: open ? endOfBeats(timing.beats) : timing.beats[last], count: measureCount(grid) };
 }
 
 /** Os tempos de `from` a `to` (índices) levados do trecho [a, b] para [a2, b2], na mesma proporção. */
@@ -37,9 +45,8 @@ export function stretchMeasure(timing, measure, seconds, side, locks = []) {
   if (locks.includes(measure)) return error(`O compasso ${measure + 1} está travado: tire o cadeado (L) para mudar o tamanho.`);
   if (!(seconds >= MIN_MEASURE_SECONDS)) return error('O compasso ficaria curto demais.');
   const { beats: old } = timing;
-  const { first, last } = spanOf(timing, measure);
+  const { first, last, open, end } = spanOf(timing, measure);
   const start = old[first];
-  const end = old[last];
   const delta = seconds - (end - start);
   if (Math.abs(delta) < 0.0005) return null;
   const beats = [...old];
@@ -48,7 +55,8 @@ export function stretchMeasure(timing, measure, seconds, side, locks = []) {
     for (let i = last + 1; i < beats.length; i++) beats[i] = roundTime(old[i] + delta);
     return keepLocks(timing, { ...timing, beats }, locks, { from: measure, to: measure });
   }
-  rescale(beats, first, last - 1, [start, end], [end - seconds, end]);
+  // Aberto (o último), a última batida é de dentro do compasso e anda junto; senão, é o fim, que fica.
+  rescale(beats, first, open ? last : last - 1, [start, end], [end - seconds, end]);
   const lock = Math.max(-1, ...locks.filter((m) => m < measure));
   if (lock < 0) {
     for (let i = 0; i < first; i++) beats[i] = roundTime(old[i] - delta);
@@ -81,12 +89,13 @@ export function moveBorder(timing, border, time, locks = []) {
   const { beats: old } = timing;
   const a = old[left.first];
   const mid = old[right.first];
-  const b = old[right.last];
+  // O fim do da direita fica (no último, o fim estimado).
+  const b = right.end;
   const at = roundTime(Math.min(b - MIN_MEASURE_SECONDS, Math.max(a + MIN_MEASURE_SECONDS, time)));
   if (Math.abs(at - mid) < 0.0005) return null;
   const beats = [...old];
   rescale(beats, left.first + 1, right.first, [a, mid], [a, at]);
-  rescale(beats, right.first + 1, right.last - 1, [mid, b], [at, b]);
+  rescale(beats, right.first + 1, right.open ? right.last : right.last - 1, [mid, b], [at, b]);
   return { ...timing, beats };
 }
 

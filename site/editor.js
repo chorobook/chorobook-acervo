@@ -1549,7 +1549,11 @@ function currentTime() {
   checkBridge(performance.now());
   if (!bridgeTime) return player.position();
   const { time, paused, rate, at } = bridgeTime;
-  return paused ? time : time + ((performance.now() - at) / 1000) * rate;
+  const estimate = paused ? time : time + ((performance.now() - at) / 1000) * rate;
+  // Com um pulo pendente, a ponte ainda fala do ponto antigo: vale onde foi pedido (o player já foi
+  // para lá). Senão, logo depois de marcar um loop longe da agulha, ela parecia ter saído dele e a
+  // repetição desligava.
+  return player.awaitingSeek(estimate) ? player.position() : estimate;
 }
 
 /** Tocando de verdade (não durante a escuta, quando o vídeo corre a 2x sem som). */

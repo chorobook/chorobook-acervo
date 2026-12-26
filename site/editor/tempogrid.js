@@ -38,7 +38,7 @@ function node(tag, className, parent, text = '') {
   return element;
 }
 
-/** O aviso discreto ao lado de "Batidas ouvidas": quem ouve é um modelo, e ele erra. */
+/** O aviso na dica de "Batidas ouvidas" (e no "Como ajustar"): quem ouve é um modelo, e ele erra. */
 export const MODEL_NOTE = 'Geradas automaticamente por um modelo que ouve o áudio: podem não ser precisas. Confira de ouvido.';
 /** No lugar do olho, quando a música não tem o que o modelo ouviu (tempos vindos do acervo). */
 export const NOT_HEARD = 'Sem batidas ouvidas: estes tempos vieram do acervo. Calcule para o modelo ouvir.';
@@ -134,20 +134,14 @@ export class TempoGrid {
   }
 
   /**
-   * Em cima, à esquerda, as camadas que ligam e desligam (botões com ícone: aceso, aparece): as
-   * batidas ouvidas e a onda; à direita, o zoom da régua.
+   * Em cima, à esquerda, "Mostrar" e as camadas que ligam e desligam (botões com ícone: aceso,
+   * aparece): as batidas ouvidas e a onda; à direita, o zoom da régua.
    */
   buildHead(root, onBeatsToggle) {
     const head = node('div', 'tgrid__top', root);
     const layers = node('span', 'tgrid__layers', head);
+    node('span', 'tgrid__layers-label muted small', layers, 'Mostrar');
     this.beatsToggle = this.layerToggle(layers, 'metronome', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
-    const info = icon('info', 13, 2.2);
-    info.classList.add('tgrid__info');
-    info.setAttribute('aria-label', MODEL_NOTE);
-    info.setAttribute('role', 'img');
-    const tip = node('span', 'tgrid__info-wrap', layers);
-    tip.title = `Onde o modelo ouviu batidas; traço alto: tempo 1. ${MODEL_NOTE}`;
-    tip.append(info);
     this.notHeard = node('span', 'tgrid__not-heard muted small', layers, NOT_HEARD);
     this.notHeard.hidden = true;
     // A onda também se esconde, para ver só as bordas e as batidas (e a régua fica mais baixa).
@@ -157,10 +151,6 @@ export class TempoGrid {
       this.drawToggles();
       if (this.data) this.drawRuler(this.pulling ? this.shown : this.measures);
     });
-    this.lock = icon('lock', 14, 2.4);
-    this.lock.classList.add('c-ok', 'tgrid__lock');
-    this.lock.setAttribute('aria-label', 'Tempo concluído');
-    layers.append(this.lock);
     head.append(this.ruler.zoom.element);
     this.drawToggles();
   }
@@ -181,6 +171,8 @@ export class TempoGrid {
       button.title = on ? `Esconder ${what}` : `Mostrar ${what}`;
     };
     set(this.beatsToggle, showBeats, 'as batidas ouvidas');
+    // Na dica, o que são (traço alto: tempo 1) e o aviso de que um modelo ouviu.
+    this.beatsToggle.title += ` (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`;
     set(this.waveToggle, this.showWave, 'a onda');
     this.ruler.element.classList.toggle('tgrid__ruler--no-wave', !this.showWave);
   }
@@ -385,7 +377,6 @@ export class TempoGrid {
     this.beatsToggle.hidden = !heard;
     this.notHeard.hidden = heard;
     if (locked) this.editing = null;
-    this.lock.style.display = locked ? '' : 'none';
     this.drawToggles(showBeats);
     // Puxando uma borda, a prévia fica: ao soltar, o editor redesenha com o resultado.
     if (this.pulling) return;

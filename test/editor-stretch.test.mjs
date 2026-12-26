@@ -63,3 +63,17 @@ test('ímã: vai à batida ouvida perto; longe, fica onde está', () => {
   assert.equal(snapToPulse(12.48, pulses, 0.06), 12.52);
   assert.equal(snapToPulse(12.3, pulses, 0.06), 12.3);
 });
+
+test('o último compasso (sem o tempo 1 seguinte): a penúltima borda não leva o fim, e a última estica certo', () => {
+  // 20 tempos: o compasso 10 (índice 9) termina estimado em 20 s, sem batida de fechamento.
+  const open = { ...timing(), beats: Array.from({ length: 20 }, (_, i) => round(10 + i * 0.5)) };
+  assert.deepEqual(spans(open).at(-1), [19, 20]);
+  const squeezed = spans(moveBorder(open, 9, 19.4));
+  assert.deepEqual(squeezed.at(-2), [18, 19.4], 'o penúltimo cresce até a borda');
+  assert.deepEqual(squeezed.at(-1), [19.4, 20], 'o fim do último fica onde estava');
+  const end = measuresOf(open).at(-1);
+  const stretched = spans(stretchMeasure(open, 9, 1.6, 'end'));
+  assert.deepEqual(stretched.at(-1), [end.start, round(end.start + 1.6)], 'a última borda vai aonde foi puxada');
+  const fromStart = spans(stretchMeasure(open, 9, 1.4, 'start'));
+  assert.deepEqual(fromStart.at(-1), [18.6, 20], 'pela esquerda, o fim estimado fica');
+});

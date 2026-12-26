@@ -1417,11 +1417,50 @@ input:focus-visible,
   color: var(--text);
 }
 
-.howto ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
+/* Atalho e o que faz, em duas colunas (o "Como ajustar") */
+.keys {
+  margin: 8px 0 0;
+  border-collapse: collapse;
   color: var(--soft);
-  line-height: 1.6;
+}
+
+.keys th {
+  padding: 8px 0 2px;
+  color: var(--text);
+  font-weight: 600;
+  text-align: left;
+}
+
+.keys td {
+  padding: 2px 0;
+  vertical-align: top;
+}
+
+.keys td:first-child {
+  padding-right: 20px;
+  white-space: nowrap;
+}
+
+.keys tr[hidden] {
+  display: none;
+}
+
+.keys kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.92em;
+  text-align: center;
+  color: var(--text);
+}
+
+.keys__note {
+  margin: 8px 0 0;
+  color: var(--muted);
 }
 
 .choices {
@@ -1627,9 +1666,8 @@ input:focus-visible,
   display: none;
 }
 
-.tgrid__info-wrap {
-  display: inline-flex;
-  margin-right: 6px;
+.tgrid__layers-label {
+  margin-right: 2px;
 }
 
 /* Sem a onda, a régua fica baixa: só as marcas, as bordas e as batidas */
@@ -1648,17 +1686,6 @@ input:focus-visible,
 .tgrid__ruler .cby-ruler__track {
   height: 132px;
   border-radius: 8px 8px 0 0;
-}
-
-.tgrid__beats-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.tgrid__info {
-  color: var(--muted);
-  cursor: help;
 }
 
 .tgrid__cells {
