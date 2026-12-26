@@ -1474,6 +1474,8 @@ function renderPlayer() {
     // cada música calculada, e as músicas no lugar das partes.
     waves: (macro ? [videoWave(), ...doc.songs.map(waveOf)] : [playerWave(song())]).filter(Boolean),
     marks: !macro && timing && tempoDone() ? gridOf(timing).beats : [],
+    // O tempo 1 de cada compasso: o traço mais alto.
+    strongMarks: !macro && timing && tempoDone() ? measuresOf(timing).filter((m) => m.index >= 0).map((m) => m.start) : [],
     // O que o ↻ repete sem trecho marcado (toggleLoop).
     loopWhat: macro ? 'a música que está tocando' : parts.length ? 'a parte que está tocando' : timing ? `${FALLBACK_MEASURES} compassos a partir daqui` : 'a música',
   });

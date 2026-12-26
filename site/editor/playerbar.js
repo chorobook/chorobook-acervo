@@ -134,9 +134,9 @@ export class PlayerBar {
    * `metronomeReady`: se há grade para o metrônomo (o tempo calculado); sem ela, o botão fica apagado.
    * `title`: na visão geral, o nome fixo no lugar do seletor ('Vídeo todo'); senão null.
    * `dim`: fora dele, apagado (a folga). `loop`: { from, to, label } ou null; `loopOn`: repetindo.
-   * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s); `waves`: a onda do som (decodeWave), uma por música calculada; `loopWhat`: o que o ↻ repete sem trecho.
+   * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s), `strongMarks` as do tempo 1 (o traço alto); `waves`: a onda do som (decodeWave), uma por música calculada; `loopWhat`: o que o ↻ repete sem trecho.
    */
-  render({ title = null, songs, current, span, dim, loop, loopOn, metronome, metronomeReady = true, muted, rate, parts = [], marks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
+  render({ title = null, songs, current, span, dim, loop, loopOn, metronome, metronomeReady = true, muted, rate, parts = [], marks = [], strongMarks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
     const { ui } = this;
     const song = songs[current];
     this.span = span;
@@ -163,10 +163,13 @@ export class PlayerBar {
         : `Repetir ${loop.label} de novo`;
     this.showBadge();
     setPressed(ui.metro, metronome);
+    // Com o metrônomo ligado, as batidas da régua ficam azuis (o que se ouve aparece); sem som, a onda apaga.
+    ui.track.classList.toggle('p-track--metro', metronome);
     ui.metro.disabled = !metronomeReady;
     ui.metro.title = metronomeReady ? 'Metrônomo da grade, junto com o play' : 'O metrônomo segue o tempo: calcule o tempo da música na etapa Tempo';
     if (ui.mute.getAttribute('aria-pressed') !== String(muted) || !ui.mute.firstChild) {
       setPressed(ui.mute, muted);
+      ui.track.classList.toggle('p-track--muted', muted);
       ui.mute.title = muted ? 'Vídeo sem som: clique ou aperte M para ligar' : 'Tirar o som do vídeo (M), para ouvir só o metrônomo ou tocar junto';
       ui.mute.replaceChildren(icon(muted ? 'muted' : 'sound'));
     }
@@ -179,6 +182,7 @@ export class PlayerBar {
       parts: this.parts.map(({ label, from, to }) => ({ label, from, to })),
       editable: true,
       marks,
+      strongMarks,
       waves,
       dim,
     });

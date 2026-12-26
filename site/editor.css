@@ -2059,9 +2059,23 @@ input:focus-visible,
   min-width: 0;
 }
 
-/* Na largura toda, a régua fica mais alta: a onda do som no meio, as batidas e as partes embaixo */
+/* Na largura toda, a régua fica mais alta: a onda do som no meio (mais baixa, para não brigar com o
+   resto), as batidas e as partes embaixo */
 .p-track .cby-ruler__track {
   height: 52px;
+}
+
+.p-track .cby-ruler__wave {
+  height: calc(100% - 32px);
+}
+
+/* O metrônomo ligado: as batidas em azul; sem som: a onda apagada */
+.p-track--metro {
+  --cby-mark: var(--info);
+}
+
+.p-track--muted .cby-ruler__wave {
+  opacity: 0.35;
 }
 
 
