@@ -1,0 +1,119 @@
+// Os fluxos principais do editor, de ponta a ponta, com o player e a ponte de mentira (helpers.mjs):
+// calcular e ajustar o tempo, a leitura das Cifras e a revisão até o arquivo do envio.
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { parseChart } from '../site/vendor/chorobook.js';
+import { draft, DRAFT_KEY, expandSong, fakeYoutube, openDraft, song, step } from './helpers.mjs';
+
+/** Os erros da página de cada teste: no fim, nenhum. */
+let errors;
+test.beforeEach(async ({ page }) => {
+  errors = await fakeYoutube(page);
+});
+test.afterEach(() => {
+  expect(errors).toEqual([]);
+});
+
+/** Calcula a música aberta (a ponte responde com a escuta gravada) e espera a janela fechar. */
+async function calculate(page) {
+  await expandSong(page);
+  await page.click('#compute');
+  const ask = page.locator('dialog.askbox[open] button.btn--primary');
+  if (await ask.count()) await ask.click();
+  await expect(page.locator('#busy')).not.toHaveAttribute('open', { timeout: 30000 });
+  // A grade só desenha os compassos à vista; o resumo da etapa conta todos.
+  await expect(page.locator('.steps-bar [aria-label="Tempo"]')).toContainText('20 compassos');
+  await page.evaluate(() => (document.querySelector('.dock').style.display = 'none'));
+}
+
+/** A cifra A A B A, cinco compassos por parte (o último A com um compasso diferente). */
+function cifraAABA() {
+  const A = [['Dm'], ['A7', 'A7/C#'], ['Dm'], ['Gm', 'A7'], ['Dm']];
+  const B = [['F'], ['C7'], ['F'], ['Bb6', 'A7'], ['Dm']];
+  const chords = [];
+  const put = (start, list, tweak = {}) => list.forEach((names, i) => names.forEach((name, beat) => chords.push({ measure: start + i, beat, name: tweak[i]?.[beat] ?? name })));
+  put(0, A);
+  put(5, A);
+  put(10, B);
+  put(15, A, { 3: ['Gm6', 'A7'] });
+  const parts = [0, 5, 10, 15].map((startMeasure, i) => ({ label: 'AABA'[i], startMeasure }));
+  return { parts, chords, endings: [] };
+}
+
+/** Calcula, conclui o tempo e põe a cifra (e o que mais vier em `fields`) direto no rascunho. */
+async function withTempoAndCifra(page, fields = {}) {
+  await openDraft(page, [song()]);
+  await calculate(page);
+  await page.click('#conclude');
+  await expect.poll(async () => (await draft(page)).songs[0].completed).toContain('tempo');
+  await page.evaluate(
+    ([key, cifra, fields]) => {
+      const saved = JSON.parse(localStorage.getItem(key));
+      Object.assign(saved.songs[0], { cifra, ...fields });
+      localStorage.setItem(key, JSON.stringify(saved));
+    },
+    [DRAFT_KEY, cifraAABA(), fields],
+  );
+  await page.reload();
+  await expandSong(page);
+  // O player fixo embaixo cobre parte da página: fora do caminho dos cliques.
+  await page.evaluate(() => (document.querySelector('.dock').style.display = 'none'));
+}
+
+test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e concluir libera as Cifras', async ({ page }) => {
+  await openDraft(page, [song()]);
+  await calculate(page);
+  const saved = await draft(page);
+  expect(saved.songs[0].timing.timeSignature).toBe('2/4');
+  // Apagar o primeiro compasso (o Delete só apaga nas pontas) muda os tempos; Ctrl+Z volta ao que o modelo ouviu.
+  const before = JSON.stringify(saved.songs[0].timing.beats);
+  await page.locator('#grid-area .cell[data-index="0"]').click();
+  await page.keyboard.press('Delete');
+  await expect.poll(async () => JSON.stringify((await draft(page)).songs[0].timing.beats)).not.toBe(before);
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => JSON.stringify((await draft(page)).songs[0].timing.beats)).toBe(before);
+  await page.click('#conclude');
+  await expect.poll(async () => (await draft(page)).songs[0].completed).toContain('tempo');
+  await expect(page.locator('.steps-bar [aria-label="Cifras"]')).toBeEnabled();
+});
+
+test('Cifras: a leitura junta o A repetido, e escrever num compasso muda todas as vezes iguais', async ({ page }) => {
+  await withTempoAndCifra(page);
+  await step(page, 'Cifras');
+  await page.click('#c-view [data-view="reading"]');
+  const rows = page.locator('#c-reading .cby-row');
+  await expect(rows.filter({ hasText: 'como o A acima' })).toHaveCount(1);
+  const cell = page.locator('#c-reading .cby-cell[data-measures]').nth(1);
+  await cell.click();
+  await expect(page.locator('#c-note')).toContainText('Tocado 2 vezes igual');
+  await cell.dblclick();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('E7 A7');
+  await page.keyboard.press('Enter');
+  // O compasso 2 e o 7 (o A repetido) mudam; o 17 (o último A, que é diferente) fica.
+  await expect
+    .poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => [1, 6, 16].includes(c.measure)).map((c) => `${c.measure + 1}:${c.name}`).join(' '))
+    .toBe('2:E7 2:A7 7:E7 7:A7 17:A7 17:A7/C#');
+  await page.click('#c-view [data-view="played"]');
+  await expect(page.locator('#c-reading')).toBeHidden();
+});
+
+test('Revisão: preencher os dados, concluir e baixar um arquivo que o formato do acervo aceita', async ({ page }) => {
+  await withTempoAndCifra(page, { completed: ['tempo', 'chart'] });
+  await step(page, 'Revisão');
+  await expect(page.locator('#r-hint')).toContainText('Falta preencher');
+  for (const [id, value] of [['#r-artist', 'Regional de teste'], ['#r-key', 'Dm'], ['#r-transcriber', 'Pessoa de teste']]) {
+    await page.fill(id, value);
+    await page.locator(id).dispatchEvent('change');
+  }
+  await expect(page.locator('#r-hint')).not.toContainText('Falta preencher');
+  await page.click('#r-conclude');
+  await expect.poll(async () => (await draft(page)).songs[0].completed).toContain('review');
+  await expect(page.locator('#send')).toBeEnabled();
+  await page.click('#send');
+  await page.check('#s-agree');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#s-download')]);
+  const chart = parseChart(JSON.parse(await readFile(await download.path(), 'utf8')));
+  expect(chart.videoId).toBe('kwuAtgst76A');
+  expect(chart.songs[0]).toMatchObject({ key: 'Dm', performers: [{ name: 'Regional de teste' }] });
+});

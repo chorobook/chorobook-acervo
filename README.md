@@ -57,14 +57,26 @@ Os destaques do alto da página são escolhidos à mão em `site/destaques.json`
 
 ## Desenvolvimento
 
-Precisa do Node 22 ou mais novo, sem dependências.
+Precisa do Node 22 ou mais novo. Os scripts e os testes rápidos não têm dependências; só os testes de navegador pedem o `npm ci`.
 
 ```sh
 npm run validate   # confere charts/, compositores.json e transcritores.json
 npm run build      # gera dist/
 python3 -m http.server -d dist   # vê a página em http://localhost:8000
-npm test
+npm test           # testes rápidos (node:test), em todo PR
 ```
+
+### Testes de navegador
+
+Os fluxos principais do editor ponta a ponta, no Chromium (pasta `e2e/`, com Playwright): calcular e ajustar o tempo, a leitura das Cifras, a revisão e o arquivo do envio. Não precisam da extensão nem do YouTube: `e2e/fake-embed.html` entra no endereço do player e responde como o player e a ponte, com uma escuta de verdade gravada (`e2e/fixtures/escuta.json`).
+
+```sh
+npm ci
+npx playwright install chromium   # uma vez
+npm run build && npm run e2e
+```
+
+Na CI eles rodam só no PR `develop` → `main` (workflow Navegador) e à mão pela aba Actions; os PRs do dia a dia ficam com os testes rápidos. Uma mudança de propósito na tela pode quebrá-los: os testes acham os elementos pelos `id` e `aria-label`, então renomear um deles pede o mesmo no teste.
 
 ### Branches
 
