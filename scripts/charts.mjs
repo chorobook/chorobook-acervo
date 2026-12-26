@@ -2,12 +2,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkWavesFile, WAVES_SUFFIX } from '../site/editor/waves.js';
-import { beatsPerMeasure, gridOf, measureCount, meterAt, parseChart } from './vendor/chart.mjs';
+import { beatsPerMeasure, gridOf, measureCount, meterAt, NO_CHORD, parseChart } from './vendor/chart.mjs';
 
 const SUFFIX = '.chart.json';
 const MAX_TEXT = 120;
 const MAX_CHORD = 20;
 const MAX_BYTES = 500_000;
+/** Outras grafias de N.C. e do breque, que o editor padroniza (site/editor/cifras.js, chordName). */
+const NO_CHORD_SPELLING = /^(n\.?\s?c\.?|pausa)$/i;
+const BREQUE_SPELLING = /^(breque|brk|𝄽)$/i;
 
 /**
  * Confere um arquivo do acervo. O formato é o da extensão; o acervo exige mais: nome do arquivo,
@@ -64,6 +67,11 @@ function songErrors(song) {
   if (song.chords.some((c) => c.name.trim() === '' || c.name.length > MAX_CHORD)) {
     errors.push('há acorde vazio ou comprido demais.');
   }
+  // Uma grafia só para cada símbolo: o N.C. escrito como "N.C.", e o breque em marks.
+  const odd = [...new Set(song.chords.map((c) => c.name.trim()).filter((name) => name !== NO_CHORD && NO_CHORD_SPELLING.test(name)))];
+  if (odd.length) errors.push(`escreva sem acorde como "${NO_CHORD}" (achei ${odd.map((name) => `"${name}"`).join(', ')}).`);
+  if (song.chords.some((c) => BREQUE_SPELLING.test(c.name.trim()))) errors.push('o breque vai em "marks", não nos acordes.');
+  if (song.marks.some((m) => outside(m.measure) || m.beat >= beatsOf(m.measure))) errors.push('há marca fora dos compassos.');
   return errors;
 }
 

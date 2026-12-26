@@ -98,6 +98,46 @@ test('Cifras: a leitura junta o A repetido, e escrever num compasso muda todas a
   await expect(page.locator('#c-reading')).toBeHidden();
 });
 
+test('Cifras: brk escreve o breque (a pausa, com o tempo riscado), % repete o compasso e o arquivo leva o breque em marks', async ({ page }) => {
+  await withTempoAndCifra(page);
+  await step(page, 'Cifras');
+  await page.click('#c-view [data-view="reading"]');
+  const edit = async (index, text) => {
+    await page.locator('#c-reading .cby-cell[data-measures]').nth(index).dblclick();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+  };
+  // No B (a linha de baixo, sem repetição): o compasso 11 com o breque no tempo 2; o 12 igual ao 11.
+  const B = page.locator('#c-reading .cby-row').filter({ hasText: 'B' }).first();
+  const first = await page.locator('#c-reading .cby-cell[data-measures]').evaluateAll((cells) => cells.findIndex((c) => c.dataset.measures.split(',').includes('10')));
+  await edit(first, 'F brk');
+  await edit(first + 1, '%');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => [10, 11].includes(c.measure)).map((c) => `${c.measure + 1}:${c.beat}:${c.name}`).join(' ')).toBe('11:0:F 11:1:breque 12:0:F 12:1:breque');
+  // A leitura mostra o 12, igual ao 11, como %: a pausa aparece uma vez, com o tempo riscado.
+  await expect(B.locator('.cby-chord--rest')).toHaveCount(1);
+  await expect(B.locator('.cby-cell__chord--silent')).toHaveCount(1);
+  await expect(B.locator('.cby-cell[data-measures]').nth(1)).toContainText('%');
+  // No arquivo, o breque sai dos acordes e vira marca.
+  await page.click('#c-conclude');
+  await expect.poll(async () => (await draft(page)).songs[0].completed).toContain('chart');
+  await step(page, 'Revisão');
+  for (const [id, value] of [['#r-artist', 'Regional de teste'], ['#r-key', 'Dm'], ['#r-transcriber', 'Pessoa de teste']]) {
+    await page.fill(id, value);
+    await page.locator(id).dispatchEvent('change');
+  }
+  await page.click('#r-conclude');
+  await page.click('#send');
+  await page.check('#s-agree');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#s-download')]);
+  const [chart] = parseChart(JSON.parse(await readFile(await download.path(), 'utf8'))).songs;
+  expect(chart.chords.some((c) => c.name === 'breque')).toBe(false);
+  expect(chart.marks).toEqual([
+    { measure: 10, beat: 1, type: 'breque', beats: 1 },
+    { measure: 11, beat: 1, type: 'breque', beats: 1 },
+  ]);
+});
+
 test('Revisão: preencher os dados, concluir e baixar um arquivo que o formato do acervo aceita', async ({ page }) => {
   await withTempoAndCifra(page, { completed: ['tempo', 'chart'] });
   await step(page, 'Revisão');

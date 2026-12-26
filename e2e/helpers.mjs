@@ -67,5 +67,5 @@ export async function expandSong(page) {
   if ((await page.getAttribute('#song-toggle', 'aria-expanded')) !== 'true') await page.click('#song-toggle');
 }
 
-/** Vai a uma etapa da música pela barra de etapas. */
-export const step = (page, name) => page.locator(`.steps-bar [aria-label="${name}"]`).click();
+/** Vai a uma etapa da música pela barra de etapas (concluída, o rótulo ganha ", concluída"). */
+export const step = (page, name) => page.locator(`.steps-bar [aria-label^="${name}"]`).click();

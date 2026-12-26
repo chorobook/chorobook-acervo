@@ -4,8 +4,11 @@
 //
 // Cada compasso tem o seu número de tempos (a fórmula pode mudar no meio da música): os acordes são
 // distribuídos pelos tempos do compasso onde caem.
+//
+// O breque fica, no editor, entre os acordes (o nome BREQUE), para copiar, colar, apagar e mover
+// compassos o levarem junto; no documento ele vai para `marks` (splitMarks e withMarks).
 
-import { beatsInMeasure, distribute, measureCount, parseForm, partSpans, partsFromSong, setEnding, spanName } from '../vendor/chorobook.js';
+import { beatsInMeasure, BREQUE, distribute, measureCount, NO_CHORD, parseForm, partSpans, partsFromSong, setEnding, spanName } from '../vendor/chorobook.js';
 import { gridOf } from './timing.js';
 
 /** Rótulos prontos para marcar uma parte. */
@@ -13,6 +16,28 @@ export const PART_LABELS = ['A', 'B', 'C', 'D', 'E', 'Intro', 'Coda'];
 const MAX_LABEL = 16;
 /** "." no lugar de um acorde segura o anterior: só serve para escolher a casa dos seguintes. */
 const HOLD = '.';
+/** "/" sozinho também segura (como no iReal Pro): "/ breque" põe o breque só no tempo 2. */
+const isHold = (token) => token === HOLD || token === '/';
+/** "%" sozinho: o compasso anterior de novo. */
+const REPEAT = '%';
+
+const NC = /^(n\.?\s?c\.?|pausa)$/i;
+const BRK = /^(breque|brk|𝄽)$/i;
+const ROOT = '([A-G][#b♯♭]?)';
+/**
+ * O nome padronizado de uma palavra escrita: N.C. (de nc, NC, pausa), breque (de brk) e os atalhos do
+ * iReal Pro logo depois da nota: - é menor (D-7 → Dm7), o é diminuto (Bo → B°), h ou ø é
+ * meio-diminuto (Eh → Em7(b5)) e ^ é maior com sétima (C^ → C7M).
+ */
+export function chordName(token) {
+  if (NC.test(token)) return NO_CHORD;
+  if (BRK.test(token)) return BREQUE;
+  return token
+    .replace(new RegExp(`^${ROOT}-`), '$1m')
+    .replace(new RegExp(`^${ROOT}o`), '$1°')
+    .replace(new RegExp(`^${ROOT}[hø]7?`), '$1m7(b5)')
+    .replace(new RegExp(`^${ROOT}\\^7?`), '$17M');
+}
 
 export const emptyCifra = () => ({ parts: [], chords: [], endings: [] });
 
@@ -32,7 +57,7 @@ export function measureBeats(timing) {
  * houver mais palavras que tempos. Null se não couber.
  */
 export function chordsFromText(text, beats) {
-  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  const tokens = text.trim().split(/\s+/).filter(Boolean).map((token) => (isHold(token) ? HOLD : chordName(token)));
   if (!tokens.includes(HOLD)) return tokens.length > beats * 2 ? null : distribute(tokens, beats);
   if (tokens.length > beats * 2) return null;
   const step = tokens.length > beats ? 0.5 : 1;
@@ -52,12 +77,46 @@ export function textOfChords(chords, beats) {
   return slots.join(' ');
 }
 
-/** Troca os acordes de um compasso pelo texto escrito; vazio apaga. */
+/** Troca os acordes de um compasso pelo texto escrito; vazio apaga, "%" repete o compasso anterior. */
 export function withMeasureText(cifra, measure, text, beats) {
-  const placed = chordsFromText(text, beats);
+  const placed = text.trim() === REPEAT ? repeatOf(cifra, measure, beats) : chordsFromText(text, beats);
   if (!placed) return error(`Cabem até ${beats * 2} acordes num compasso de ${beats} tempos.`);
   const others = cifra.chords.filter((c) => c.measure !== measure);
   return { ...cifra, chords: sortChords([...others, ...placed.map((c) => ({ measure, ...c }))]) };
+}
+
+/** Os acordes do compasso antes de `measure`, nos tempos dele (redistribuídos se não couberem). */
+function repeatOf(cifra, measure, beats) {
+  const before = cifra.chords.filter((c) => c.measure === measure - 1);
+  if (before.every((c) => c.beat < beats)) return before.map(({ beat, name }) => ({ beat, name }));
+  return before.length > beats * 2 ? null : distribute(before.map((c) => c.name), beats);
+}
+
+/**
+ * Para o documento: o breque sai dos acordes e vira uma marca que dura até o próximo acorde (ou N.C.),
+ * contando os tempos de cada compasso (`beatsOf`); sem acorde depois, até o fim do compasso dele.
+ */
+export function splitMarks(chords, beatsOf) {
+  const starts = [0];
+  for (const beats of beatsOf) starts.push(starts.at(-1) + beats);
+  const at = (c) => (starts[c.measure] ?? starts.at(-1)) + c.beat;
+  const sorted = sortChords(chords);
+  const rest = sorted.filter((c) => c.name !== BREQUE);
+  const marks = sorted
+    .filter((c) => c.name === BREQUE)
+    .map((c) => {
+      const next = rest.find((n) => at(n) > at(c));
+      const end = next ? at(next) : (starts[c.measure + 1] ?? at(c) + 1);
+      return { measure: c.measure, beat: c.beat, type: 'breque', beats: Math.max(0.5, end - at(c)) };
+    });
+  return { chords: rest, marks };
+}
+
+/** Do documento para o editor: cada breque de `marks` volta para entre os acordes, no tempo dele. */
+export function withMarks(chords, marks = []) {
+  const breques = marks.filter((m) => m.type === 'breque').map(({ measure, beat }) => ({ measure, beat, name: BREQUE }));
+  const taken = new Set(breques.map((b) => `${b.measure}:${b.beat}`));
+  return sortChords([...chords.filter((c) => !taken.has(`${c.measure}:${c.beat}`)), ...breques]);
 }
 
 /**
