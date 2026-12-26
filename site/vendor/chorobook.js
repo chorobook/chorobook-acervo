@@ -7673,10 +7673,6 @@ var RulerSongs = class {
 };
 
 // src/reading/rulertags.ts
-function partFill(time, from, to) {
-  if (to <= from) return 0;
-  return Math.min(1, Math.max(0, (time - from) / (to - from)));
-}
 var RulerTags = class {
   constructor(onSeek) {
     this.onSeek = onSeek;
@@ -7712,11 +7708,12 @@ var RulerTags = class {
       tag.style.left = width ? `${Math.max(0, Math.min(left, width - tag.offsetWidth))}px` : `${position(part.from)}%`;
     });
   }
-  /** A cada quadro: quanto cada parte já tocou. */
+  /** A cada quadro: cheias as partes que já começaram (só mexe se mudou). */
   fill(time) {
     this.parts.forEach((part, k) => {
       const tag = this.element.children[k];
-      if (tag) fillTag(tag, partFill(time, part.from, part.to));
+      const on = time >= part.from;
+      if (tag && tag.classList.contains("cby-part-tag--on") !== on) tag.classList.toggle("cby-part-tag--on", on);
     });
   }
 };

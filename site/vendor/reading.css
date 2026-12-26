@@ -1295,7 +1295,7 @@
 }
 
 /* As que ainda vêm: o fundo da régua, para a faixa de cores não riscar o nome */
-.cby-ruler__tag:not(.cby-part-tag--played, .cby-part-tag--now) {
+.cby-ruler__tag:not(.cby-part-tag--on) {
   background: var(--cby-inset);
 }
 
