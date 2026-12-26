@@ -175,13 +175,28 @@
               <div class="grid-info">
                 <details class="howto small">
                   <summary>Como ajustar</summary>
-                  <ul>
-                    <li>Na régua, puxe uma borda (o traço com bolinha) para mover só aquele ponto entre os dois vizinhos: com Alt, estica o compasso de antes e empurra os seguintes; com Ctrl, ajuste fino. A borda gruda na batida ouvida mais perto (Shift solta), e Esc desiste.</li>
-                    <li>Clique na régua para pôr a agulha; Shift+← → move de pouquinho. Ctrl+roda dá zoom, e Shift+roda anda de lado.</li>
-                    <li>Nos compassos embaixo, clique para selecionar; Shift+clique ou arraste para vários.</li>
-                    <li>Duplo clique no ♩ muda o andamento.</li>
-                    <li id="undo-hint">Ctrl+Z desfaz.</li>
-                  </ul>
+                  <table class="keys">
+                    <tbody>
+                      <tr><th colspan="2">Na régua</th></tr>
+                      <tr><td>Puxar a bolinha</td><td>Move só aquela borda (gruda na batida ouvida)</td></tr>
+                      <tr><td><kbd>Alt</kbd> + puxar</td><td>Estica o compasso e empurra os seguintes</td></tr>
+                      <tr><td><kbd>Ctrl</kbd> + puxar</td><td>Ajuste fino</td></tr>
+                      <tr><td><kbd>Shift</kbd> + puxar</td><td>Sem grudar na batida</td></tr>
+                      <tr><td><kbd>Esc</kbd></td><td>Desiste do arraste</td></tr>
+                      <tr><td>Clique</td><td>Põe a agulha</td></tr>
+                      <tr><td>Arrastar no vazio</td><td>Marca o loop (duplo clique apaga)</td></tr>
+                      <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>Move a agulha de pouquinho</td></tr>
+                      <tr><td><kbd>Ctrl</kbd> + roda</td><td>Zoom</td></tr>
+                      <tr><td><kbd>Shift</kbd> + roda</td><td>Anda de lado</td></tr>
+                      <tr><th colspan="2">Nos compassos</th></tr>
+                      <tr><td>Clique, <kbd>Shift</kbd> + clique, arrastar</td><td>Seleciona um ou vários</td></tr>
+                      <tr><td><kbd>Enter</kbd> ou duplo clique no ♩</td><td>Muda o andamento</td></tr>
+                      <tr><td><kbd>L</kbd></td><td>Trava ou destrava</td></tr>
+                      <tr><td><kbd>Delete</kbd></td><td>Apaga</td></tr>
+                      <tr id="undo-hint"><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>Desfaz</td></tr>
+                    </tbody>
+                  </table>
+                  <p class="keys__note">As batidas ouvidas são geradas automaticamente por um modelo que ouve o áudio: podem não ser precisas. Confira de ouvido.</p>
                 </details>
               </div>
               <div id="tempo-grid" class="tgrid"></div>
@@ -212,6 +227,12 @@
                     <button id="start-here" class="sq" type="button" aria-label="O compasso 1 começa na agulha" title="Começa na agulha: o 1º compasso passa a começar onde está a agulha, sem mudar o andamento"><span data-icon="needle" data-size="16"></span></button>
                   </div>
                   <span class="toolbar__sep" aria-hidden="true"></span>
+                  <!-- Os compassos em dúvida (vermelhos) da música toda, refeitos a partir do que o modelo já ouviu (sem ouvir de novo) -->
+                  <div id="doubts-group" class="toolbar__group"><span class="toolbar__label">Em dúvida:</span>
+                    <strong id="doubts-text" class="num"></strong>
+                    <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo já ouviu (sem ouvir de novo)">Refazer</button>
+                  </div>
+                  <span id="doubts-sep" class="toolbar__sep" aria-hidden="true"></span>
                   <!-- Depois do cálculo, a fórmula mora aqui (antes, na linha do cálculo) -->
                   <div id="toolbar-meter" class="toolbar__group"><span class="toolbar__label">Fórmula</span></div>
                 </div>
@@ -245,8 +266,9 @@
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
               <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
               <div id="conclude-row" class="conclude">
-                <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo ouviu">Refazer os em dúvida</button>
                 <button id="undo" class="btn btn--small" type="button" title="Desfazer (Ctrl+Z)"><span data-icon="undo" data-size="16"></span>Desfazer</button>
+                <!-- Discreto: volta ao que o modelo calculou (só com o que ele ouviu; pede confirmação, e o Desfazer volta atrás) -->
+                <button id="restart" class="btn btn--small btn--quiet" type="button" title="Tira os ajustes e os cadeados: o tempo volta ao que o modelo calculou, sem ouvir de novo">Recomeçar a etapa…</button>
                 <span class="conclude__note muted small">Fica neste computador. Só vai para o acervo quando você enviar.</span>
                 <button id="conclude" class="btn btn--primary" type="button" title="Trava o tempo e guarda neste computador. Nada vai para o acervo ainda.">Concluir o tempo</button>
               </div>
@@ -278,12 +300,13 @@
                 <span class="importer__n">1</span>
                 <div class="importer__content">
                   <strong>Escolha a cifra</strong>
+                  <!-- Escolhida, a cifra fica em destaque e o Trocar vira um botão discreto ao lado -->
                   <div class="importer__choices">
+                    <div id="c-imp-chosen" class="importer__chosen" hidden><strong data-chosen="title"></strong><span class="small muted" data-chosen="form"></span></div>
                     <button id="c-imp-pick" class="btn btn--small" type="button"></button>
                     <button id="c-blank" class="btn btn--small" type="button">Começar em branco</button>
                     <input id="c-file" type="file" accept=".json,application/json" hidden />
                   </div>
-                  <span id="c-imp-chosen" class="small muted" hidden></span>
                   <p id="c-file-info" class="small hint--bad" aria-live="polite"></p>
                 </div>
               </section>
@@ -378,6 +401,8 @@
               </div>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">
+                <!-- Discreto: apaga a cifra e a importação volta (pede confirmação, e o Desfazer volta atrás) -->
+                <button id="c-restart" class="btn btn--small btn--quiet" type="button" title="Apaga a cifra desta música (acordes, partes e casas) e a importação volta">Recomeçar a etapa…</button>
                 <span id="c-info" class="conclude__note muted small"></span>
                 <button id="c-conclude" class="btn btn--primary" type="button" title="Trava as cifras e guarda neste computador. Nada vai para o acervo ainda.">Concluir as cifras</button>
               </div>
@@ -490,7 +515,7 @@
           <!-- A frente da caixa cobre o eixo do pêndulo. -->
           <path class="metronome__front" d="M13.3 33h21.4L37 43H11z" />
         </svg>
-        <strong id="busy-title" data-busy="title"></strong>
+        <span class="busy__head"><strong id="busy-title" data-busy="title"></strong><span class="ai-chip" hidden><span data-icon="spark" data-size="10"></span>IA</span></span>
         <p class="busy__text" data-busy="text" role="status" aria-live="polite"></p>
         <canvas class="busy__wave" data-busy="wave" hidden></canvas>
         <div class="busy__track"><div data-busy="bar"></div></div>

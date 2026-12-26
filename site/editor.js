@@ -32,6 +32,7 @@ import {
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
 import { NeedleClock } from './editor/needleclock.js';
+import { selectionKey } from './editor/selectionkeys.js';
 import { chartDocument, documentFileName } from './editor/document.js';
 import { listDrafts, loadDraft, removeDraft, saveDraft, stepOf } from './editor/draft.js';
 import { draftsFile, importDrafts, importText } from './editor/draftfile.js';
@@ -210,6 +211,9 @@ const ui = {
   later: byId('later'),
   startHere: byId('start-here'),
   repair: byId('repair'),
+  doubtsGroup: byId('doubts-group'),
+  doubtsSep: byId('doubts-sep'),
+  doubtsText: byId('doubts-text'),
   undo: byId('undo'),
   undoHint: byId('undo-hint'),
   concludeRow: byId('conclude-row'),
@@ -265,6 +269,8 @@ const ui = {
   cImporter: byId('c-importer'),
   cInfo: byId('c-info'),
   cConclude: byId('c-conclude'),
+  cRestart: byId('c-restart'),
+  restart: byId('restart'),
   rGate: byId('r-gate'),
   rArea: byId('r-area'),
   rStats: byId('r-stats'),
@@ -396,6 +402,7 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
   onEditChord: (measure, beat) => editChordAt(measure, beat),
   onChord: (measure, beat, text) => setChordAt(measure, beat, text),
   onMenu: (x, y) => cifraMenu(x, y),
+  onPartMenu: (start, x, y) => partMenu(start, x, y),
   onSeek: (time) => player.seek(time),
 });
 const menu = new ContextMenu();
@@ -1265,9 +1272,14 @@ function renderTempo() {
   ui.double.disabled = noModel || pinned;
   for (const button of [ui.pickupMinus, ui.pickupPlus, ui.earlier, ui.later, ui.startHere]) button.disabled = pinned;
   ui.toolbar.title = pinned ? 'Há compassos travados: tire os cadeados para mudar a música toda.' : '';
+  // Sem o que o modelo ouviu (tempos do acervo), não há dúvida a medir: o grupo sai.
+  ui.doubtsGroup.hidden = noModel;
+  ui.doubtsSep.hidden = noModel;
+  ui.doubtsText.textContent = doubts.length > 0 ? `${doubts.length} ${doubts.length === 1 ? 'compasso' : 'compassos'}` : 'nenhum';
   ui.repair.disabled = doubts.length === 0 || pinned;
-  ui.repair.textContent = doubts.length > 0 ? `Refazer os em dúvida (${doubts.length})` : 'Refazer os em dúvida';
   ui.undo.disabled = !history.canUndo;
+  // Recomeçar volta ao que o modelo calculou: sem ele (tempos do acervo), não há para onde voltar.
+  ui.restart.hidden = noModel;
   if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
   tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked, locks, selection: view.sel, waves: [playerWave(song())].filter(Boolean), key: `${doc.videoId}:${doc.current}` });
   renderSelection();
@@ -1548,7 +1560,11 @@ function currentTime() {
   checkBridge(performance.now());
   if (!bridgeTime) return player.position();
   const { time, paused, rate, at } = bridgeTime;
-  return paused ? time : time + ((performance.now() - at) / 1000) * rate;
+  const estimate = paused ? time : time + ((performance.now() - at) / 1000) * rate;
+  // Com um pulo pendente, a ponte ainda fala do ponto antigo: vale onde foi pedido (o player já foi
+  // para lá). Senão, logo depois de marcar um loop longe da agulha, ela parecia ter saído dele e a
+  // repetição desligava.
+  return player.awaitingSeek(estimate) ? player.position() : estimate;
 }
 
 /** Tocando de verdade (não durante a escuta, quando o vídeo corre a 2x sem som). */
@@ -1657,6 +1673,8 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
   const wait = waitText(length / 2);
   busy.show(waveOnly ? 'Ouvindo o vídeo inteiro' : selection ? `Ouvindo de novo: ${what}` : `Calculando o tempo de ${what}`, {
     wave: waveOnly,
+    // Só a onda é a extensão medindo o som; o tempo (e o ouvir de novo) é o modelo.
+    ai: !waveOnly,
     note: waveOnly
       ? `Só para desenhar a onda do vídeo: as pausas entre as músicas aparecem nela, e fica fácil marcar cada uma. A extensão ouve em velocidade dobrada e sem som; leva uns ${wait}, e o editor fica esperando.`
       : selection
@@ -1978,22 +1996,49 @@ document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
     event.preventDefault();
     undo();
-  } else if (tempoDone()) {
-    cifraKey(event);
-  } else if (event.key === 'Escape' && view.sel) {
-    event.preventDefault();
-    clearSelection();
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel) {
-    // Sempre responde: apaga, ou diz por que não dá (no meio da música, com travados, ouvindo).
-    event.preventDefault();
-    const blocked = deleteBlock();
-    if (blocked) editSelection({ error: blocked });
-    else deleteSelection();
-  } else if (event.key.toLowerCase() === 'l' && view.sel && !event.ctrlKey && !event.metaKey && !event.altKey) {
-    event.preventDefault();
-    toggleLock();
+    return;
   }
+  // As teclas da seleção vão para a etapa aberta (selectionkeys.js), cada uma com as ações dela.
+  if (inVideo()) return;
+  if (panels.current === 'tempo') selectionKey(event, tempoKeys(event));
+  else if (panels.current === 'cifras') selectionKey(event, cifraKeys(event));
 });
+
+/** O que as teclas da seleção fazem no Tempo (nada com o tempo concluído). */
+function tempoKeys() {
+  if (tempoDone() || !song().timing) return { selection: null };
+  return {
+    selection: view.sel,
+    clear: clearSelection,
+    // Sempre responde: apaga, ou diz por que não dá (no meio da música, com travados, ouvindo).
+    remove: () => {
+      const blocked = deleteBlock();
+      if (blocked) editSelection({ error: blocked });
+      else deleteSelection();
+    },
+    edit: (index) => tempoGrid.startEdit(index),
+    lock: toggleLock,
+  };
+}
+
+/** O que as teclas da seleção fazem nas Cifras (com a cifra aberta para editar). */
+function cifraKeys(event) {
+  if (!song().cifra || cifraDone()) return { selection: null };
+  // Enter num compasso da faixa já é tratado por ela.
+  const onBar = event.target instanceof Element && event.target.closest('.cby-m');
+  return {
+    selection: cview.sel,
+    clearable: cview.part !== null,
+    // Com uma parte escolhida (sem compassos), o Delete remove a parte.
+    removable: cview.part !== null,
+    clear: clearCifraSelection,
+    remove: cview.sel ? clearCifraMeasures : removeSelectedPart,
+    edit: onBar ? null : (index) => startEditing(index),
+    copy: () => copySelection(),
+    cut: () => copySelection(true),
+    paste: pasteSelection,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Painel 2: os compassos selecionados
@@ -2230,6 +2275,16 @@ ui.conclude.addEventListener('click', () => {
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
 });
 
+// Recomeçar o tempo: de volta ao que o modelo calculou (o resultado guardado, sem ouvir de novo).
+ui.restart.addEventListener('click', async () => {
+  const { model, timeSignature } = song();
+  if (!model || tempoDone()) return;
+  if (!(await ask.confirm('Os ajustes nos compassos, os trechos ouvidos de novo e os cadeados saem: o tempo volta ao que o modelo calculou. O Desfazer ainda volta atrás.', 'Recomeçar o tempo'))) return;
+  clearSelection();
+  const placed = placeAndRepair(newModel(model.result), timeSignature);
+  change({ ...placed, locks: [] }, 'Tempo recomeçado: de volta ao que o modelo calculou.');
+});
+
 ui.reopen.addEventListener('click', async () => {
   const { cifra } = song();
   if (cifra?.chords.length && !(await ask.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição.', 'Reabrir o tempo'))) return;
@@ -2305,6 +2360,7 @@ function renderCifras() {
   ui.cFrozen.hidden = !done;
   ui.cConclude.hidden = done;
   ui.cConclude.disabled = cifra.chords.length === 0;
+  ui.cRestart.hidden = done;
   const filled = new Set(cifra.chords.map((c) => c.measure)).size;
   ui.cInfo.textContent = `${filled} de ${count} compassos com acorde · ${parts.length} ${parts.length === 1 ? 'parte' : 'partes'}`;
   renderCifraBars();
@@ -2511,24 +2567,19 @@ function moveSelectedPart(delta) {
   changeCifra(result, `A parte agora começa no compasso ${start + delta + 1}.`);
 }
 
-/** As teclas das cifras (com o tempo concluído): Esc, Delete, Enter, Ctrl+C, Ctrl+X, Ctrl+V. */
-function cifraKey(event) {
-  if (!song().cifra || cifraDone()) return;
-  const mod = event.ctrlKey || event.metaKey;
-  const key = event.key.toLowerCase();
-  const act = (run) => {
-    event.preventDefault();
-    run();
-  };
-  if (event.key === 'Escape' && (cview.sel || cview.part !== null)) act(clearCifraSelection);
-  if (!cview.sel) return;
-  // Enter num compasso da faixa já é tratado por ela.
-  const onBar = event.target instanceof Element && event.target.closest('.cby-m');
-  if (event.key === 'Delete' || event.key === 'Backspace') act(clearCifraMeasures);
-  else if (event.key === 'Enter' && cview.sel.from === cview.sel.to && !onBar) act(() => startEditing(cview.sel.from));
-  else if (mod && key === 'c') act(() => copySelection());
-  else if (mod && key === 'x') act(() => copySelection(true));
-  else if (mod && key === 'v') act(pasteSelection);
+/** Clique direito na etiqueta de uma parte (já escolhida): mover e remover, como na barra da parte. */
+function partMenu(start, x, y) {
+  if (cifraDone() || cview.part !== start) return;
+  renderCifraBars();
+  menu.show(x, y, ui.cPartTitle.textContent || 'Parte', [
+    { label: 'Um compasso antes', run: () => moveSelectedPart(-1), disabled: ui.cPartPrev.disabled },
+    { label: 'Um compasso depois', run: () => moveSelectedPart(1), disabled: ui.cPartNext.disabled },
+    'sep',
+    { label: 'Remover a parte', key: 'Delete', run: removeSelectedPart, title: 'Tira a etiqueta; os acordes ficam e o trecho passa à parte anterior' },
+    'sep',
+    { label: 'Desfazer', key: 'Ctrl+Z', run: undo, disabled: !history.canUndo },
+    { label: 'Tirar a seleção', key: 'Esc', run: clearCifraSelection },
+  ]);
 }
 
 /** Clique direito na faixa das cifras: as ações dos compassos selecionados. */
@@ -2656,10 +2707,25 @@ ui.cMarkText.addEventListener('keydown', (event) => {
 });
 ui.cPartPrev.addEventListener('click', () => moveSelectedPart(-1));
 ui.cPartNext.addEventListener('click', () => moveSelectedPart(1));
-ui.cPartRemove.addEventListener('click', () => {
+ui.cPartRemove.addEventListener('click', () => removeSelectedPart());
+
+/** Tira a etiqueta da parte escolhida: os acordes ficam e o trecho passa à parte anterior. */
+function removeSelectedPart() {
   const start = cview.part;
+  if (start === null || cifraDone()) return;
   cview.part = null;
   changeCifra(removePart(song().cifra, start), 'Parte removida: o trecho passou à parte anterior.');
+}
+
+// Recomeçar as cifras: a cifra sai e a importação volta (o Desfazer a traz de volta).
+ui.cRestart.addEventListener('click', async () => {
+  const { cifra } = song();
+  if (!cifra || cifraDone()) return;
+  if (!(await ask.confirm('A cifra desta música sai (acordes, partes e casas) e a importação volta a aparecer. O Desfazer ainda volta atrás.', 'Recomeçar as cifras'))) return;
+  history.push({ index: doc.current, cifra });
+  resetCifraView();
+  cview.note = 'Cifras recomeçadas: importe uma cifra ou comece em branco.';
+  updateSong({ cifra: null });
 });
 
 // Concluir e reabrir

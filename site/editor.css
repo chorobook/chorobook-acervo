@@ -11,6 +11,7 @@
   --muted: #a59c8f;
   --accent: #e0a458;
   --accent-dim: #8a6d45;
+  --gold: #f3d27a;
   --ok: #9ccf7a;
   --off: #e57a6e;
   --info: #6fb3d2;
@@ -1417,11 +1418,50 @@ input:focus-visible,
   color: var(--text);
 }
 
-.howto ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
+/* Atalho e o que faz, em duas colunas (o "Como ajustar") */
+.keys {
+  margin: 8px 0 0;
+  border-collapse: collapse;
   color: var(--soft);
-  line-height: 1.6;
+}
+
+.keys th {
+  padding: 8px 0 2px;
+  color: var(--text);
+  font-weight: 600;
+  text-align: left;
+}
+
+.keys td {
+  padding: 2px 0;
+  vertical-align: top;
+}
+
+.keys td:first-child {
+  padding-right: 20px;
+  white-space: nowrap;
+}
+
+.keys tr[hidden] {
+  display: none;
+}
+
+.keys kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.92em;
+  text-align: center;
+  color: var(--text);
+}
+
+.keys__note {
+  margin: 8px 0 0;
+  color: var(--muted);
 }
 
 .choices {
@@ -1543,6 +1583,11 @@ input:focus-visible,
   background: var(--edge);
 }
 
+.toolbar__group[hidden],
+.toolbar__sep[hidden] {
+  display: none;
+}
+
 .frozen {
   display: flex;
   flex-wrap: wrap;
@@ -1627,9 +1672,8 @@ input:focus-visible,
   display: none;
 }
 
-.tgrid__info-wrap {
-  display: inline-flex;
-  margin-right: 6px;
+.tgrid__layers-label {
+  margin-right: 2px;
 }
 
 /* Sem a onda, a régua fica baixa: só as marcas, as bordas e as batidas */
@@ -1648,17 +1692,6 @@ input:focus-visible,
 .tgrid__ruler .cby-ruler__track {
   height: 132px;
   border-radius: 8px 8px 0 0;
-}
-
-.tgrid__beats-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.tgrid__info {
-  color: var(--muted);
-  cursor: help;
 }
 
 .tgrid__cells {
@@ -2826,7 +2859,36 @@ input:focus-visible,
 .importer__choices {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+/* A cifra escolhida: em destaque, com o título e a forma */
+.importer__chosen {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 14px 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.importer__chosen[hidden] {
+  display: none;
+}
+
+/* Um botão que não disputa atenção (o Trocar, ao lado da cifra escolhida) */
+.btn.btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.btn.btn--quiet:hover {
+  color: var(--text);
 }
 
 .importer__row {
@@ -3234,4 +3296,126 @@ input:focus-visible,
 /* Os campos da linha alinhados por cima: a sugestão embaixo de um não empurra os outros. */
 .rmeta .cimport__row {
   align-items: flex-start;
+}
+
+/* Tempo: a visão geral embaixo (a música inteira), na cor da situação de cada compasso; a seleção em
+   azul, como nas células */
+.tgrid__overview.cby-ov {
+  margin: 8px 0 0;
+  padding: 6px 2px 7px;
+  background: transparent;
+  --cby-range: var(--info);
+  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
+}
+
+.tgrid__overview .cby-ov__label--none {
+  display: none;
+}
+
+.tgrid__overview .cby-ov__m {
+  cursor: pointer;
+}
+
+.tgrid__overview .cby-ov__m[data-tone='ok'],
+.tgrid__overview .cby-ov__m[data-tone='checked'] {
+  --cby-part: var(--ok);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='near'] {
+  --cby-part: var(--accent);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='off'] {
+  --cby-part: var(--off);
+}
+
+.tgrid__overview .cby-ov__m[data-tone='unknown'] {
+  --cby-part: var(--muted);
+}
+
+.tgrid__overview .cby-ov__m[data-tone] {
+  background: color-mix(in srgb, var(--cby-part) 50%, transparent);
+}
+
+.tgrid__overview.cby-ov--range .cby-ov__m:not(.cby-ov__m--range) {
+  opacity: 0.7;
+}
+
+.tgrid__overview .cby-ov__m[data-tone='free'] {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 2px, transparent 2px 4px);
+}
+
+.tgrid__overview .cby-ov__m--range:not([data-tone='free']) {
+  background: var(--info);
+}
+
+/* O selo "✦ IA": o que vem do modelo (as batidas ouvidas, o cálculo do tempo), em dourado */
+.ai-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gold), var(--accent));
+  color: #2a1f12;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.3px;
+}
+
+.ai-chip[hidden] {
+  display: none;
+}
+
+/* A estrela do selo na cor do texto dele (o botão pinta os próprios ícones de laranja) */
+.tgrid__toggle .ai-chip svg {
+  color: inherit;
+}
+
+.tgrid__toggle[aria-pressed='false'] .ai-chip {
+  background: var(--edge);
+  color: var(--soft);
+}
+
+/* Na espera do cálculo: o título com o selo e a borda que brilha girando enquanto o modelo ouve */
+.busy__head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.busy--ai {
+  overflow: hidden;
+  border: none;
+}
+
+.busy--ai::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  background: conic-gradient(from 0deg, var(--edge) 0 35%, var(--accent) 60%, var(--gold) 75%, #fff3cf 82%, var(--edge) 100%);
+  transform: translate(-50%, -50%);
+  animation: busy-glow 2.4s linear infinite;
+}
+
+.busy--ai .busy__body {
+  position: relative;
+  margin: 3px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+@keyframes busy-glow {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy--ai::before { animation: none; }
 }

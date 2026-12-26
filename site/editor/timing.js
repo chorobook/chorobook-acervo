@@ -184,7 +184,7 @@ export function averageBpm({ beats }) {
 }
 
 /** Onde termina o último tempo: um intervalo depois dele, como o anterior. */
-function endOfBeats(beats) {
+export function endOfBeats(beats) {
   return beats.length > 1 ? beats.at(-1) * 2 - beats.at(-2) : beats.at(-1);
 }
 
