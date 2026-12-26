@@ -48,15 +48,15 @@ import { Home } from './editor/home.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
-import { looksLikeVideoTitle, readVideoTitle } from './editor/videotitle.js';
-import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf } from './editor/review.js';
+import { readVideoTitle } from './editor/videotitle.js';
+import { dataGaps, doneText, missingFor, readingLines, reviewHint, reviewOf, spansOf, suggestionsFor } from './editor/review.js';
 import { listText, namesFromText, performersFromText, performersText } from './editor/performers.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { loadModeration, pendingFor, pendingNote } from './moderation.js';
 import { NewComposerForm } from './editor/newcomposerform.js';
 import { proposalsFor, proposalsText, unlistedNames } from './editor/newcomposers.js';
 import { ComposerField } from './editor/composerfield.js';
-import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
+import { catalogOf, EMPTY_CATALOG } from './editor/composers.js';
 import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
 import { Ask } from './editor/ask.js';
@@ -1035,7 +1035,7 @@ function renderTop() {
   ui.tabs.replaceChildren(...doc.songs.map(songTab));
   const pending = doc.songs.flatMap((item, i) => (songReady(item) ? [] : [nameOf(i)]));
   // Os dados continuam editáveis depois da revisão: o envio confere de novo o que falta.
-  const gaps = dataGaps();
+  const gaps = dataGaps(doc, nameOf, isCorrection(doc));
   // Na moderação, baixar vale a qualquer momento depois que o envio chegou; enviar pede tudo concluído.
   ui.send.disabled = job !== null || (doc.envio ? !doc.songs.every((item) => item.timing) : pending.length > 0 || gaps.length > 0);
   ui.send.title = pending.length
@@ -2898,18 +2898,8 @@ const WHERE_TEXT = { tempo: 'Tempo e compassos', cifras: 'Cifras', dados: 'Dados
 const META_INPUTS = { performers: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber, reviser: ui.rReviser };
 /** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu e quem corrige, do vídeo. */
 const metaOf = () => ({ performers: performersText(song().performers), key: song().key, transcriber: doc.transcriber, reviser: doc.reviser });
-/** O que falta preencher: numa correção, também quem corrige. */
-/** O que falta nos dados de cada música, para o envio: "Ingênuo: o tom". */
-function dataGaps() {
-  const gaps = doc.songs.flatMap((item, i) => {
-    const missing = missingMeta({ performers: item.performers, key: item.key, transcriber: doc.transcriber });
-    return missing.length ? [`${nameOf(i)}: ${missing.map((field) => META_NAMES[field]).join(', ')}`] : [];
-  });
-  if (isCorrection(doc) && !doc.reviser.trim()) gaps.push('quem corrigiu');
-  return gaps;
-}
-const missingNow = () => [...missingMeta(metaOf()), ...(isCorrection(doc) && !doc.reviser.trim() ? ['reviser'] : [])];
-const META_NAMES = { ...Object.fromEntries(META_FIELDS), reviser: 'quem corrigiu' };
+/** O que falta preencher na música em edição (numa correção, também quem corrigiu). */
+const missingNow = () => missingFor(metaOf(), { correction: isCorrection(doc), reviser: doc.reviser });
 
 function renderReview() {
   const current = song();
@@ -2940,9 +2930,7 @@ function renderReview() {
   renderSuggestions(current);
   ui.rConcludeRow.hidden = done;
   ui.rDone.hidden = !done;
-  ui.rDoneText.textContent = missing.length
-    ? `Revisão de ${nameOf(doc.current)} concluída. Para enviar, falta preencher: ${missing.map((field) => META_NAMES[field]).join(', ')}.`
-    : `Revisão de ${nameOf(doc.current)} concluída. Os dados da música continuam editáveis aqui.`;
+  ui.rDoneText.textContent = doneText(nameOf(doc.current), missing);
   ui.rDone.classList.toggle('frozen--warn', missing.length > 0);
   ui.rConclude.textContent = `Concluir a revisão de ${nameOf(doc.current)}`;
   ui.rConclude.disabled = !tempoDone() || !cifraDone();
@@ -2957,25 +2945,13 @@ function renderReview() {
   ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   renderIssues(issues);
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
-  ui.rHint.textContent = reviewHint(missing, issues);
+  ui.rHint.textContent = reviewHint({ name: nameOf(doc.current), tempoDone: tempoDone(), cifraDone: cifraDone(), missing, issues });
   // Cada etapa mostra os pontos dela; a Revisão, os dos dados (a lista dela tem todos).
   const count = (where) => issues.filter((issue) => issue.where === where).length;
   panels.issues('tempo', count('tempo'));
   panels.issues('cifras', count('cifras'));
   panels.issues('revisao', count('dados'));
   panels.set('revisao', { done, summary: issues.length ? 'confira e envie ao acervo' : 'nada a conferir' });
-}
-
-/** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
-function reviewHint(missing, issues) {
-  const name = nameOf(doc.current);
-  if (!tempoDone()) return `Conclua o tempo de ${name} antes.`;
-  if (!cifraDone()) return `Conclua as cifras de ${name} antes: a revisão confere os acordes.`;
-  if (missing.length) {
-    return `Falta preencher: ${missing.map((field) => META_NAMES[field]).join(', ')}.`;
-  }
-  if (issues.length) return `${issues.length === 1 ? '1 ponto ficou aberto' : `${issues.length} pontos ficaram abertos`}: dá para concluir mesmo assim.`;
-  return 'Tudo certo para concluir.';
 }
 
 function renderIssues(issues) {
@@ -3044,41 +3020,16 @@ function setWide(wide) {
 }
 setWide(localStorage.getItem(WIDE_KEY) === '1');
 ui.wide.addEventListener('click', () => setWide(ui.wide.getAttribute('aria-pressed') !== 'true'));
-/**
- * O que dá para preencher sozinho nos dados vazios, cada sugestão ao lado do campo dela (`field`):
- * o nome sem o resto do título do vídeo, os compositores pelo título (lista do acervo), o tom pela
- * cifra, quem toca pelo canal do vídeo e quem transcreveu pelo último nome usado aqui.
- */
-function suggestionsFor(current) {
-  const composers = current.composers.length ? null : composersOf(catalog, current.title);
-  const key = current.key ? null : keyFromCifra(current.cifra);
-  const artist = current.performers.length ? '' : player.author;
-  const correction = isCorrection(doc);
-  const saved = localStorage.getItem(TRANSCRIBER_KEY) ?? '';
-  const transcriber = correction || doc.transcriber ? '' : saved;
-  const reviser = correction && !doc.reviser && saved !== doc.transcriber ? saved : '';
-  const read = looksLikeVideoTitle(current.title) ? readVideoTitle(current.title, catalog) : null;
-  const title = read?.title && read.title !== current.title ? read.title : '';
-  return [
-    title && { field: 'title', value: title, why: 'sem o resto do título do vídeo', apply: () => ({ song: { title } }) },
-    // Um título com homônimos sugere cada obra; a pessoa escolhe a do vídeo (o "Usar todas" pula).
-    ...(composers ?? []).map((names) => ({
-      field: 'composers',
-      value: names.join(' e '),
-      why: composers.length > 1 ? 'uma das obras com esse nome' : 'pelo nome da música',
-      choice: composers.length > 1,
-      apply: () => ({ song: { composers: names } }),
-    })),
-    key && { field: 'key', value: key, why: 'pela cifra', apply: () => ({ song: { key } }) },
-    artist && { field: 'performers', value: artist, why: 'canal do vídeo', apply: () => ({ song: { performers: [{ name: artist }] } }) },
-    transcriber && { field: 'transcriber', value: transcriber, why: 'o último nome usado aqui', apply: () => ({ transcriber }) },
-    reviser && { field: 'reviser', value: reviser, why: 'o último nome usado aqui', apply: () => ({ reviser }) },
-  ].filter(Boolean);
-}
-
 /** Cada sugestão embaixo do campo dela, com "Usar"; "Usar todas as sugestões" quando há várias certas. */
 function renderSuggestions(current) {
-  const items = suggestionsFor(current);
+  const items = suggestionsFor(current, {
+    catalog,
+    author: player.author,
+    saved: localStorage.getItem(TRANSCRIBER_KEY) ?? '',
+    correction: isCorrection(doc),
+    transcriber: doc.transcriber,
+    reviser: doc.reviser,
+  });
   const use = (list, text, label) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small', textContent: text });
     if (label) button.setAttribute('aria-label', label);

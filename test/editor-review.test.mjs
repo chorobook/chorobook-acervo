@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { keyFromCifra, missingMeta, readingLines, reviewOf, spansOf } from '../site/editor/review.js';
+import { dataGaps, doneText, keyFromCifra, missingFor, missingMeta, readingLines, reviewHint, reviewOf, spansOf, suggestionsFor } from '../site/editor/review.js';
+import { EMPTY_CATALOG } from '../site/editor/composers.js';
 import { checkedByHand, withChecked } from '../site/editor/timing.js';
 
 const round = (t) => Math.round(t * 1000) / 1000;
@@ -98,4 +99,36 @@ test('revisão: o tom pela cifra, pelo último acorde', () => {
   assert.equal(keyFromCifra(cifra('C7', 'F#m/A')), 'F#m');
   assert.equal(keyFromCifra(cifra()), null);
   assert.equal(keyFromCifra(null), null);
+});
+
+test('o que falta: numa correção, também quem corrigiu; no vídeo, por música', () => {
+  const meta = { performers: 'Fulano', key: 'Dm', transcriber: 'Ana' };
+  assert.deepEqual(missingFor(meta), []);
+  assert.deepEqual(missingFor(meta, { correction: true, reviser: ' ' }), ['reviser']);
+  assert.deepEqual(missingFor({ ...meta, key: '' }, { correction: true, reviser: 'Bia' }), ['key']);
+  const doc = { songs: [{ performers: [{ name: 'X' }], key: '' }, { performers: [{ name: 'X' }], key: 'C' }], transcriber: 'Ana', reviser: '' };
+  assert.deepEqual(dataGaps(doc, (i) => `M${i + 1}`), ['M1: o tom']);
+  assert.deepEqual(dataGaps(doc, (i) => `M${i + 1}`, true), ['M1: o tom', 'quem corrigiu']);
+  assert.match(doneText('Ingênuo', ['key', 'reviser']), /falta preencher: o tom, quem corrigiu\.$/);
+  assert.match(doneText('Ingênuo', []), /continuam editáveis/);
+});
+
+test('a dica da revisão segue a ordem: tempo, cifras, dados, pontos', () => {
+  const base = { name: 'Ingênuo', tempoDone: true, cifraDone: true, missing: [], issues: [] };
+  assert.equal(reviewHint({ ...base, tempoDone: false, cifraDone: false }), 'Conclua o tempo de Ingênuo antes.');
+  assert.match(reviewHint({ ...base, cifraDone: false }), /^Conclua as cifras de Ingênuo/);
+  assert.equal(reviewHint({ ...base, missing: ['key'], issues: [{}] }), 'Falta preencher: o tom.');
+  assert.match(reviewHint({ ...base, issues: [{}, {}] }), /^2 pontos ficaram abertos/);
+  assert.equal(reviewHint(base), 'Tudo certo para concluir.');
+});
+
+test('sugestões: canal do vídeo, último nome usado (autor ou, numa correção, quem corrige)', () => {
+  const current = { title: 'Ingênuo', composers: ['Pixinguinha'], key: 'C', performers: [], cifra: null };
+  const fields = (list) => list.map((item) => [item.field, item.value]);
+  const options = { catalog: EMPTY_CATALOG, author: 'Canal', saved: 'Ana' };
+  assert.deepEqual(fields(suggestionsFor(current, options)), [['performers', 'Canal'], ['transcriber', 'Ana']]);
+  assert.deepEqual(suggestionsFor(current, options)[1].apply(), { transcriber: 'Ana' });
+  // Numa correção o autor fica; o último nome vira quem corrige, se não for o próprio autor.
+  assert.deepEqual(fields(suggestionsFor(current, { ...options, correction: true, transcriber: 'Bia' })), [['performers', 'Canal'], ['reviser', 'Ana']]);
+  assert.deepEqual(fields(suggestionsFor(current, { ...options, correction: true, transcriber: 'Ana' })), [['performers', 'Canal']]);
 });

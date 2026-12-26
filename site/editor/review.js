@@ -5,7 +5,8 @@
 // Os pontos a conferir são sugestões: não impedem concluir. Cada um diz onde está (`where`: tempo,
 // cifras ou dados) e, quando é de compassos, quais (`from` e `to`, a partir de 0).
 
-import { looksLikeVideoTitle } from './videotitle.js';
+import { composersOf } from './composers.js';
+import { looksLikeVideoTitle, readVideoTitle } from './videotitle.js';
 import { meterAt, normalizeKey, readingLines as songReadingLines } from '../vendor/chorobook.js';
 import { measureBeats, partsOf, textOfChords } from './cifras.js';
 import { measuresOf } from './timing.js';
@@ -162,4 +163,73 @@ export function reviewOf({ timing, cifra, title = '', locks = [] }, transcriber,
 export function readingLines({ timing, cifra }) {
   const song = { meterChanges: [], freeMeasures: [], ...timing, ...(cifra ?? { parts: [], chords: [], endings: [] }) };
   return songReadingLines(song, { byPart: Boolean(cifra) });
+}
+
+/** O nome de cada dado para os avisos ("quem toca"), com quem corrigiu (só numa correção). */
+export const META_NAMES = { ...Object.fromEntries(META_FIELDS), reviser: 'quem corrigiu' };
+const namesOf = (fields) => fields.map((field) => META_NAMES[field]).join(', ');
+
+/** O que falta preencher na música (`meta`): numa correção, também quem corrigiu. */
+export function missingFor(meta, { correction = false, reviser = '' } = {}) {
+  return [...missingMeta(meta), ...(correction && !reviser.trim() ? ['reviser'] : [])];
+}
+
+/**
+ * O que falta nos dados de cada música do vídeo, para o envio ("Ingênuo: o tom"). `name(i)`: o nome
+ * da música i.
+ */
+export function dataGaps({ songs, transcriber, reviser = '' }, name, correction = false) {
+  const gaps = songs.flatMap((item, i) => {
+    const missing = missingMeta({ performers: item.performers, key: item.key, transcriber });
+    return missing.length ? [`${name(i)}: ${namesOf(missing)}`] : [];
+  });
+  if (correction && !reviser.trim()) gaps.push('quem corrigiu');
+  return gaps;
+}
+
+/** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
+export function reviewHint({ name, tempoDone, cifraDone, missing, issues }) {
+  if (!tempoDone) return `Conclua o tempo de ${name} antes.`;
+  if (!cifraDone) return `Conclua as cifras de ${name} antes: a revisão confere os acordes.`;
+  if (missing.length) return `Falta preencher: ${namesOf(missing)}.`;
+  if (issues.length) return `${issues.length === 1 ? '1 ponto ficou aberto' : `${issues.length} pontos ficaram abertos`}: dá para concluir mesmo assim.`;
+  return 'Tudo certo para concluir.';
+}
+
+/** O aviso da revisão concluída: o que ainda falta para enviar, ou que os dados seguem editáveis. */
+export function doneText(name, missing) {
+  return missing.length
+    ? `Revisão de ${name} concluída. Para enviar, falta preencher: ${namesOf(missing)}.`
+    : `Revisão de ${name} concluída. Os dados da música continuam editáveis aqui.`;
+}
+
+/**
+ * O que dá para preencher sozinho nos dados vazios, cada sugestão ao lado do campo dela (`field`):
+ * o nome sem o resto do título do vídeo, os compositores pelo título (lista do acervo), o tom pela
+ * cifra, quem toca pelo canal do vídeo (`author`) e quem transcreveu pelo último nome usado aqui
+ * (`saved`). `apply()` diz o que muda: { song } na música, ou { transcriber } / { reviser } no vídeo.
+ */
+export function suggestionsFor(current, { catalog, author = '', saved = '', correction = false, transcriber = '', reviser = '' }) {
+  const composers = current.composers.length ? null : composersOf(catalog, current.title);
+  const key = current.key ? null : keyFromCifra(current.cifra);
+  const artist = current.performers.length ? '' : author;
+  const newTranscriber = correction || transcriber ? '' : saved;
+  const newReviser = correction && !reviser && saved !== transcriber ? saved : '';
+  const read = looksLikeVideoTitle(current.title) ? readVideoTitle(current.title, catalog) : null;
+  const title = read?.title && read.title !== current.title ? read.title : '';
+  return [
+    title && { field: 'title', value: title, why: 'sem o resto do título do vídeo', apply: () => ({ song: { title } }) },
+    // Um título com homônimos sugere cada obra; a pessoa escolhe a do vídeo (o "Usar todas" pula).
+    ...(composers ?? []).map((names) => ({
+      field: 'composers',
+      value: names.join(' e '),
+      why: composers.length > 1 ? 'uma das obras com esse nome' : 'pelo nome da música',
+      choice: composers.length > 1,
+      apply: () => ({ song: { composers: names } }),
+    })),
+    key && { field: 'key', value: key, why: 'pela cifra', apply: () => ({ song: { key } }) },
+    artist && { field: 'performers', value: artist, why: 'canal do vídeo', apply: () => ({ song: { performers: [{ name: artist }] } }) },
+    newTranscriber && { field: 'transcriber', value: newTranscriber, why: 'o último nome usado aqui', apply: () => ({ transcriber: newTranscriber }) },
+    newReviser && { field: 'reviser', value: newReviser, why: 'o último nome usado aqui', apply: () => ({ reviser: newReviser }) },
+  ].filter(Boolean);
 }
