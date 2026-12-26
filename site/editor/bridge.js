@@ -87,6 +87,8 @@ export class Bridge {
       this.jobs.delete(data.id);
     } else if (data.type === 'progress') {
       this.jobs.get(data.id)?.onProgress(data.heard);
+    } else if (data.type === 'wavePart') {
+      this.jobs.get(data.id)?.onWavePart?.(data.wave);
     } else if (data.type === 'beats') {
       const job = this.jobs.get(data.id);
       this.jobs.delete(data.id);
@@ -105,12 +107,13 @@ export class Bridge {
   }
 
   /**
-   * Ouve o trecho e devolve os tempos (e a onda); com `waveOnly`, só a onda ({ wave }). Chamar dentro
-   * de um clique (o gesto que libera o som).
+   * Ouve o trecho e devolve os tempos (e a onda); com `waveOnly`, só a onda ({ wave }), e
+   * `onWavePart(wave)` recebe as fatias novas enquanto ouve. Chamar dentro de um clique (o gesto que
+   * libera o som).
    */
-  listen(from, to, onProgress = () => {}, { waveOnly = false } = {}) {
+  listen(from, to, onProgress = () => {}, { waveOnly = false, onWavePart = null } = {}) {
     const id = `escuta-${++this.next}`;
-    const promise = new Promise((resolve, reject) => this.jobs.set(id, { resolve, reject, onProgress }));
+    const promise = new Promise((resolve, reject) => this.jobs.set(id, { resolve, reject, onProgress, onWavePart }));
     this.send({ type: 'listen', id, from, to, ...(waveOnly && { waveOnly: true }) });
     return { id, promise };
   }

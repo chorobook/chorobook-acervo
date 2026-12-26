@@ -1157,6 +1157,24 @@ input:focus-visible,
   display: none;
 }
 
+/* Num vídeo novo, ouvir o vídeo é a ação principal de Trechos: um quadro em volta, com o botão cheio */
+.vwave-row--lead {
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.vwave-row--lead #vwave-note {
+  color: var(--text);
+  font-size: 14px;
+}
+
+/* O player parado enquanto a extensão ouve a onda (inert, no editor.js) */
+.dock--waiting {
+  opacity: 0.55;
+}
+
 .vtrack__ruler {
   position: absolute;
   left: 0;

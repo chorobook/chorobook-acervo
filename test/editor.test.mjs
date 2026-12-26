@@ -87,8 +87,11 @@ test('ponte: a escuta só da onda, nas versões que sabem (protocolo 3)', async 
   assert.equal(bridge.canWave, false);
   reply({ type: 'ready', protocol: 3, videoId: 'z6nA_gmZcSM' });
   assert.equal(bridge.canWave, true);
-  const { id, promise } = bridge.listen(0, 300, () => {}, { waveOnly: true });
+  const parts = [];
+  const { id, promise } = bridge.listen(0, 300, () => {}, { waveOnly: true, onWavePart: (part) => parts.push(part) });
   assert.deepEqual(frame.sent.at(-1).message, { target: 'chorobook-bridge', type: 'listen', id, from: 0, to: 300, waveOnly: true });
+  reply({ type: 'wavePart', id, wave: { start: 0, perSecond: 50, peaks: 'AQ==' } });
+  assert.deepEqual(parts, [{ start: 0, perSecond: 50, peaks: 'AQ==' }]);
   reply({ type: 'wave', id, wave: { start: 0, perSecond: 200, peaks: 'AA==' } });
   assert.deepEqual(await promise, { wave: { start: 0, perSecond: 200, peaks: 'AA==' } });
 });
