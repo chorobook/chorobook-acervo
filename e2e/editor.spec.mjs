@@ -72,6 +72,11 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
   await expect.poll(async () => JSON.stringify((await draft(page)).songs[0].timing.beats)).not.toBe(before);
   await page.keyboard.press('Control+z');
   await expect.poll(async () => JSON.stringify((await draft(page)).songs[0].timing.beats)).toBe(before);
+  // Selecionar um compasso e digitar um número abre o andamento dele com o número.
+  await page.locator('#grid-area .cell[data-index="3"]').click();
+  await page.keyboard.type('6');
+  await expect(page.locator('.cell-edit__input')).toHaveValue('6');
+  await page.keyboard.press('Escape');
   await page.click('#conclude');
   await expect.poll(async () => (await draft(page)).songs[0].completed).toContain('tempo');
   await expect(page.locator('.steps-bar [aria-label="Cifras"]')).toBeEnabled();
@@ -131,6 +136,28 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await expect(page.locator('#c-part-bar')).toBeVisible();
   await expect(page.locator('#c-grid .cby-row__label--picked')).toHaveText('B');
   await page.keyboard.press('Escape');
+  // Como numa planilha: selecionar e digitar escreve no compasso, no lugar do que havia.
+  await page.locator('#c-grid .cby-cell[data-measures="8"]').click();
+  await page.keyboard.type('G7');
+  await expect(page.locator('.mfield')).toHaveValue('G7');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => c.measure === 8).map((c) => c.name).join(' ')).toBe('G7');
+  // As setas andam: → vai ao 10; na grade, ↓ vai à linha de baixo (o 15, na mesma coluna).
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#c-sel-title')).toHaveText('Compasso 10');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#c-sel-title')).toHaveText('Compasso 15');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(page.locator('#c-sel-title')).toHaveText('Compassos 14 a 15');
+  // Com um compasso selecionado, o teclado de símbolos fica à vista: uma tecla já começa a escrever.
+  await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
+  await expect(page.locator('.chordpad')).toBeVisible();
+  await page.locator('.chordpad__key', { hasText: 'N.C.' }).click();
+  await expect(page.locator('.mfield')).toHaveValue('N.C.');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => c.measure === 19).map((c) => c.name).join(' ')).toBe('N.C.');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.chordpad')).toBeHidden();
   // O olho esconde a grade, e a linear (a última à vista) não se esconde.
   await page.click('#c-view [data-view="grid"]');
   await expect(page.locator('#c-grid')).toBeHidden();

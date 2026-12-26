@@ -2010,6 +2010,11 @@ document.addEventListener('keydown', (event) => {
     toggleMute();
     return;
   }
+  // Com compassos selecionados, as setas andam com a seleção (selectionkeys.js); sem, ficam com o player.
+  if (event.key.startsWith('Arrow') && !inVideo() && !document.querySelector('dialog[open]')) {
+    const actions = panels.current === 'tempo' ? tempoKeys(event) : panels.current === 'cifras' ? cifraKeys(event) : null;
+    if (actions?.selection && selectionKey(event, actions)) return;
+  }
   // Shift+← e Shift+→: a agulha anda um passo pequeno, que acompanha o zoom da grade de tempo.
   const fine = (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
   if (fine && !event.target.closest?.('input, textarea, [role="slider"]') && !document.querySelector('dialog[open]') && song()?.timing) {
@@ -2055,6 +2060,10 @@ function tempoKeys() {
       else deleteSelection();
     },
     edit: (index) => tempoGrid.startEdit(index),
+    // Digitar um número com um compasso selecionado já escreve o andamento dele.
+    typeable: (key) => /^\d$/.test(key),
+    type: (index, key) => tempoGrid.startEdit(index, key),
+    moveX: (delta, extend) => tempoGrid.picker.step(delta, extend),
     lock: toggleLock,
   };
 }
@@ -2065,6 +2074,8 @@ function cifraKeys(event) {
   if (cview.view.mode === 'reading') return readingKeys();
   // Enter num compasso da faixa já é tratado por ela.
   const onBar = event.target instanceof Element && event.target.closest('.cby-m');
+  // O campo abre na visão em foco (a grade ou a linear); fora delas, na que estiver à vista.
+  const where = event.target.closest?.('#c-grid') ? 'grid' : event.target.closest?.('#chord-strip') ? 'played' : null;
   return {
     selection: cview.sel,
     clearable: cview.part !== null,
@@ -2072,12 +2083,22 @@ function cifraKeys(event) {
     removable: cview.part !== null,
     clear: clearCifraSelection,
     remove: cview.sel ? clearCifraMeasures : removeSelectedPart,
-    edit: onBar ? null : (index) => startEditing(index),
+    edit: onBar && event.key === 'Enter' ? null : (index) => startEditing(index, null, where),
+    // Digitar com um compasso selecionado já escreve nele, no lugar do que havia (como numa planilha).
+    typeable: (key) => key !== ' ',
+    type: (index, key) => startEditing(index, null, where, key),
+    moveX: (delta, extend) => cifraPicker().step(delta, extend),
+    moveY: (dir, extend) => {
+      if (cifraPicker() === measureGrid.picker) measureGrid.picker.moveTo(measureGrid.neighbor(measureGrid.picker.cursorIndex(), dir), extend);
+    },
     copy: () => copySelection(),
     cut: () => copySelection(true),
     paste: pasteSelection,
   };
 }
+
+/** O seletor das setas nas Cifras: o da grade, se ela está à vista (↑ e ↓ trocam de linha), ou o da linear. */
+const cifraPicker = () => (cview.view.grid && !ui.cGrid.hidden ? measureGrid.picker : chordStrip.picker);
 
 // ---------------------------------------------------------------------------
 // Painel 2: os compassos selecionados
@@ -2417,6 +2438,7 @@ function renderCifraBars() {
   const { cifra } = song();
   // Sem cifra começada, a faixa só tem os compassos: a seleção diz onde a importação começa.
   if (!cifra) {
+    measureField.pad.hide();
     if (tempoDone()) {
       chordStrip.select(cview.sel);
       renderImporter();
@@ -2429,6 +2451,7 @@ function renderCifraBars() {
   measureGrid.selectPart(cview.part);
   const sel = cview.sel;
   measureGrid.show(sel ? Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k) : null);
+  renderPad();
   renderPartBar(partsOf(cifra, count), count);
   renderCifraSelection(cifra, beatsOf);
   ui.cNote.textContent = cview.note;
@@ -2531,13 +2554,15 @@ function pickPart(start) {
 
 /**
  * Abre o campo de escrever o compasso sobre a célula dele, na linear ou na grade (`where`; sem ele, a
- * que estiver à vista), com o cursor no acorde do tempo `beat`. Tab grava e segue para o vizinho.
+ * que estiver à vista), com o cursor no acorde do tempo `beat`; com `typed` (o que foi digitado com o
+ * compasso selecionado), o campo começa com ele, no lugar do que havia. Tab grava e segue para o vizinho.
  */
-function startEditing(measure, beat = null, where = null) {
+function startEditing(measure, beat = null, where = null, typed = null) {
   if (cifraDone() || !song().cifra) return;
   const { beatsOf, count } = cifraGrid();
   if (measure < 0 || measure >= count) return;
   const view = where ?? (cview.view.played ? 'played' : 'grid');
+  if (view === 'grid' ? ui.cGrid.hidden : ui.cStrip.hidden) return;
   Object.assign(cview, { sel: { from: measure, to: measure }, part: null, note: '' });
   renderCifraBars();
   const cell = view === 'grid' ? measureGrid.cellOf(measure) : chordStrip.cellOf(measure);
@@ -2546,13 +2571,39 @@ function startEditing(measure, beat = null, where = null) {
   measureField.open({
     cell,
     container: view === 'grid' ? ui.cGrid : cell.parentElement,
-    anchor: view === 'grid' ? ui.cGrid : ui.cStrip,
-    text,
-    caret: beat === null ? null : wordRange(text, beat, beatsOf[measure]),
+    anchor: padAnchor(),
+    text: typed ?? text,
+    caret: typed !== null ? [typed.length, typed.length] : beat === null ? null : wordRange(text, beat, beatsOf[measure]),
     label: `Acordes do compasso ${measure + 1}`,
     onClose: (value, step) => {
       if (value !== null && value.trim() !== text.trim()) writeMeasure(measure, value);
       if (step) startEditing(measure + step, null, view);
+    },
+  });
+}
+
+/** O teclado de símbolos fica embaixo da última visão à vista (a grade ou a linear), sem pular de lugar. */
+const padAnchor = () => (cview.view.grid && !ui.cGrid.hidden ? ui.cGrid : ui.cStrip);
+
+/**
+ * Com um compasso selecionado (editando as cifras), o teclado fica à vista: uma tecla abre o campo do
+ * compasso, vazio, e escreve nele (↶ desfaz a última mudança, ⌫ só vale no campo).
+ */
+function renderPad() {
+  const pad = measureField.pad;
+  const editing = !!song()?.cifra && !cifraDone() && cview.view.mode === 'edit' && cview.sel !== null;
+  if (!editing) {
+    pad.hide();
+    return;
+  }
+  pad.idle({
+    anchor: padAnchor(),
+    onPress: (key) => {
+      if (key.add === 'undo') undo();
+      else if (key.add !== 'back' && cview.sel) {
+        startEditing(cview.sel.from, null, null, '');
+        pad.press(key);
+      }
     },
   });
 }

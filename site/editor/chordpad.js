@@ -76,6 +76,23 @@ export class ChordPad {
     return button;
   }
 
+  /**
+   * Sem campo aberto, o teclado à vista depois de `anchor` (com um compasso selecionado): uma tecla
+   * chama onPress(tecla), e o editor abre o campo e faz a tecla valer nele.
+   */
+  idle({ anchor, onPress }) {
+    this.idleOptions = { anchor, onPress };
+    if (this.input) return;
+    anchor.after(this.root);
+    this.root.hidden = false;
+  }
+
+  /** Sem seleção: o teclado some (fica só com um campo aberto). */
+  hide() {
+    this.idleOptions = null;
+    if (!this.input) this.root.hidden = true;
+  }
+
   /** Mostra o teclado para `input`, logo depois de `anchor`. */
   attach(input, { anchor }) {
     if (this.input) this.detach();
@@ -89,7 +106,9 @@ export class ChordPad {
     if (!this.input) return;
     this.input.removeEventListener('blur', this.onBlur);
     this.input = null;
-    this.root.hidden = true;
+    // Com a seleção ainda lá, o teclado continua à vista.
+    if (this.idleOptions) this.idleOptions.anchor.after(this.root);
+    else this.root.hidden = true;
   }
 
   /** O cursor está no começo de um acorde (depois de espaço, do "/" do baixo ou no começo do campo). */
@@ -104,7 +123,10 @@ export class ChordPad {
 
   press(key) {
     const input = this.input;
-    if (!input) return;
+    if (!input) {
+      this.idleOptions?.onPress(key);
+      return;
+    }
     input.focus();
     if (key.add === 'undo') document.execCommand('undo');
     else if (key.add === 'back') document.execCommand('delete');

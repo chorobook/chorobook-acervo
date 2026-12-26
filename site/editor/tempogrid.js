@@ -229,6 +229,7 @@ export class TempoGrid {
     this.picker = new MeasureSelect(this.cells, {
       indexOf: cellIndex,
       indexAt: (event) => this.measureAt(event.clientX),
+      count: () => this.measures.length,
       onSelect: (from, to) => this.onSelect(from, to),
       onPick: (index) => {
         const measure = this.measures.find((m) => m.index === index);
@@ -267,8 +268,11 @@ export class TempoGrid {
 
   // --- o andamento escrito na célula
 
-  /** Abre o andamento do compasso para escrever (nada com o tempo concluído ou num compasso livre). */
-  startEdit(index) {
+  /**
+   * Abre o andamento do compasso para escrever (nada com o tempo concluído ou num compasso livre);
+   * `typed`: o que foi digitado com o compasso selecionado, no lugar do andamento.
+   */
+  startEdit(index, typed = null) {
     const measure = this.measures.find((m) => m.index === index);
     if (this.data?.locked || !measure || measure.free) return;
     if (this.data.locks.includes(index)) {
@@ -276,6 +280,7 @@ export class TempoGrid {
       return;
     }
     this.editing = index;
+    this.typed = typed;
     this.drawEditor();
   }
 
@@ -296,7 +301,8 @@ export class TempoGrid {
 
   /** O campo sobre a célula, refeito depois de cada desenho enquanto estiver aberto. */
   drawEditor() {
-    const typed = this.editor?.dataset.index === String(this.editing) ? this.editor.querySelector('input').value : null;
+    const typed = this.editor?.dataset.index === String(this.editing) ? this.editor.querySelector('input').value : this.typed ?? null;
+    this.typed = null;
     this.editor?.remove();
     this.editor = null;
     this.unmarkEditing();
@@ -323,6 +329,7 @@ export class TempoGrid {
     this.editor = box;
     input.focus();
     if (typed === null) input.select();
+    else input.setSelectionRange(input.value.length, input.value.length);
     return stepper;
   }
 

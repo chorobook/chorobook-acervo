@@ -66,10 +66,11 @@ export class ChordStrip {
       const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('.cby-m__slot');
       return slot ? Number(slot.dataset.beat) : null;
     };
-    // A seleção: os mesmos gestos das células do Tempo (measureselect.js), com as alças do contorno.
+    // A seleção: os mesmos gestos das células do Tempo e da grade (measureselect.js).
     this.picker = new MeasureSelect(this.measureRow, {
       indexOf,
       indexAt: (event) => this.strip.indexAtX(event.clientX),
+      count: () => this.strip.shown.length,
       onSelect: (from, to) => this.callbacks.onSelect(from, to),
       onPick: (index) => {
         // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).
