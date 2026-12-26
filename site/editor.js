@@ -127,6 +127,8 @@ const ui = {
   vwaveNote: byId('vwave-note'),
   listenWave: byId('listen-wave'),
   suggestSongs: byId('suggest-songs'),
+  cancelWave: byId('cancel-wave'),
+  dock: document.querySelector('.dock'),
   send: byId('send'),
   wide: byId('wide'),
   preview: byId('preview'),
@@ -308,7 +310,8 @@ const videoTrack = new VideoTrack(byId('video-track'), {
   onRange: (range) => setRange(range),
   onCreate: (range) => addSong(range),
   onSelect: (index) => selectSong(index),
-  onSeek: (time) => player.seek(time),
+  // Ouvindo a onda, levar a agulha atrapalharia a escuta.
+  onSeek: (time) => !listeningWave() && player.seek(time),
   onRename: (index, title) => updateSong({ title }, '', index),
 }, byId('vtrack-head'));
 const tempoGrid = new TempoGrid(byId('tempo-grid'), {
@@ -451,8 +454,19 @@ const view = { loop: null, loopOn: false, showBeats: true, rate: 1, resumedAt: n
 const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [] };
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
 const rview = { tried: false };
-/** Escuta em andamento: { id, index, selection } (a música e, ao recalcular, os compassos que recebem os tempos). */
+/**
+ * Escuta em andamento: { id, index, selection, waveOnly } (a música e, ao recalcular, os compassos que
+ * recebem os tempos; `waveOnly`: o vídeo inteiro, só a onda).
+ */
 let job = null;
+/**
+ * Calculando os tempos: a tela fica presa na janela de processando. Ouvindo só a onda, não: dá para
+ * marcar as músicas enquanto ela chega (só o que mexe no vídeo espera, listeningWave).
+ */
+const computing = () => job !== null && !job.waveOnly;
+const listeningWave = () => job?.waveOnly === true;
+/** As partes da onda do vídeo que já chegaram, enquanto ela é ouvida (decodeWave). */
+let liveWave = [];
 /** Cancelar pedido antes de a escuta começar (enquanto o vídeo se prepara). */
 let cancelRequested = false;
 const busy = new Busy(byId('busy'), {
@@ -907,7 +921,7 @@ function songTab(item, index) {
   tab.className = 'tab';
   tab.setAttribute('aria-pressed', String(index === doc.current));
   tab.title = `${nameOf(index)}: ${spanText(item)}`;
-  tab.disabled = job !== null && index !== doc.current;
+  tab.disabled = computing() && index !== doc.current;
   if (songReady(item)) {
     const done = document.createElement('span');
     done.className = 'tab__done';
@@ -924,7 +938,7 @@ function songTab(item, index) {
 function renderTop() {
   ui.tabs.replaceChildren(...doc.songs.map(songTab));
   const room = newSongRange(doc.songs, videoDuration()) !== null;
-  ui.addSong.disabled = job !== null || !room || rangesDone();
+  ui.addSong.disabled = computing() || !room || rangesDone();
   ui.addSong.title = rangesDone() ? 'Reabra os trechos para marcar outra música' : 'Adicionar música: no espaço livre depois da última ou no maior que sobrar';
   ui.addSong.title = room
     ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
@@ -976,7 +990,7 @@ function renderSong() {
     songs: doc.songs.map((item, i) => ({ range: item.range, label: nameOf(i), title: item.title })),
     current: doc.current,
     locked: rangesDone(),
-    waves: [videoWave(), ...doc.songs.map(waveOf)].filter(Boolean),
+    waves: [videoWave(), ...liveWave, ...doc.songs.map(waveOf)].filter(Boolean),
   });
   renderVideoWave();
   ui.vtrackHint.textContent = rangesDone()
@@ -1014,7 +1028,7 @@ function renderSong() {
   ui.importButton.disabled = job !== null || frozen;
   ui.noAcervo.hidden = acervoEntry !== null;
   ui.removeSong.hidden = doc.songs.length < 2;
-  ui.removeSong.disabled = job !== null || frozen;
+  ui.removeSong.disabled = computing() || frozen;
   ui.tFrozen.hidden = !frozen;
   ui.tConcludeRow.hidden = frozen;
   ui.tConclude.disabled = job !== null || !doc.songs.every((item) => item.timing);
@@ -1413,11 +1427,14 @@ ui.to.addEventListener('change', onRangeInput);
 async function listenTo(span, index, say, selection = undefined, { waveOnly = false } = {}) {
   cancelRequested = false;
   const what = selection ? `${measuresText(selection.from, selection.to)} de ${nameOf(index)}` : nameOf(index);
-  busy.show(waveOnly ? 'Ouvindo o vídeo inteiro, só para a onda' : selection ? `Ouvindo de novo: ${what}` : `Calculando ${what}`);
+  // Só a onda: sem a janela de processando (dá para marcar as músicas enquanto ela chega).
+  const modal = !waveOnly;
+  if (modal) busy.show(selection ? `Ouvindo de novo: ${what}` : `Calculando ${what}`);
   const tell = (text) => {
-    busy.say(text);
+    if (modal) busy.say(text);
     say(text);
   };
+  const progress = (value) => modal && busy.progress(value);
   try {
     tell('Preparando o vídeo…');
     // O clique libera o som; o player precisa ter tocado no trecho para a extensão ouvir.
@@ -1430,12 +1447,16 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
       say('O vídeo não tocou no começo do trecho. Dê play nele uma vez e tente de novo.');
       return null;
     }
+    const onWavePart = (part) => {
+      liveWave = [...liveWave, decodeWave(part)];
+      renderSong();
+    };
     const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
-      busy.progress(heard < 1 ? heard : null);
+      progress(heard < 1 ? heard : null);
       tell(heard < 1 ? `Ouvindo: ${Math.round(heard * 100)}% (${formatClock(span.from + heard * (span.to - span.from))} de ${formatClock(span.to)})` : waveOnly ? 'Desenhando a onda…' : 'Calculando os tempos…');
-    }, { waveOnly });
-    job = { id, index, selection };
-    busy.progress(0);
+    }, { waveOnly, onWavePart });
+    job = { id, index, selection, waveOnly };
+    progress(0);
     tell('Ouvindo…');
     render();
     return await promise;
@@ -1444,7 +1465,8 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
     return null;
   } finally {
     job = null;
-    busy.hide();
+    liveWave = [];
+    if (modal) busy.hide();
     render();
   }
 }
@@ -1463,9 +1485,19 @@ async function soundAccepted() {
   return ok;
 }
 
+/**
+ * O Calcular vai até este tanto por música (s): mais que isso pesa no rascunho e no acervo (a onda e o
+ * que o modelo ouviu crescem com a duração). A onda do vídeo inteiro (Ouvir o vídeo) não tem limite.
+ */
+const MAX_COMPUTE_SECONDS = 15 * 60;
+
 ui.compute.addEventListener('click', async () => {
   const index = doc.current;
   const { range, timing, timeSignature } = song();
+  if (range && range.to - range.from > MAX_COMPUTE_SECONDS) {
+    ui.result.textContent = `O trecho tem ${formatClock(range.to - range.from)}: o Calcular vai até ${MAX_COMPUTE_SECONDS / 60} minutos por música, para não pesar no rascunho nem no acervo. Encurte o trecho na faixa (um show inteiro vira uma música por trecho).`;
+    return;
+  }
   const unlocks = song().locks.length > 0 ? ' Os cadeados dos compassos saem.' : '';
   if (!(await soundAccepted())) return;
   if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular de novo'))) return;
@@ -1501,21 +1533,45 @@ const sameAsSongs = (ranges) =>
     return mine && Math.abs(mine.from - range.from) < 0.5 && Math.abs(mine.to - range.to) < 0.5;
   });
 
-/** A linha embaixo da faixa: ouvir o vídeo (sem onda ainda) ou usar as músicas sugeridas. */
+/**
+ * A linha embaixo da faixa: ouvir o vídeo (sem onda ainda), o andamento da escuta (com Cancelar) ou
+ * usar as músicas sugeridas. Num vídeo novo (a música ainda é o vídeo todo), ouvir é a ação principal.
+ */
 function renderVideoWave() {
+  // O player fica parado enquanto a extensão ouve a onda: mexer no vídeo atrapalharia a escuta.
+  ui.dock.inert = listeningWave();
+  ui.dock.classList.toggle('dock--waiting', listeningWave());
+  ui.cancelWave.hidden = !listeningWave();
+  if (listeningWave()) {
+    ui.vwaveRow.hidden = false;
+    ui.vwaveRow.classList.remove('vwave-row--lead');
+    ui.listenWave.hidden = true;
+    ui.suggestSongs.hidden = true;
+    return;
+  }
   const open = !rangesDone() && !job && videoDuration() > 0;
   // Só falta a onda se alguma música ainda não tem a sua (calculada ou publicada).
   const canListen = open && !doc.videoWave && doc.songs.some((item) => !waveOf(item));
   const ranges = open && doc.videoWave && doc.songs.every((item) => !item.timing) ? suggestions() : [];
   const offer = ranges.length > 0 && !sameAsSongs(ranges);
+  // Um vídeo novo: a música que o editor estica pelo vídeo todo ao abrir (onPlayerChange), sem tempos.
+  const [first] = doc.songs;
+  const whole = !first.range || (first.range.from === 0 && Math.abs(first.range.to - videoDuration()) < 0.5);
+  const fresh = canListen && doc.songs.length === 1 && !first.timing && whole;
   ui.vwaveRow.hidden = !canListen && !offer;
+  ui.vwaveRow.classList.toggle('vwave-row--lead', fresh && bridge.canWave);
   ui.listenWave.hidden = !canListen;
   ui.listenWave.disabled = !bridge.canWave;
+  ui.listenWave.classList.toggle('btn--primary', fresh);
+  ui.listenWave.classList.toggle('btn--small', !fresh);
   ui.suggestSongs.hidden = !offer;
   if (canListen) {
-    ui.vwaveNote.textContent = bridge.canWave
-      ? `Para ver onde estão as músicas antes de marcar, ouça o vídeo inteiro (uns ${formatClock(videoDuration() / 2)}, acelerado e sem som).`
-      : 'Para ver a onda do vídeo inteiro antes de marcar, atualize a extensão do ChoroBook.';
+    const wait = formatClock(videoDuration() / 2);
+    ui.vwaveNote.textContent = !bridge.canWave
+      ? 'Para ver a onda do vídeo inteiro antes de marcar, atualize a extensão do ChoroBook.'
+      : fresh
+        ? `Comece ouvindo o vídeo inteiro: a onda mostra onde estão as músicas. Leva uns ${wait} (metade da duração, acelerado e sem som), e dá para ir marcando enquanto ela aparece.`
+        : `Para ver onde estão as outras músicas, ouça o vídeo inteiro (uns ${wait}, acelerado e sem som).`;
   } else if (offer) {
     ui.vwaveNote.textContent = `Pelos silêncios, a onda sugere ${ranges.length === 1 ? '1 música' : `${ranges.length} músicas`}: ${ranges.map((r) => `${formatClock(r.from)}–${formatClock(r.to)}`).join(', ')}.`;
   }
@@ -1525,11 +1581,16 @@ ui.listenWave.addEventListener('click', async () => {
   if (!(await soundAccepted())) return;
   const duration = videoDuration();
   const result = await listenTo({ from: 0, to: duration }, doc.current, (text) => {
-    ui.vwaveNote.textContent = text;
+    ui.vwaveNote.textContent = /^Ouvindo: /.test(text) ? `${text}. Pode ir marcando as músicas na faixa.` : text;
   }, undefined, { waveOnly: true });
   if (!result?.wave) return;
   doc = { ...doc, videoWave: encodeWave(lightWave(decodeWave(result.wave))) };
   save('Vídeo ouvido: a onda aparece na faixa.');
+});
+
+ui.cancelWave.addEventListener('click', () => {
+  cancelRequested = true;
+  if (job) bridge.cancel(job.id);
 });
 
 ui.suggestSongs.addEventListener('click', () => {
@@ -1625,6 +1686,8 @@ const isTyping = (target) => target instanceof HTMLInputElement || target instan
 
 document.addEventListener('keydown', (event) => {
   if (isTyping(event.target) || !doc || menu.open || busy.open) return;
+  // Ouvindo a onda, os atalhos que tocam ou pulam o vídeo esperam (marcar e desfazer, não).
+  if (listeningWave() && (event.code === 'Space' || ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) && !event.ctrlKey && !event.metaKey) return;
   // Espaço: play e pausa em qualquer lugar (num botão em foco também, no lugar de apertá-lo).
   if (event.code === 'Space' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]')) {
     event.preventDefault();
