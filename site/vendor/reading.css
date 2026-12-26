@@ -101,16 +101,9 @@
   color: inherit;
 }
 
-/* Breque: a pausa (todos param); ocupa só o lugar de um sinal. */
+/* Breque: a pausa (todos param), com o símbolo pela duração (rests.ts); ocupa o lugar do tempo dela. */
 .cby-reading .cby-chord.cby-chord--rest {
   font: 400 1.6em/1 'Segoe UI Symbol', 'Noto Music', 'Noto Sans Symbols 2', serif;
-}
-
-/* Os tempos em silêncio pelo breque, riscados na faixa e na grade. */
-.cby-m__slot--silent,
-.cby-cell__chord--silent {
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--cby-text) 9%, transparent) 0 4px, transparent 4px 9px);
-  border-radius: 3px;
 }
 
 /* A cor de cada parte */

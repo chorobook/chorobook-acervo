@@ -906,9 +906,36 @@ function spanName(span) {
   return span.occurrence > 1 ? `${span.label} (${span.occurrence}ª)` : span.label;
 }
 
+// src/reading/rests.ts
+var RESTS = [
+  [1, "𝄻"],
+  [1 / 2, "𝄼"],
+  [1 / 4, "𝄽"],
+  [1 / 8, "𝄾"],
+  [1 / 16, "𝄿"]
+];
+var EPSILON = 1e-6;
+function restText(beats, unit, wholeMeasure = false) {
+  if (wholeMeasure) return RESTS[0][1];
+  let left = beats / unit;
+  const dotted = RESTS.find(([value]) => Math.abs(left - value * 1.5) < EPSILON);
+  if (dotted) return `${dotted[1]}.`;
+  let text2 = "";
+  for (const [value, symbol] of RESTS) {
+    while (left >= value - EPSILON) {
+      text2 += symbol;
+      left -= value;
+    }
+  }
+  return text2 || RESTS.at(-1)[1];
+}
+
 // src/reading/lines.ts
+var unitOf = (meter) => {
+  const unit = Number(meter.split("/")[1]);
+  return Number.isInteger(unit) && unit > 0 ? unit : 4;
+};
 var BREQUE = "breque";
-var silentAt = (bar, beat) => bar.silent.some(({ from, to }) => beat >= from && beat < to);
 var sameMarks = (a, b) => a.length === b.length && a.every((x, k) => x.beat === b[k].beat && x.name === b[k].name);
 function readingLines(song, { byPart = true } = {}) {
   const grid = gridOf(song);
@@ -970,7 +997,7 @@ function readingLines(song, { byPart = true } = {}) {
       marks: here,
       barline: m === count - 1 ? "final" : changesAfter(m) ? "double" : null,
       repeat: !first && here.length > 0 && beats === beatsInMeasure(m - 1, grid) && sameMarks(here, marksOf(m - 1)),
-      silent: silentOf.get(m) ?? []
+      rests: (silentOf.get(m) ?? []).map(({ from, to }) => ({ beat: from, text: restText(to - from, unitOf(meterAt(song, m)), from === 0 && to === beats) }))
     });
   }
   return lines.map(({ key: _key, ...line }) => line);
@@ -1090,6 +1117,11 @@ function chordParts(name) {
     quality: quality.replace(/b(?=\d)/g, "♭").replace(/#(?=\d)/g, "♯"),
     bass: bassRoot ? `${bassRoot}${musical(bassAccidental ?? "")}` : ""
   };
+}
+function restNode(text2, className = "") {
+  const node2 = el("span", `cby-chord cby-chord--rest ${className}`.trim(), text2);
+  node2.setAttribute("aria-label", "breque (pausa)");
+  return node2;
 }
 function chordNode(name, className = "") {
   const parts = chordParts(name);
@@ -1238,18 +1270,19 @@ function barNode(bar) {
   if (bar.meter) signature(bar.meter, "cby-cell__meter", cell);
   const body = el("span", "cby-cell__body", void 0, cell);
   el("strong", "cby-cell__ending", bar.endingStart ? `${bar.ending}.` : "", body);
-  const chords = el("span", bar.chords ? "cby-cell__chords" : "cby-cell__chords cby-cell__chords--empty", bar.chords ? "" : "·", body);
+  const filled = bar.chords !== "" || bar.rests.length > 0;
+  const chords = el("span", filled ? "cby-cell__chords" : "cby-cell__chords cby-cell__chords--empty", filled ? "" : "·", body);
   if (bar.repeat) {
     chords.classList.add("cby-cell__chords--repeat");
     chords.textContent = "%";
   } else {
-    const slots = bar.chords ? slotsOf(bar.beats, bar.marks) : [];
+    const slots = filled ? slotsOf(bar.beats, bar.marks) : [];
     const named = slots.filter((slot) => slot.name).length;
     const columns = named > 2 && slots.length > 4 ? Math.ceil(slots.length / 2) : slots.length;
     slots.forEach((slot, k) => {
       const { name, beat } = slot;
-      const node2 = name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
-      if (silentAt(bar, beat)) node2.classList.add("cby-cell__chord--silent");
+      const rest = bar.rests.find((r) => r.beat === beat);
+      const node2 = rest && (name === BREQUE || !name) ? restNode(rest.text, "cby-cell__chord") : name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
       if (beatLineBefore(slots, k, columns)) node2.classList.add("cby-cell__chord--beat");
       chords.append(node2);
     });
@@ -1430,7 +1463,7 @@ var ReadingStrip = class {
       if (bar.meter) signature(bar.meter, "cby-m__sig", body);
       const row = el("span", "cby-m__slots", void 0, body);
       if (bar.bpm) el("span", "cby-m__bpm", `♩ ${bar.bpm}`, row);
-      if (!bar.chords) {
+      if (!bar.chords && bar.rests.length === 0) {
         const node2 = el("span", "cby-m__slot cby-m__slot--empty", void 0, row);
         el("span", "cby-m__chord", "·", node2);
         this.slotNodes.push([node2]);
@@ -1448,7 +1481,11 @@ var ReadingStrip = class {
         bar.slots.map((slot, k2) => {
           const node2 = slotNode(slot, slot.name && slot.name !== previous ? drawings.get(slot.name)?.node : void 0);
           if (slot.name) previous = slot.name;
-          if (silentAt(bar, slot.beat)) node2.classList.add("cby-m__slot--silent");
+          const rest = bar.rests.find((r) => r.beat === slot.beat);
+          if (rest && (slot.name === BREQUE || !slot.name)) {
+            node2.classList.remove("cby-m__slot--empty");
+            node2.replaceChildren(restNode(rest.text, "cby-m__chord"));
+          }
           if (beatLineBefore(bar.slots, k2, bar.slots.length)) node2.classList.add("cby-m__slot--beat");
           row.append(node2);
           return node2;
@@ -8018,7 +8055,6 @@ export {
   repairRange,
   setEnding,
   shiftAnalysis,
-  silentAt,
   slotsOf,
   songAt,
   songParts,

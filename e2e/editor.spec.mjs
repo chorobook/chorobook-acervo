@@ -288,7 +288,7 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await page.click('#c-view [data-view="grid"]');
 });
 
-test('Cifras: brk escreve o breque (a pausa, com o tempo riscado), % repete o compasso e o arquivo leva o breque em marks', async ({ page }) => {
+test('Cifras: brk escreve o breque (a pausa certa pela duração), % repete o compasso e o arquivo leva o breque em marks', async ({ page }) => {
   await withTempoAndCifra(page);
   await step(page, 'Cifras');
   const edit = async (measure, text) => {
@@ -301,10 +301,9 @@ test('Cifras: brk escreve o breque (a pausa, com o tempo riscado), % repete o co
   await edit(10, 'F brk');
   await edit(11, '%');
   await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => [10, 11].includes(c.measure)).map((c) => `${c.measure + 1}:${c.beat}:${c.name}`).join(' ')).toBe('11:0:F 11:1:breque 12:0:F 12:1:breque');
-  // A grade mostra o 12, igual ao 11, como %: a pausa aparece uma vez, com o tempo riscado.
+  // A grade mostra o 12, igual ao 11, como %: a pausa aparece uma vez, a de semínima (1 tempo em 2/4).
   const grid = page.locator('#c-grid');
-  await expect(grid.locator('[data-measures="10"] .cby-chord--rest')).toHaveCount(1);
-  await expect(grid.locator('[data-measures="10"] .cby-cell__chord--silent')).toHaveCount(1);
+  await expect(grid.locator('[data-measures="10"] .cby-chord--rest')).toHaveText('𝄽');
   await expect(grid.locator('[data-measures="11"]')).toContainText('%');
   // No arquivo, o breque sai dos acordes e vira marca.
   await page.click('#c-conclude');
