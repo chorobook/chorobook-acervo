@@ -4,6 +4,11 @@
 // aparece logo depois de `anchor`. As teclas não tiram o foco do campo, e o que elas escrevem entra no
 // desfazer do próprio campo (Ctrl+Z). Embaixo, a ajuda dos acordes mais complicados (`help`).
 //
+// Com compassos selecionados e nenhum campo aberto (idle), o teclado é também o lugar das ações da
+// seleção: quem chama entrega o cabeçalho (o que está selecionado, copiar, colar...) e as linhas dela
+// (as partes, as casas), que valem para a seleção e ficam inertes enquanto se escreve num campo. O
+// teclado fica preso embaixo da tela (CSS), à vista mesmo no fim de uma música longa.
+//
 // As linhas de Marca e de Duração ficam à vista, desativadas: mostram o que vem depois (fermata, segno,
 // coda e a partitura), sem a pessoa procurar.
 
@@ -30,7 +35,7 @@ const ROWS = [
     { text: '⌫', small: '⌫', add: 'back', title: 'Apaga' },
     { text: '↶', small: 'Ctrl Z', add: 'undo', title: 'Desfaz' },
   ]],
-  ['Marca · depois', ['𝄐 fermata', '𝄋 segno', '𝄌 coda', 'Fim', '1. 2. casa'].map((text) => ({ text, later: 'Depois: vai para as marcas, como o breque' }))],
+  ['Marca · depois', ['𝄐 fermata', '𝄋 segno', '𝄌 coda', 'Fim'].map((text) => ({ text, later: 'Depois: vai para as marcas, como o breque' }))],
   ['Duração · partitura', ['𝅝', '𝅗𝅥', '♩', '♪', '𝅘𝅥𝅯', '𝄽 pausa', '.'].map((text) => ({ text, later: 'Com a partitura: a duração de cada nota' }))],
 ];
 
@@ -43,10 +48,20 @@ export class ChordPad {
     this.root.setAttribute('aria-label', 'Teclado de símbolos');
     this.root.hidden = true;
     this.input = null;
-    this.root.replaceChildren(...ROWS.map(([label, keys]) => this.row(label, keys)));
+    // O cabeçalho e as linhas da seleção (idle) entram aqui: antes das teclas e depois dos símbolos.
+    this.head = document.createElement('div');
+    this.head.className = 'chordpad__head';
+    this.selRows = document.createElement('div');
+    this.selRows.className = 'chordpad__sel';
+    const rows = ROWS.map(([label, keys]) => this.row(label, keys));
+    const symbols = ROWS.findIndex(([label]) => label === 'Símbolo') + 1;
+    this.root.replaceChildren(this.head, ...rows.slice(0, symbols), this.selRows, ...rows.slice(symbols));
     if (help) this.root.append(help);
-    // Nada no teclado tira o foco do campo (nem abrir a ajuda): o campo fecharia.
-    this.root.addEventListener('mousedown', (event) => event.preventDefault());
+    // Nada no teclado tira o foco do campo (nem abrir a ajuda): o campo fecharia. Só os campos da
+    // seleção (o nome de outra parte) recebem o foco.
+    this.root.addEventListener('mousedown', (event) => {
+      if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+    });
     this.onBlur = () => this.detach();
   }
 
@@ -61,6 +76,7 @@ export class ChordPad {
   }
 
   key(key) {
+    if (key instanceof Element) return key;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = `chordpad__key ${key.cls ?? ''}`.trim();
@@ -71,32 +87,45 @@ export class ChordPad {
       button.append(small);
     }
     button.title = key.later ?? key.title ?? '';
-    button.disabled = Boolean(key.later);
-    button.addEventListener('click', () => this.press(key));
+    button.disabled = Boolean(key.later || key.disabled);
+    if (key.pressed !== undefined) button.setAttribute('aria-pressed', String(key.pressed));
+    button.addEventListener('click', () => (key.run ? key.run(button) : this.press(key)));
     return button;
   }
 
   /**
    * Sem campo aberto, o teclado à vista depois de `anchor` (com um compasso selecionado): uma tecla
-   * chama onPress(tecla), e o editor abre o campo e faz a tecla valer nele.
+   * chama onPress(tecla), e o editor abre o campo e faz a tecla valer nele. `head` (um elemento) vai no
+   * topo; `rows` ([rótulo, teclas]) são as ações da seleção: cada tecla com `run(botão)`, ou um elemento.
    */
-  idle({ anchor, onPress }) {
+  idle({ anchor, onPress, head = null, rows = [] }) {
     this.idleOptions = { anchor, onPress };
+    this.head.replaceChildren(...(head ? [head] : []));
+    this.selRows.replaceChildren(...rows.map(([label, keys]) => this.row(label, keys)));
     if (this.input) return;
     anchor.after(this.root);
     this.root.hidden = false;
   }
 
-  /** Sem seleção: o teclado some (fica só com um campo aberto). */
+  /** Sem seleção: o teclado some (fica só com um campo aberto) e leva as ações da seleção. */
   hide() {
     this.idleOptions = null;
+    this.head.replaceChildren();
+    this.selRows.replaceChildren();
     if (!this.input) this.root.hidden = true;
+  }
+
+  /** Escrevendo num campo, as ações da seleção não valem (ficam à vista, apagadas). */
+  typing(on) {
+    this.head.inert = on;
+    this.selRows.inert = on;
   }
 
   /** Mostra o teclado para `input`, logo depois de `anchor`. */
   attach(input, { anchor }) {
     if (this.input) this.detach();
     this.input = input;
+    this.typing(true);
     anchor.after(this.root);
     this.root.hidden = false;
     input.addEventListener('blur', this.onBlur);
@@ -106,6 +135,7 @@ export class ChordPad {
     if (!this.input) return;
     this.input.removeEventListener('blur', this.onBlur);
     this.input = null;
+    this.typing(false);
     // Com a seleção ainda lá, o teclado continua à vista.
     if (this.idleOptions) this.idleOptions.anchor.after(this.root);
     else this.root.hidden = true;

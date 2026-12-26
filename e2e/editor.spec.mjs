@@ -120,6 +120,8 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
     const box = await page.locator(`#c-grid .cby-cell[data-measures="${measure}"]`).boundingBox();
     return [box.x + box.width / 2, box.y + box.height / 2];
   };
+  // O teclado fica preso embaixo da tela: a grade sobe para o topo, à vista inteira.
+  await page.locator('#c-grid').evaluate((grid) => window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 60));
   await page.mouse.move(...(await center(3)));
   await page.mouse.down();
   await page.mouse.move(...(await center(5)), { steps: 4 });
@@ -156,6 +158,19 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await expect(page.locator('.mfield')).toHaveValue('N.C.');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => c.measure === 19).map((c) => c.name).join(' ')).toBe('N.C.');
+  // As ações da seleção ficam no próprio teclado: a casa e a parte (desfeitas em seguida).
+  await expect(page.locator('#c-sel-title')).toHaveText('Compasso 20');
+  await page.locator('.chordpad__key', { hasText: '1. casa' }).click();
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.endings.some((e) => e.measure === 19 && e.number === 1)).toBe(true);
+  await expect(page.locator('.chordpad__key', { hasText: '1. casa' })).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.chordpad__key', { hasText: 'Marcar parte' }).click();
+  await page.locator('.cmenu__item', { hasText: /^C$/ }).click();
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.parts.some((p) => p.label === 'C' && p.startMeasure === 19)).toBe(true);
+  await expect(page.locator('.chordpad')).toBeHidden();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.endings.length).toBe(0);
+  await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.chordpad')).toBeHidden();
   // O olho esconde a grade, e a linear (a última à vista) não se esconde.

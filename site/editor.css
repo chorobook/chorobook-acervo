@@ -3167,15 +3167,6 @@ input:focus-visible,
 }
 
 /* Os botões de marcar parte, cada um na cor da parte. */
-.choices .markbtn {
-  color: var(--part);
-  font-weight: 700;
-}
-
-.choices .markbtn:hover {
-  background: color-mix(in srgb, var(--part) 18%, transparent);
-}
-
 /* Fora do site publicado (devribbon.js): uma fita "DEV" na diagonal, no canto de cima à direita,
    como a de debug do Flutter. Não pega cliques. */
 .dev-ribbon {
@@ -3470,14 +3461,76 @@ input:focus-visible,
 }
 
 /* O teclado de símbolos (chordpad.js): aparece com o campo de escrever aberto */
+/* Preso embaixo da tela, logo acima do player (--dock-h, medido no editor.js): à vista mesmo no fim de
+   uma música longa, como o teclado do iReal */
 .chordpad {
-  display: grid;
-  gap: 6px;
+  position: sticky;
+  bottom: calc(var(--dock-h, 0px) + 24px);
+  z-index: 4;
+  /* As linhas uma ao lado da outra quando cabem: preso embaixo, o teclado toma pouca altura */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  align-items: center;
   margin: 8px 0;
   padding: 10px;
   border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--inset);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* O cabeçalho da seleção: o que está selecionado e as ações dele */
+.chordpad__head:empty,
+.chordpad__sel:empty {
+  display: none;
+}
+
+.chordpad__head,
+.chordpad > .chord-help {
+  flex-basis: 100%;
+}
+
+.chordpad__sel {
+  display: contents;
+}
+
+.chordpad__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+}
+
+.chordpad__actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Escrevendo num campo, as ações da seleção ficam à vista, apagadas */
+.chordpad [inert] {
+  opacity: 0.4;
+}
+
+.chordpad__key[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel));
+}
+
+.chordpad__other {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: 8px;
+}
+
+.chordpad__other .field {
+  width: 120px;
+  height: 36px;
 }
 
 .chordpad[hidden] {
@@ -3492,7 +3545,7 @@ input:focus-visible,
 }
 
 .chordpad__label {
-  width: 132px;
+  margin-right: 4px;
   color: var(--muted);
   font-size: 11.5px;
   letter-spacing: 0.5px;
@@ -3501,8 +3554,8 @@ input:focus-visible,
 
 .chordpad__key {
   position: relative;
-  min-width: 42px;
-  height: 38px;
+  min-width: 40px;
+  height: 36px;
   padding: 0 10px 8px;
   border: 1px solid var(--edge);
   border-radius: 7px;

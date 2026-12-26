@@ -295,6 +295,18 @@ export function pasteMeasures(cifra, clip, from, to, beatsOf) {
   return { ...cifra, chords: sortChords(chords), endings: sortByMeasure(endings), end };
 }
 
+/**
+ * A casa que os compassos `from` a `to` pedem: a que todos já têm (para tirar, `on`), ou a seguinte à
+ * última antes deles (depois da 1., a 2.; senão, a 1.).
+ */
+export function endingFor(cifra, from, to) {
+  const has = (number) => Array.from({ length: to - from + 1 }, (_, k) => from + k).every((m) => cifra.endings.some((e) => e.measure === m && e.number === number));
+  const on = [1, 2].find(has);
+  if (on) return { number: on, on: true };
+  const before = cifra.endings.filter((e) => e.measure < from).at(-1);
+  return { number: before?.number === 1 ? 2 : 1, on: false };
+}
+
 /** Casa 1. ou 2. nos compassos `from` a `to`; se todos já têm essa casa, ela sai. */
 export function withEnding(cifra, from, to, number) {
   const all = Array.from({ length: to - from + 1 }, (_, k) => from + k).every((m) => cifra.endings.some((e) => e.measure === m && e.number === number));

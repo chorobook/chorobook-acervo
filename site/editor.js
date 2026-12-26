@@ -25,6 +25,7 @@ import {
   removePart,
   textOfChords,
   withEnding,
+  endingFor,
   withMeasureText,
   wordRange,
   withoutMeasures,
@@ -67,7 +68,6 @@ import { Metronome } from './editor/metronome.js';
 import { Panels } from './editor/panels.js';
 import { embedUrl, Player } from './editor/player.js';
 import { PlayerBar } from './editor/playerbar.js';
-import { partClass } from './editor/partcolor.js';
 import {
   listenSpan,
   MAX_BPM,
@@ -257,16 +257,10 @@ const ui = {
   cSelTitle: byId('c-sel-title'),
   cSelChords: byId('c-sel-chords'),
   cSelClear: byId('c-sel-clear'),
-  cTools: byId('c-tools'),
-  cWrite: byId('c-write'),
-  cEnd1: byId('c-end1'),
-  cEnd2: byId('c-end2'),
   cCopy: byId('c-copy'),
   cPaste: byId('c-paste'),
   cClear: byId('c-clear'),
   cMark: byId('c-mark'),
-  cMarkTitle: byId('c-mark-title'),
-  cMarkLabels: byId('c-mark-labels'),
   cMarkText: byId('c-mark-text'),
   cMarkOther: byId('c-mark-other'),
   cNote: byId('c-note'),
@@ -2451,9 +2445,9 @@ function renderCifraBars() {
   measureGrid.selectPart(cview.part);
   const sel = cview.sel;
   measureGrid.show(sel ? Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k) : null);
-  renderPad();
   renderPartBar(partsOf(cifra, count), count);
   renderCifraSelection(cifra, beatsOf);
+  renderPad();
   ui.cNote.textContent = cview.note;
   renderImporter();
 }
@@ -2486,37 +2480,48 @@ function renderPartBar(parts, count) {
   ui.cPartNext.disabled = part.start + 1 >= count;
 }
 
-/** Os botões de marcar parte (A a E, Intro, Coda), criados uma vez. */
-function markButtons() {
-  return PART_LABELS.map((label) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = `markbtn ${partClass(label)}`;
-    button.textContent = label;
-    button.addEventListener('click', () => markSelection(label));
-    return button;
-  });
-}
-
+/** O cabeçalho da seleção (no topo do teclado de símbolos): o que está selecionado e o colar. */
 function renderCifraSelection(cifra, beatsOf) {
   const sel = cview.sel;
-  ui.cSelBar.hidden = !sel;
   if (!sel) return;
   const single = sel.from === sel.to;
-  const inside = (m) => m >= sel.from && m <= sel.to;
-  const chords = cifra.chords.filter((c) => inside(c.measure));
+  const chords = cifra.chords.filter((c) => c.measure >= sel.from && c.measure <= sel.to);
   ui.cSelTitle.textContent = single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
   ui.cSelChords.textContent = single ? textOfChords(chords, beatsOf[sel.from]) || 'sem acorde' : `${chords.length} acordes`;
-  ui.cWrite.hidden = !single;
-  for (const [button, number] of [[ui.cEnd1, 1], [ui.cEnd2, 2]]) {
-    const on = Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => cifra.endings.some((e) => e.measure === m && e.number === number));
-    button.setAttribute('aria-pressed', String(on));
-  }
   ui.cPaste.disabled = !cview.clip;
   ui.cPaste.title = cview.clip ? `Colar ${clipText(cview.clip)} a partir do compasso ${sel.from + 1} (Ctrl+V)` : 'Copie compassos primeiro (Ctrl+C)';
   ui.cPaste.setAttribute('aria-label', ui.cPaste.title);
-  ui.cMarkTitle.textContent = single ? `Marcar parte a partir do ${sel.from + 1}:` : `Marcar parte nos ${sel.to - sel.from + 1} compassos:`;
-  if (ui.cMarkLabels.childElementCount === 0) ui.cMarkLabels.replaceChildren(...markButtons());
+}
+
+/**
+ * As linhas da seleção no teclado: marcar a parte e a casa. As partes (A a E, Intro, Coda) ficam numa
+ * lista que abre no clique: soltas no teclado, o A e o B se confundiam com as notas. A casa é uma tecla
+ * só, que já sabe qual vem (depois da 1., a 2.); acesa, tira a casa. O clique direito tem as duas.
+ */
+function selectionRows() {
+  const { from, to } = cview.sel;
+  const ending = endingFor(song().cifra, from, to);
+  const where = from === to ? `a partir do compasso ${from + 1}` : `nos compassos ${from + 1} a ${to + 1}`;
+  return [
+    ['Parte', [
+      {
+        text: 'Marcar parte ▾',
+        cls: 'chordpad__key--wide',
+        title: `A parte que começa ${where}`,
+        run: (button) => {
+          const box = button.getBoundingClientRect();
+          menu.show(box.left, box.top, `Parte ${where}`, PART_LABELS.map((label) => ({ label, run: () => markSelection(label) })));
+        },
+      },
+      ui.cMark,
+    ]],
+    ['Casa', [{
+      text: `${ending.number}. casa`,
+      pressed: ending.on,
+      title: ending.on ? `Tira a casa ${ending.number}. (${where})` : `Casa ${ending.number}. ${where} (colchete como na partitura; a outra, no clique direito)`,
+      run: () => toggleEnding(ending.number),
+    }]],
+  ];
 }
 
 /** A cada quadro: agulha da faixa e os acordes de agora e do próximo. */
@@ -2586,8 +2591,9 @@ function startEditing(measure, beat = null, where = null, typed = null) {
 const padAnchor = () => (cview.view.grid && !ui.cGrid.hidden ? ui.cGrid : ui.cStrip);
 
 /**
- * Com um compasso selecionado (editando as cifras), o teclado fica à vista: uma tecla abre o campo do
- * compasso, vazio, e escreve nele (↶ desfaz a última mudança, ⌫ só vale no campo).
+ * Com um compasso selecionado (editando as cifras), o teclado fica à vista, com as ações da seleção no
+ * topo e nas linhas Parte e Casa: uma tecla de acorde abre o campo do compasso, vazio, e escreve nele
+ * (↶ desfaz a última mudança, ⌫ só vale no campo).
  */
 function renderPad() {
   const pad = measureField.pad;
@@ -2596,8 +2602,12 @@ function renderPad() {
     pad.hide();
     return;
   }
+  ui.cSelBar.hidden = false;
+  ui.cMark.hidden = false;
   pad.idle({
     anchor: padAnchor(),
+    head: ui.cSelBar,
+    rows: selectionRows(),
     onPress: (key) => {
       if (key.add === 'undo') undo();
       else if (key.add !== 'back' && cview.sel) {
@@ -2769,12 +2779,12 @@ ui.cReimport.addEventListener('click', () => {
   if (cview.importing) ui.cImporter.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
 
+// O teclado de símbolos fica preso logo acima do player: a altura dele vai para o CSS.
+new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', `${ui.dock.offsetHeight}px`)).observe(ui.dock);
+
 // Compassos e partes selecionados
 ui.cSelClear.addEventListener('click', clearCifraSelection);
 ui.cPartClear.addEventListener('click', clearCifraSelection);
-ui.cWrite.addEventListener('click', () => startEditing(cview.sel.from));
-ui.cEnd1.addEventListener('click', () => toggleEnding(1));
-ui.cEnd2.addEventListener('click', () => toggleEnding(2));
 ui.cCopy.addEventListener('click', () => copySelection());
 ui.cPaste.addEventListener('click', pasteSelection);
 ui.cClear.addEventListener('click', clearCifraMeasures);

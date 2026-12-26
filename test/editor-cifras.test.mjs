@@ -18,6 +18,7 @@ import {
   withMeasureAtStart,
   textOfChords,
   withEnding,
+  endingFor,
   withMeasureText,
   wordRange,
   readingPlays,
@@ -241,4 +242,13 @@ test('cifras: o documento leva o breque em marks e fica sem o campo quando não 
   assert.deepEqual(song.marks, [{ measure: 0, beat: 1, type: 'breque', beats: 1 }]);
   const [plain] = chartDocument('abcdefghij_', [{ ...base, cifra: { ...cifra, chords: [chord(0, 0, 'Dm')] } }]).songs;
   assert.equal('marks' in plain, false);
+});
+
+test('a casa que a seleção pede: a 1., a 2. depois da 1., ou a que já está (para tirar)', () => {
+  assert.deepEqual(endingFor(emptyCifra(), 3, 3), { number: 1, on: false });
+  const one = withEnding(emptyCifra(), 3, 3, 1);
+  assert.deepEqual(endingFor(one, 3, 3), { number: 1, on: true });
+  assert.deepEqual(endingFor(one, 4, 5), { number: 2, on: false });
+  const both = withEnding(one, 4, 4, 2);
+  assert.deepEqual(endingFor(both, 8, 8), { number: 1, on: false }, 'depois da 2., uma casa nova começa na 1.');
 });

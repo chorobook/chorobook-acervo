@@ -383,28 +383,22 @@
                   <button id="c-part-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
                 </div>
               </div>
-              <div id="c-sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
-                <div class="selbar__head">
-                  <strong id="c-sel-title" class="selbar__title"></strong>
-                  <span id="c-sel-chords" class="muted small"></span>
-                  <button id="c-sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
-                </div>
-                <div id="c-tools" class="selbar__tools">
-                  <button id="c-write" class="btn btn--small" type="button">Escrever acordes (Enter)</button>
-                  <button id="c-end1" class="btn btn--small" type="button" aria-pressed="false" title="Casa 1. nos compassos selecionados (colchete como na partitura)">1.</button>
-                  <button id="c-end2" class="btn btn--small" type="button" aria-pressed="false" title="Casa 2. nos compassos selecionados">2.</button>
-                  <span class="toolbar__sep" aria-hidden="true"></span>
+              <!-- O cabeçalho da seleção e o nome de outra parte: o teclado de símbolos (chordpad.js) os leva
+                   para dentro dele quando há compassos selecionados -->
+              <div id="c-sel-bar" class="chordpad__bar" role="group" aria-label="Compassos selecionados" hidden>
+                <strong id="c-sel-title" class="selbar__title"></strong>
+                <span id="c-sel-chords" class="muted small"></span>
+                <span class="chordpad__actions">
                   <button id="c-copy" class="sq sq--small" type="button" aria-label="Copiar (Ctrl+C)" title="Copiar (Ctrl+C)"><span data-icon="copy" data-size="14"></span></button>
                   <button id="c-paste" class="sq sq--small" type="button" aria-label="Colar (Ctrl+V)"><span data-icon="paste" data-size="14"></span></button>
                   <button id="c-clear" class="sq sq--small" type="button" aria-label="Apagar os acordes e as casas (Delete)" title="Apagar os acordes e as casas (Delete)"><span data-icon="trash" data-size="14"></span></button>
-                </div>
-                <div id="c-mark" class="selbar__tools" role="group" aria-label="Marcar parte">
-                  <span id="c-mark-title" class="toolbar__label"></span>
-                  <span id="c-mark-labels" class="choices choices--small"></span>
-                  <input id="c-mark-text" class="field field--label" type="text" autocomplete="off" maxlength="16" placeholder="Outra: Ponte" aria-label="Nome de outra parte" />
-                  <button id="c-mark-other" class="btn btn--small" type="button">Marcar</button>
-                </div>
+                  <button id="c-sel-clear" class="sq sq--small" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                </span>
               </div>
+              <span id="c-mark" class="chordpad__other" hidden>
+                <input id="c-mark-text" class="field field--label" type="text" autocomplete="off" maxlength="16" placeholder="Outra: Ponte" aria-label="Nome de outra parte" />
+                <button id="c-mark-other" class="chordpad__key" type="button">Marcar</button>
+              </span>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">
                 <!-- Discreto: apaga a cifra e a importação volta (pede confirmação, e o Desfazer volta atrás) -->
