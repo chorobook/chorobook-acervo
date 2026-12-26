@@ -87,18 +87,23 @@ export class Player {
    */
   goTo(seconds, { optimistic = true } = {}) {
     this.command('seekTo', [seconds, true]);
-    // Antes do primeiro play, o pulo fica pendente; depois, um pulo novo vale sozinho.
-    this.pendingSeek = NOT_STARTED.has(this.state) ? seconds : null;
-    this.seekResent = false;
-    this.pendingSince = null;
+    // Todo pulo fica pendente até o player avisar que chegou: avisos de antes (do player ou da ponte)
+    // levariam a agulha de volta ao ponto antigo. Só antes do primeiro play o pulo é refeito, e a
+    // espera conta a partir de quando o vídeo começa.
+    const started = !NOT_STARTED.has(this.state);
+    this.pendingSeek = seconds;
+    this.seekResent = started;
+    this.pendingSince = started ? performance.now() : null;
     if (!optimistic) return;
     this.time = seconds;
     this.timeAt = performance.now();
   }
 
   /** Se `time` (um aviso do player ou da ponte) é de antes do pulo pendente chegar. */
-  awaitingSeek(time) {
-    return this.pendingSeek !== null && Math.abs(time - this.pendingSeek) > CUE_SLACK_SECONDS;
+  awaitingSeek(time, now = performance.now()) {
+    if (this.pendingSeek === null) return false;
+    if (this.pendingSince !== null && now - this.pendingSince > PENDING_SEEK_MS) return false;
+    return Math.abs(time - this.pendingSeek) > CUE_SLACK_SECONDS;
   }
 
   /**
@@ -107,12 +112,15 @@ export class Player {
    * agulha não ficar presa se ele nunca chegar).
    */
   resumePendingSeek(reported) {
-    if (this.pendingSeek === null || this.state !== PLAYING) return;
+    if (this.pendingSeek === null) return;
     const now = performance.now();
-    this.pendingSince ??= now;
-    if (reported !== null && !this.awaitingSeek(reported)) {
+    if (reported !== null && Math.abs(reported - this.pendingSeek) <= CUE_SLACK_SECONDS) {
       this.pendingSeek = null;
       return;
+    }
+    if (this.pendingSince === null) {
+      if (this.state !== PLAYING) return;
+      this.pendingSince = now;
     }
     if (now - this.pendingSince > PENDING_SEEK_MS) {
       this.pendingSeek = null;
@@ -122,7 +130,7 @@ export class Player {
       }
       return;
     }
-    if (!this.seekResent) {
+    if (!this.seekResent && this.state === PLAYING) {
       this.seekResent = true;
       this.command('seekTo', [this.pendingSeek, true]);
     }

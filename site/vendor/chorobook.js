@@ -7381,10 +7381,19 @@ var RulerZoom = class {
     this.text = el("span", "cby-zoom__text", "1×", this.element);
     this.text.setAttribute("aria-live", "polite");
     this.in = this.button("+", "Mais zoom", 1);
+    this.bar.hidden = true;
+    this.bar.addEventListener("pointerdown", (event) => this.barDown(event));
     this.show();
   }
   /** Os botões − N× +, para pôr onde couber (o cabeçalho da faixa, o player). */
   element = el("span", "cby-zoom");
+  /**
+   * A barra de rolagem da janela (só com zoom): o polegar é a parte à vista; arrastá-lo anda de lado
+   * e um clique fora dele leva a janela até lá. A régua a põe embaixo dela; quem usa pode mudá-la de
+   * lugar (a etapa Tempo a põe embaixo dos compassos).
+   */
+  bar = el("div", "cby-zoom-bar");
+  thumb = el("div", "cby-zoom-bar__thumb", void 0, this.bar);
   out;
   text;
   in;
@@ -7392,6 +7401,30 @@ var RulerZoom = class {
   window = { from: 0, to: 0 };
   zoom = 1;
   wheelSum = 0;
+  barDown(event) {
+    if (event.button !== 0 || this.zoom === 1) return;
+    event.preventDefault();
+    const width = this.bar.clientWidth || 1;
+    const length = this.window.to - this.window.from;
+    if (event.target !== this.thumb) {
+      const rect = this.bar.getBoundingClientRect();
+      this.move(this.span.from + (event.clientX - rect.left) / width * this.length - length / 2);
+    }
+    const startX = event.clientX;
+    const startFrom = this.window.from;
+    this.bar.setPointerCapture?.(event.pointerId);
+    this.thumb.classList.add("cby-zoom-bar__thumb--drag");
+    const move = (e) => this.move(startFrom + (e.clientX - startX) / width * this.length);
+    const up = () => {
+      this.thumb.classList.remove("cby-zoom-bar__thumb--drag");
+      this.bar.removeEventListener("pointermove", move);
+      this.bar.removeEventListener("pointerup", up);
+      this.bar.removeEventListener("pointercancel", up);
+    };
+    this.bar.addEventListener("pointermove", move);
+    this.bar.addEventListener("pointerup", up);
+    this.bar.addEventListener("pointercancel", up);
+  }
   button(glyph, label, direction) {
     const node2 = el("button", "cby-zoom__button", glyph, this.element);
     node2.type = "button";
@@ -7509,6 +7542,10 @@ var RulerZoom = class {
     this.text.textContent = `${this.zoom}×`;
     this.out.disabled = this.zoom === 1;
     this.in.disabled = this.length <= 0 || this.zoom === this.zooms.at(-1);
+    this.bar.hidden = this.zoom === 1 || this.length <= 0;
+    if (this.bar.hidden) return;
+    this.thumb.style.left = `${(this.window.from - this.span.from) / this.length * 100}%`;
+    this.thumb.style.width = `${(this.window.to - this.window.from) / this.length * 100}%`;
   }
 };
 
@@ -7523,6 +7560,8 @@ var TimeRuler = class {
     this.element.prepend(this.lens.element);
     this.zoom = options.zoom ? new RulerZoom({ label: "Régua", onChange: () => this.redraw(), anchor: () => this.time }) : null;
     this.zoom?.attach(this.track, (x) => this.timeAt(x));
+    if (this.zoom) this.element.append(this.zoom.bar);
+    this.needleText = options.needleText ?? null;
     this.songs = new RulerSongs(this.track, {
       percent: (t) => this.percent(t),
       timeAt: (x) => this.timeAt(x),
@@ -7605,6 +7644,7 @@ var TimeRuler = class {
   shownScale = "";
   /** Onde a agulha estava no quadro anterior (parada, a janela só pula quando ela muda). */
   keptTime = null;
+  needleText;
   render(view) {
     this.view = view;
     this.zoom?.setSpan(view.span);
@@ -7649,6 +7689,7 @@ var TimeRuler = class {
   /** A agulha (a cada quadro) e, se houver, a etiqueta junto dela (o acorde da vez). */
   follow(time, badge = null) {
     this.time = time;
+    badge ??= this.needleText?.(time) ?? null;
     const { from, to } = this.scale;
     const out = time < from || time > to;
     if (this.needle.hidden !== out) this.needle.hidden = out;
@@ -7656,6 +7697,7 @@ var TimeRuler = class {
     if (this.needle.style.left !== left) {
       this.needle.style.left = left;
       this.badge.style.left = left;
+      this.badge.classList.toggle("cby-ruler__badge--left", this.percent(time) > 85);
     }
     const hide = !badge || out;
     if (this.badge.hidden !== hide) this.badge.hidden = hide;

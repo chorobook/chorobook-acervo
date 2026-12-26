@@ -14,6 +14,7 @@ import { TimeRuler } from '../vendor/chorobook.js';
 import { icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { Reclick } from './reclick.js';
+import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
 const MARGIN_SECONDS = 1;
@@ -108,11 +109,14 @@ export class TempoGrid {
         this.draw();
       },
       onScale: () => this.drawCells(this.shown),
-    }, { lens: 'above', zoom: true });
+    }, { lens: 'above', zoom: true, needleText: (time) => formatClock(time, this.decimals) });
     this.ruler.element.classList.add('cby-reading', 'tgrid__ruler');
     this.buildHead(root, onBeatsToggle);
     root.append(this.ruler.element);
     this.buildCells(root);
+    // A barra de rolagem do zoom vai para baixo dos compassos: rola a régua e eles juntos.
+    this.ruler.zoom.bar.classList.add('cby-reading');
+    root.append(this.ruler.zoom.bar);
   }
 
   /**

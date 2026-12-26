@@ -1670,3 +1670,42 @@
   height: auto;
   background: color-mix(in srgb, var(--cby-soft) 45%, transparent);
 }
+
+/* A barra de rolagem do zoom: o polegar é a parte da régua à vista */
+.cby-zoom-bar {
+  position: relative;
+  height: 10px;
+  margin-top: 4px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--cby-text) 8%, transparent);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.cby-zoom-bar[hidden] {
+  display: none;
+}
+
+.cby-zoom-bar__thumb {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  min-width: 14px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--cby-text) 32%, transparent);
+  cursor: grab;
+}
+
+.cby-zoom-bar:hover .cby-zoom-bar__thumb {
+  background: color-mix(in srgb, var(--cby-text) 45%, transparent);
+}
+
+.cby-zoom-bar__thumb--drag {
+  background: color-mix(in srgb, var(--cby-text) 55%, transparent);
+  cursor: grabbing;
+}
+
+/* Perto do fim da régua, a etiqueta da agulha fica à esquerda dela */
+.cby-ruler__badge--left {
+  transform: translateX(calc(-100% - 10px));
+}

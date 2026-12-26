@@ -31,6 +31,7 @@ import {
   withMeasureAtStart as cifraWithMeasureAtStart,
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
+import { NeedleClock } from './editor/needleclock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
 import { listDrafts, loadDraft, removeDraft, saveDraft, stepOf } from './editor/draft.js';
 import { draftsFile, importDrafts, importText } from './editor/draftfile.js';
@@ -194,7 +195,6 @@ const ui = {
   reopen: byId('reopen'),
   gridArea: byId('grid-area'),
   aligned: byId('aligned'),
-  needleText: byId('needle-text'),
   toolbar: byId('toolbar'),
   toolbarMeter: byId('toolbar-meter'),
   toolbarCalc: byId('toolbar-calc'),
@@ -306,6 +306,8 @@ const frameWindow = () => ui.frame.contentWindow;
 const player = new Player(frameWindow, () => onPlayerChange());
 /** Última posição avisada pela ponte (mais precisa que a do player), para interpolar. */
 let bridgeTime = null;
+/** A agulha sem os trancos das posições que chegam (veja needleclock.js). */
+const needleClock = new NeedleClock();
 const bridge = new Bridge(frameWindow, {
   onTime: (data) => {
     // Antes do pulo pendente chegar, o vídeo ainda está no começo: a agulha fica onde foi pedido.
@@ -1583,12 +1585,11 @@ function holdInSong(time, playing) {
 
 function frame() {
   if (doc) {
-    const time = currentTime();
     const playing = isPlaying();
+    const time = needleClock.read(currentTime(), { playing, rate: bridgeTime?.rate ?? player.rate });
     songTrack.follow(time, playing);
     tempoGrid.follow(time, playing);
     playerBar.follow({ time, playing, where: whereText(time), badge: panels.current === 'cifras' ? cview.nowChord : null });
-    ui.needleText.textContent = formatClock(time, tempoGrid.decimals);
     holdInSong(time, playing);
     const { timing } = song();
     if (timing) {
