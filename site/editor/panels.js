@@ -69,13 +69,6 @@ export class Panels {
     this.render();
   }
 
-  /** Etapa concluída: mostra a `next` e traz a barra para a vista, se ela saiu da tela. */
-  advance(done, next) {
-    this.open(next, true);
-    const top = this.bar.getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight * 0.6) this.bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
   /** Resumo da etapa e se ela está concluída. */
   set(name, { summary, done }) {
     const panel = this.panels.get(name);

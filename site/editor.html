@@ -186,7 +186,9 @@
                   </ul>
                 </details>
               </div>
-              <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato -->
+              <div id="tempo-grid" class="tgrid"></div>
+              <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato, embaixo dos compassos:
+                   em cima a régua (o contínuo), embaixo as células e o que se faz com elas (o discreto) -->
               <div id="toolbar" class="selbar selbar--song" role="group" aria-label="Ferramentas da música toda">
                 <div class="selbar__head">
                   <strong class="selbar__title">Música toda</strong>
@@ -243,7 +245,6 @@
                 </div>
               </div>
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
-              <div id="tempo-grid" class="tgrid"></div>
               <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
               <div id="conclude-row" class="conclude">
                 <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo ouviu">Refazer os em dúvida</button>

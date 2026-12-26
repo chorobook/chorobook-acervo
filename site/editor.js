@@ -2220,7 +2220,7 @@ for (const [control, scope] of [
 ui.conclude.addEventListener('click', () => {
   history.clear();
   clearSelection();
-  panels.advance('tempo', 'cifras');
+  // Concluir só marca a etapa: a pessoa abre a próxima quando quiser.
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
 });
 
@@ -2660,7 +2660,6 @@ ui.cPartRemove.addEventListener('click', () => {
 ui.cConclude.addEventListener('click', () => {
   resetCifraView();
   cview.note = `Cifras de ${nameOf(doc.current)} concluídas. Ficam neste computador até você enviar.`;
-  panels.advance('cifras', 'revisao');
   updateSong({ completed: [...new Set([...song().completed, 'chart'])] });
 });
 ui.cReopen.addEventListener('click', () => {
