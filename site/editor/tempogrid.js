@@ -20,6 +20,7 @@ import { aiChip, icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { inSelection, markSelection } from './measureselect.js';
 import { MeasureGestures } from './measuregestures.js';
+import { setPressed } from './toggle.js';
 import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
@@ -173,8 +174,8 @@ export class TempoGrid {
     const layers = node('span', 'tgrid__layers', head);
     node('span', 'tgrid__layers-label muted small', layers, 'Mostrar');
     this.beatsToggle = this.layerToggle(layers, 'metronome', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
-    // O selo diz que quem ouviu foi o modelo (o aviso inteiro fica na dica).
-    this.beatsToggle.append(aiChip());
+    // O selo diz que quem ouviu foi o modelo (o aviso inteiro fica na dica), ao lado do botão.
+    this.beatsToggle.after(aiChip());
     this.notHeard = node('span', 'tgrid__not-heard muted small', layers, NOT_HEARD);
     this.notHeard.hidden = true;
     // A onda também se esconde, para ver só as bordas e as batidas (e a régua fica mais baixa).
@@ -188,25 +189,22 @@ export class TempoGrid {
     this.drawToggles();
   }
 
-  /** Um botão que liga e desliga uma camada da régua: ícone e nome, aceso quando ligado. */
+  /** Um botão redondo que liga e desliga uma camada da régua (o nome fica na dica), aceso quando ligado. */
   layerToggle(parent, iconName, text, onClick) {
-    const button = node('button', 'tgrid__toggle', parent);
+    const button = node('button', 'round round--small', parent);
     button.type = 'button';
-    button.append(icon(iconName, 15, 2.2), node('span', '', null, text));
+    button.setAttribute('aria-label', text);
+    button.append(icon(iconName, 16, 2.2));
     button.addEventListener('click', onClick);
     return button;
   }
 
   /** O estado dos botões das camadas (as batidas vêm do editor; a onda é guardada aqui). */
   drawToggles(showBeats = this.data?.showBeats ?? true) {
-    const set = (button, on, what) => {
-      button.setAttribute('aria-pressed', String(on));
-      button.title = on ? `Esconder ${what}` : `Mostrar ${what}`;
-    };
-    set(this.beatsToggle, showBeats, 'as batidas ouvidas');
+    const title = (on, what) => (on ? `Esconder ${what}` : `Mostrar ${what}`);
     // Na dica, o que são (traço alto: tempo 1) e o aviso de que um modelo ouviu.
-    this.beatsToggle.title += ` (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`;
-    set(this.waveToggle, this.showWave, 'a onda');
+    setPressed(this.beatsToggle, showBeats, `${title(showBeats, 'as batidas ouvidas')} (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`);
+    setPressed(this.waveToggle, this.showWave, title(this.showWave, 'a onda'));
     this.ruler.element.classList.toggle('tgrid__ruler--no-wave', !this.showWave);
   }
 

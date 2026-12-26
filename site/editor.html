@@ -72,7 +72,7 @@
 
       <div id="work" class="work" hidden>
         <div class="topbar">
-          <button id="wide" class="btn wide-toggle" type="button" aria-pressed="false" aria-label="Largura total" title="Largura total: o editor ocupa a tela toda, para ver mais da trilha do vídeo e dos compassos"><span data-icon="wide" data-size="18"></span></button>
+          <button id="wide" class="round wide-toggle" type="button" aria-pressed="false" aria-label="Largura total" title="Largura total: o editor ocupa a tela toda, para ver mais da trilha do vídeo e dos compassos"><span data-icon="wide" data-size="18"></span></button>
           <div class="state" role="group" aria-label="Situação do vídeo">
             <div class="state__actions">
               <button id="preview" class="btn send" type="button" disabled><span data-icon="video" data-size="16"></span>Prévia no YouTube</button>
@@ -262,7 +262,7 @@
                     <div id="sel-meters" class="meterpick--small"></div>
                   </div>
                   <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
-                  <button id="sel-lock" class="sq sq--small selbar__lock" type="button" aria-pressed="false" aria-label="Travar (L)" title="Travar (L)"><span data-icon="lock" data-size="14"></span></button>
+                  <button id="sel-lock" class="round round--small selbar__lock" type="button" aria-pressed="false" aria-label="Travar (L)" title="Travar (L)"><span data-icon="lock" data-size="14"></span></button>
                 </div>
               </div>
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
@@ -317,9 +317,9 @@
                 <div class="importer__content">
                   <strong>Como importar</strong>
                   <div class="importer__row">
-                    <div id="c-imp-modes" class="choices choices--small" role="group" aria-label="Como importar">
-                      <button type="button" data-mode="song" title="A cifra toda, na ordem da forma da gravação">Inteira</button>
-                      <button type="button" data-mode="part" title="Uma parte de cada vez, onde você quiser">Por partes</button>
+                    <div id="c-imp-modes" class="switcher" role="group" aria-label="Como importar">
+                      <button type="button" class="switcher__btn" data-mode="song" title="A cifra toda, na ordem da forma da gravação">Inteira</button>
+                      <button type="button" class="switcher__btn" data-mode="part" title="Uma parte de cada vez, onde você quiser">Por partes</button>
                     </div>
                     <label class="importer__start"><span class="toolbar__label">Começa no compasso</span><input id="c-imp-start" class="field field--num" type="number" min="1" /></label>
                     <span id="c-imp-start-hint" class="small muted"></span>
@@ -345,8 +345,8 @@
                   <button type="button" class="switcher__btn" data-mode="reading" title="Leitura: só de ler (o clique leva a agulha); a grade mostra a forma escrita, que junta as repetições"><span data-icon="book"></span>Leitura</button>
                 </div>
                 <div id="c-view" class="cview__views" role="group" aria-label="Mostrar ou esconder a linear e a grade">
-                  <button type="button" class="round cview__btn" data-view="played" aria-label="Linear" title="Linear: a música numa linha, na ordem do vídeo (clique para mostrar ou esconder)"><span data-icon="linear"></span></button>
-                  <button type="button" class="round cview__btn" data-view="grid" aria-label="Grade" title="Grade: a música linha a linha, como na folha (clique para mostrar ou esconder)"><span data-icon="grid"></span></button>
+                  <button type="button" class="round round--small" data-view="played" aria-label="Linear" title="Linear: a música numa linha, na ordem do vídeo (clique para mostrar ou esconder)"><span data-icon="linear"></span></button>
+                  <button type="button" class="round round--small" data-view="grid" aria-label="Grade" title="Grade: a música linha a linha, como na folha (clique para mostrar ou esconder)"><span data-icon="grid"></span></button>
                 </div>
               </div>
               <div id="chord-strip"></div>

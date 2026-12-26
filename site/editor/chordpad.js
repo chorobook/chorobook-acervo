@@ -13,6 +13,7 @@
 // As linhas de Marca e de Duração ficam à vista, desativadas: mostram o que vem depois (fermata, segno,
 // coda e a partitura), sem a pessoa procurar.
 
+import { setPressed } from './toggle.js';
 import { icon } from './icons.js';
 
 /**
@@ -64,7 +65,7 @@ export class ChordPad {
     this.head.className = 'chordpad__head';
     this.pin = document.createElement('button');
     this.pin.type = 'button';
-    this.pin.className = 'sq sq--small chordpad__pin';
+    this.pin.className = 'round round--small chordpad__pin';
     this.pin.append(icon('pin', 14));
     this.pin.addEventListener('click', () => {
       this.setPinned(!this.pinned);
@@ -96,9 +97,7 @@ export class ChordPad {
   setPinned(pinned) {
     this.pinned = pinned;
     this.root.classList.toggle('chordpad--pinned', pinned);
-    this.pin.setAttribute('aria-pressed', String(pinned));
-    this.pin.title = pinned ? 'Soltar o teclado (volta ao lugar dele, depois da grade)' : 'Prender o teclado embaixo da tela';
-    this.pin.setAttribute('aria-label', this.pin.title);
+    setPressed(this.pin, pinned, pinned ? 'Soltar o teclado (volta ao lugar dele, depois da grade)' : 'Prender o teclado embaixo da tela');
   }
 
   /**

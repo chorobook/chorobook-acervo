@@ -35,6 +35,7 @@ import {
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
 import { CifraGrid } from './editor/cifragrid.js';
+import { setPressed } from './editor/toggle.js';
 import { ChordPad } from './editor/chordpad.js';
 import { MeasureField } from './editor/measurefield.js';
 import { NeedleClock } from './editor/needleclock.js';
@@ -2925,7 +2926,7 @@ function renderCifraView(hasCifra) {
   for (const button of ui.cMode.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === (editing ? 'edit' : 'reading')));
   for (const button of ui.cView.querySelectorAll('[data-view]')) {
     const on = cview.view[button.dataset.view];
-    button.setAttribute('aria-pressed', String(on));
+    setPressed(button, on);
     // A última à vista não se esconde: continua com cara de ligada (não opaca), só não responde.
     const last = on && !(played && gridShown);
     button.dataset.title ??= button.title;
@@ -3120,7 +3121,7 @@ ui.preview.addEventListener('click', previewOnYoutube);
 const WIDE_KEY = 'chorobook-editor:wide';
 function setWide(wide) {
   document.querySelector('.page').classList.toggle('page--wide', wide);
-  ui.wide.setAttribute('aria-pressed', String(wide));
+  setPressed(ui.wide, wide);
   localStorage.setItem(WIDE_KEY, wide ? '1' : '0');
 }
 setWide(localStorage.getItem(WIDE_KEY) === '1');

@@ -10,6 +10,7 @@
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
+import { setPressed } from './toggle.js';
 import { clockText, fillTag, partKey, TimeRuler } from '../vendor/chorobook.js';
 
 export const SPEEDS = [0.5, 0.75, 1];
@@ -153,7 +154,7 @@ export class PlayerBar {
     ui.to.textContent = formatClock(span.to);
     ui.start.setAttribute('aria-label', title !== null ? 'Voltar ao início do vídeo' : `Voltar ao início de ${song.name}`);
     ui.start.title = ui.start.getAttribute('aria-label');
-    ui.loop.setAttribute('aria-pressed', String(loopOn));
+    setPressed(ui.loop, loopOn);
     ui.loop.classList.toggle('p-loop--range', loopOn && loop !== null);
     ui.loop.title = !loop
       ? `Repetir ${loopWhat}. Para outro trecho, arraste na régua (Ctrl: fino).`
@@ -161,11 +162,11 @@ export class PlayerBar {
         ? `Repetindo ${loop.label}: clique para parar (o trecho fica marcado na régua; duplo clique na régua apaga)`
         : `Repetir ${loop.label} de novo`;
     this.showBadge();
-    ui.metro.setAttribute('aria-pressed', String(metronome));
+    setPressed(ui.metro, metronome);
     ui.metro.disabled = !metronomeReady;
     ui.metro.title = metronomeReady ? 'Metrônomo da grade, junto com o play' : 'O metrônomo segue o tempo: calcule o tempo da música na etapa Tempo';
     if (ui.mute.getAttribute('aria-pressed') !== String(muted) || !ui.mute.firstChild) {
-      ui.mute.setAttribute('aria-pressed', String(muted));
+      setPressed(ui.mute, muted);
       ui.mute.title = muted ? 'Vídeo sem som: clique ou aperte M para ligar' : 'Tirar o som do vídeo (M), para ouvir só o metrônomo ou tocar junto';
       ui.mute.replaceChildren(icon(muted ? 'muted' : 'sound'));
     }

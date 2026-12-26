@@ -513,6 +513,32 @@ input:focus-visible,
   color: var(--accent);
 }
 
+/* O redondo menor: os botões de ícone de ligar e desligar fora do player (a linear e a grade, as
+   camadas do Tempo, travar, prender o teclado, a largura total); apagado, o ícone cinza */
+.round.round--small {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.round.round--small[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.round.round--small:hover:not([aria-disabled='true'], :disabled) {
+  border-color: var(--accent);
+}
+
+.round.round--small[aria-disabled='true'] {
+  cursor: default;
+}
+
+.round--small svg {
+  width: 16px;
+  height: 16px;
+}
+
 .round--big {
   width: 56px;
   height: 56px;
@@ -810,15 +836,6 @@ input:focus-visible,
 
 .wide-toggle {
   flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  justify-content: center;
-}
-
-.wide-toggle[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 /* Ajuda para escrever acordes (embaixo do teclado de símbolos): exemplos em duas colunas. */
@@ -1466,32 +1483,6 @@ input:focus-visible,
   color: var(--muted);
 }
 
-.choices {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.choices button {
-  min-height: 40px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--edge);
-  background: var(--raised);
-  font-weight: 600;
-}
-
-.choices button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--ground);
-}
-
-.choices--small button {
-  min-height: 32px;
-  font-size: 13px;
-}
-
 .meterpick {
   position: relative;
 }
@@ -1639,39 +1630,6 @@ input:focus-visible,
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-}
-
-/* Liga e desliga uma camada da régua: aceso (ligado) ou apagado */
-.tgrid__toggle {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  padding: 4px 10px 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.tgrid__toggle:hover {
-  border-color: var(--edge);
-  color: var(--soft);
-}
-
-.tgrid__toggle[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--text);
-}
-
-.tgrid__toggle[aria-pressed='true'] svg {
-  color: var(--accent);
-}
-
-.tgrid__toggle[hidden] {
-  display: none;
 }
 
 .tgrid__layers-label {
@@ -3342,12 +3300,8 @@ input:focus-visible,
   display: none;
 }
 
-/* A estrela do selo na cor do texto dele (o botão pinta os próprios ícones de laranja) */
-.tgrid__toggle .ai-chip svg {
-  color: inherit;
-}
-
-.tgrid__toggle[aria-pressed='false'] .ai-chip {
+/* O selo ao lado do botão das batidas ouvidas: apagado com ele */
+.round[aria-pressed='false'] + .ai-chip {
   background: var(--edge);
   color: var(--soft);
 }
@@ -3444,34 +3398,10 @@ input:focus-visible,
   height: 15px;
 }
 
-/* A linear e a grade: botões de ícone, acesos como os do player (.round) */
+/* A linear e a grade: botões redondos de ícone (.round--small) */
 .cview__views {
   display: inline-flex;
   gap: 6px;
-}
-
-.round.cview__btn {
-  width: 32px;
-  height: 32px;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.round.cview__btn[aria-pressed='true'] {
-  color: var(--accent);
-}
-
-.round.cview__btn:hover:not([aria-disabled='true']) {
-  border-color: var(--accent);
-}
-
-.round.cview__btn[aria-disabled='true'] {
-  cursor: default;
-}
-
-.cview__btn svg {
-  width: 17px;
-  height: 17px;
 }
 
 /* A linear e a grade juntas: um respiro entre as duas */
@@ -3545,11 +3475,6 @@ input:focus-visible,
 
 .chordpad__pin {
   margin-left: auto;
-}
-
-.chordpad__pin[aria-pressed='true'] {
-  border-color: var(--accent-dim);
-  color: var(--accent);
 }
 
 .chordpad__sel {
