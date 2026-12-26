@@ -202,6 +202,23 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   });
   expect(lit[0]).toBe(lit[1]);
   expect(lit[0]).not.toContain('0.22');
+  // Uma qualidade sem nota não é acorde: o campo fica vermelho e, gravado, o compasso também (linear e grade).
+  await page.locator('#c-grid .cby-cell[data-measures="17"]').dblclick();
+  await page.locator('.mfield').fill('m7');
+  await expect(page.locator('.mfield')).toHaveClass(/mfield--bad/);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#c-grid .cby-cell[data-measures="17"]')).toHaveClass(/cell-bad/);
+  await expect(page.locator('#chord-strip .cby-m[data-index="17"]')).toHaveClass(/cell-bad/);
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('#c-grid .cby-cell[data-measures="17"]')).not.toHaveClass(/cell-bad/);
+  // Com vários compassos selecionados, o teclado só deixa o que vale para todos: nada de escrever.
+  await page.locator('#c-grid .cby-cell[data-measures="16"]').click();
+  await page.locator('#c-grid .cby-cell[data-measures="18"]').click({ modifiers: ['Shift'] });
+  await expect(page.locator('.chordpad__key', { hasText: /^Cc$/ })).toBeDisabled();
+  await expect(page.locator('.chordpad__key', { hasText: 'N.C.' })).toBeDisabled();
+  await expect(page.locator('.chordpad__key', { hasText: 'Ctrl Z' })).toBeEnabled();
+  await expect(page.locator('.chordpad__key', { hasText: /\d\. casa/ })).toBeEnabled();
+  await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
   // As qualidades e as alterações só valem depois de uma nota: sem o campo aberto, ficam apagadas.
   await expect(page.locator('.chordpad__key', { hasText: 'sus4' })).toBeDisabled();
   await page.locator('.chordpad__key', { hasText: /^Gg$/ }).click();

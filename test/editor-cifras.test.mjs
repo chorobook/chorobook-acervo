@@ -19,6 +19,9 @@ import {
   textOfChords,
   withEnding,
   endingFor,
+  chordProblem,
+  textProblem,
+  badChords,
   withMeasureText,
   wordRange,
   readingPlays,
@@ -251,4 +254,16 @@ test('a casa que a seleção pede: a 1., a 2. depois da 1., ou a que já está (
   assert.deepEqual(endingFor(one, 4, 5), { number: 2, on: false });
   const both = withEnding(one, 4, 4, 2);
   assert.deepEqual(endingFor(both, 8, 8), { number: 1, on: false }, 'depois da 2., uma casa nova começa na 1.');
+});
+
+test('o que não é acorde: uma qualidade sem nota é apontada; nota, N.C., breque, % e o "." valem', () => {
+  assert.equal(chordProblem('Dm7'), null);
+  assert.equal(chordProblem('Bb7(b9)/D'), null);
+  assert.equal(chordProblem('N.C.'), null);
+  assert.equal(chordProblem('breque'), null);
+  assert.match(chordProblem('m7'), /falta a nota/);
+  assert.equal(textProblem('dm . g7 %'), null, 'em minúscula, a nota vira maiúscula ao gravar');
+  assert.match(textProblem('Dm m7'), /"m7"/);
+  const cifra = { ...emptyCifra(), chords: [{ measure: 2, beat: 0, name: 'm7' }, { measure: 3, beat: 0, name: 'G7' }] };
+  assert.deepEqual(badChords(cifra).map((b) => b.measure), [2]);
 });

@@ -41,6 +41,35 @@ export function chordName(token) {
     .replace(new RegExp(`^${ROOT}\\^7?`), '$17M');
 }
 
+/**
+ * O que está errado num acorde gravado (null se está certo): N.C., o breque e qualquer nome que comece
+ * pela nota (A a G, com ♭ ou ♯) valem; o resto (uma qualidade sem nota, como "m7") não é um acorde, e
+ * o editor o aponta em vermelho, como os compassos fora no Tempo.
+ */
+export function chordProblem(name) {
+  if (name === NO_CHORD || name === BREQUE) return null;
+  if (new RegExp(`^${ROOT}`).test(name)) return null;
+  return `"${name}" não é um acorde: falta a nota (de A a G) antes`;
+}
+
+/** O primeiro problema do que se escreve no campo (as palavras, como gravariam), ou null. */
+export function textProblem(text) {
+  for (const token of text.trim().split(/\s+/)) {
+    if (!token || token === '.' || token === '/' || token === '%') continue;
+    const problem = chordProblem(chordName(token));
+    if (problem) return problem;
+  }
+  return null;
+}
+
+/** Os acordes gravados que não são acordes: [{ measure, name, problem }]. */
+export function badChords(cifra) {
+  return cifra.chords.flatMap(({ measure, name }) => {
+    const problem = chordProblem(name);
+    return problem ? [{ measure, name, problem }] : [];
+  });
+}
+
 export const emptyCifra = () => ({ parts: [], chords: [], endings: [] });
 
 const sortChords = (chords) => [...chords].sort((a, b) => a.measure - b.measure || a.beat - b.beat);

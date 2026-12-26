@@ -76,7 +76,8 @@ export class ChordPad {
     top.append(this.head, this.pin);
     this.selRows = document.createElement('div');
     this.selRows.className = 'chordpad__sel';
-    this.needing = [];
+    this.writing = [];
+    this.single = true;
     const rows = ROWS.map(([label, keys]) => this.row(label, keys));
     const symbols = ROWS.findIndex(([label]) => label === 'Símbolo') + 1;
     this.root.replaceChildren(top, ...rows.slice(0, symbols), this.selRows, ...rows.slice(symbols));
@@ -100,8 +101,13 @@ export class ChordPad {
     this.pin.setAttribute('aria-label', this.pin.title);
   }
 
-  /** O acorde em que o cursor está ainda pede o que a tecla escreve? Sem campo, nenhuma vale. */
-  allows(needs) {
+  /**
+   * A tecla vale agora? Sem campo e com vários compassos selecionados, nenhuma que escreve (escrever é
+   * num compasso só; ficam o desfazer e as ações da seleção). As que pedem uma nota antes, só com campo.
+   */
+  allows(key) {
+    if (!this.input && !this.single && key.add !== 'undo') return false;
+    const { needs } = key;
     if (!needs) return true;
     if (!this.input) return false;
     const chord = this.input.value.slice(0, this.input.selectionStart).split(/\s/).at(-1);
@@ -110,7 +116,7 @@ export class ChordPad {
   }
 
   refresh() {
-    for (const [button, key] of this.needing) button.disabled = !this.allows(key.needs);
+    for (const [button, key] of this.writing) button.disabled = !this.allows(key);
   }
 
   row(label, keys) {
@@ -137,10 +143,9 @@ export class ChordPad {
     button.title = key.later ?? key.title ?? '';
     button.disabled = Boolean(key.later || key.disabled);
     if (key.pressed !== undefined) button.setAttribute('aria-pressed', String(key.pressed));
-    if (key.needs) {
-      this.needing.push([button, key]);
-      button.title ||= 'Depois de uma nota';
-    }
+    // As teclas que escrevem (as das linhas da seleção têm `run`): acendem e apagam conforme o campo.
+    if (key.add && !key.later) this.writing.push([button, key]);
+    if (key.needs) button.title ||= 'Depois de uma nota';
     button.addEventListener('click', () => (key.run ? key.run(button) : this.press(key)));
     return button;
   }
@@ -149,9 +154,11 @@ export class ChordPad {
    * Sem campo aberto, o teclado à vista depois de `anchor` (com um compasso selecionado): uma tecla
    * chama onPress(tecla), e o editor abre o campo e faz a tecla valer nele. `head` (um elemento) vai no
    * topo; `rows` ([rótulo, teclas]) são as ações da seleção: cada tecla com `run(botão)`, ou um elemento.
+   * `single`: um compasso só selecionado (com vários, as teclas de escrever ficam apagadas).
    */
-  idle({ anchor, onPress, head = null, rows = [] }) {
+  idle({ anchor, onPress, head = null, rows = [], single = true }) {
     this.idleOptions = { anchor, onPress };
+    this.single = single;
     this.head.replaceChildren(...(head ? [head] : []));
     this.selRows.replaceChildren(...rows.map(([label, keys]) => this.row(label, keys)));
     if (this.input) return;

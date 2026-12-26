@@ -26,6 +26,8 @@ import {
   textOfChords,
   withEnding,
   endingFor,
+  badChords,
+  textProblem,
   withMeasureText,
   wordRange,
   withoutMeasures,
@@ -2587,6 +2589,7 @@ function startEditing(measure, beat = null, where = null, typed = null) {
     container: view === 'grid' ? ui.cGrid : cell.parentElement,
     anchor: padAnchor(),
     text: typed ?? text,
+    check: textProblem,
     caret: typed !== null ? [typed.length, typed.length] : beat === null ? null : wordRange(text, beat, beatsOf[measure]),
     label: `Acordes do compasso ${measure + 1}`,
     onClose: (value, step) => {
@@ -2617,6 +2620,7 @@ function renderPad() {
     anchor: padAnchor(),
     head: ui.cSelBar,
     rows: selectionRows(),
+    single: cview.sel.from === cview.sel.to,
     onPress: (key) => {
       if (key.add === 'undo') undo();
       else if (key.add !== 'back' && cview.sel) {
@@ -2868,6 +2872,23 @@ function renderCifraView(hasCifra) {
   ui.cReadingHint.hidden = editing;
   if (gridOn) measureGrid.draw(readingLines(song()));
   if (!editing) reading.draw(readingLines(song()));
+  markBadChords();
+}
+
+/**
+ * Os compassos com o que não é acorde (uma qualidade sem nota): a faixa vermelha embaixo, como os
+ * compassos fora no Tempo, na linear, na grade e na Leitura; a dica diz o que está errado.
+ */
+function markBadChords() {
+  const bad = new Map();
+  for (const { measure, problem } of song()?.cifra ? badChords(song().cifra) : []) bad.set(measure, [...(bad.get(measure) ?? []), problem]);
+  const cells = [...ui.cStrip.querySelectorAll('.cby-m[data-index]'), ...ui.cGrid.querySelectorAll('[data-measures]'), ...ui.cReading.querySelectorAll('.cby-cell[data-measures]')];
+  for (const cell of cells) {
+    const measures = (cell.dataset.index ?? cell.dataset.measures).split(' ').map(Number);
+    const problems = measures.flatMap((m) => bad.get(m) ?? []);
+    cell.classList.toggle('cell-bad', problems.length > 0);
+    if (problems.length) cell.title = problems.join('\n');
+  }
 }
 
 function eyeIcon(on) {

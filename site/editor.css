@@ -1844,6 +1844,24 @@ input:focus-visible,
   background: color-mix(in srgb, var(--info) 22%, transparent);
 }
 
+/* O que não é acorde (uma qualidade sem nota): a faixa vermelha embaixo do compasso, como os compassos
+   fora no Tempo, na linear, na grade e na Leitura (editor.js, markBadChords); e o campo vermelho */
+.cell-bad::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--off);
+  pointer-events: none;
+}
+
+.mfield.mfield--bad {
+  border-color: var(--off);
+  box-shadow: 0 0 0 1px var(--off);
+}
+
 /* Barra dos compassos selecionados */
 .selbar {
   display: flex;
