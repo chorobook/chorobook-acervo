@@ -130,29 +130,39 @@ export class TempoGrid {
     }, { lens: 'above', zoom: true, needleText: (time) => formatClock(time, this.decimals) });
     this.ruler.element.classList.add('cby-reading', 'tgrid__ruler');
     this.buildHead(root, onBeatsToggle);
+    // A visão geral em cima, como nas Cifras.
+    this.buildOverview(root);
     root.append(this.ruler.element);
     this.buildCells(root);
     // A barra de rolagem do zoom vai para baixo dos compassos: rola a régua e eles juntos.
     this.ruler.zoom.bar.classList.add('cby-reading');
     root.append(this.ruler.zoom.bar);
-    this.buildOverview(root);
   }
 
-  /** A visão geral embaixo: a música inteira, só para ver as situações e selecionar. */
+  /**
+   * A visão geral em cima: a música inteira, com a situação de cada compasso. Os mesmos gestos da das
+   * Cifras: arrastar seleciona um trecho; um clique leva a agulha ao compasso (sem selecionar).
+   */
   buildOverview(root) {
     this.overview = new OverviewView(() => {});
     this.overview.element.classList.add('cby-reading', 'tgrid__overview');
     root.append(this.overview.element);
-    const choose = (from, to) => {
-      this.onSelect(from, to);
-      // A régua vai até o começo do trecho, se ele não está à vista.
-      const measure = this.measures.find((m) => m.index === from);
+    // A régua vai até o começo do compasso, se ele não está à vista.
+    const reveal = (index) => {
+      const measure = this.measures.find((m) => m.index === index);
       if (measure) this.ruler.zoom?.reveal(measure.start);
+      return measure;
     };
     new OverviewSelect(this.overview, {
       current: () => this.selection,
-      onRange: choose,
-      onGoTo: (index) => choose(index, index),
+      onRange: (from, to) => {
+        this.onSelect(from, to);
+        reveal(from);
+      },
+      onGoTo: (index) => {
+        const measure = reveal(index);
+        if (measure) this.onSeek(measure.start);
+      },
     });
   }
 

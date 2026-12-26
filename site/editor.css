@@ -2278,10 +2278,15 @@ input:focus-visible,
   border: 1px solid var(--line);
 }
 
+/* A visão geral, a mesma no Tempo e nas Cifras: em cima, sem fundo, e o trecho selecionado (arrastar
+   nela seleciona) no azul da seleção */
+.tgrid__overview.cby-ov,
 [data-panel="cifras"] .cby-ov {
   margin: 0 0 6px;
   padding: 0 2px 7px;
   background: transparent;
+  --cby-range: var(--info);
+  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
 }
 
 /* A etiqueta da parte se clica (escolhe a parte; o anel é o cby-part-tag--picked do vendor) */
@@ -3243,16 +3248,6 @@ input:focus-visible,
   margin-top: 10px;
 }
 
-/* As alças da seleção na grade (as da linear): no meio da borda da ponta, em azul; só elas puxam a
-   borda (sem o contorno nem o achatamento da linear: aqui a largura é a duração do compasso) */
-
-
-/* Cifras: a seleção também na visão geral (arrastar nela seleciona), no azul da seleção */
-[data-panel="cifras"] .cby-ov {
-  --cby-range: var(--info);
-  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
-}
-
 /* Importar, com a cifra começada: uma linha que abre o importador no mesmo lugar, no topo das Cifras */
 .disclosure {
   display: flex;
@@ -3292,16 +3287,7 @@ input:focus-visible,
   align-items: flex-start;
 }
 
-/* Tempo: a visão geral embaixo (a música inteira), na cor da situação de cada compasso; a seleção em
-   azul, como nas células */
-.tgrid__overview.cby-ov {
-  margin: 8px 0 0;
-  padding: 6px 2px 7px;
-  background: transparent;
-  --cby-range: var(--info);
-  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
-}
-
+/* Tempo: a visão geral na cor da situação de cada compasso */
 .tgrid__overview .cby-ov__label--none {
   display: none;
 }

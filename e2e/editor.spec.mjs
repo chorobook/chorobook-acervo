@@ -92,6 +92,10 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
   // (O player fica escondido neste teste: o clique vai direto ao botão.)
   await page.locator('#p-start').dispatchEvent('click');
   await expect(page.locator('#p-where')).toContainText('compasso 1');
+  // A visão geral (em cima, como nas Cifras): um clique leva a agulha ao compasso, sem selecionar.
+  await page.locator('.tgrid__overview .cby-ov__m[data-from="7"]').click();
+  await expect(page.locator('#p-where')).toContainText('compasso 8');
+  await expect(page.locator('#grid-area .cell.msel')).toHaveCount(0);
   // A seleção: clique escolhe, Shift+clique e arrastar estendem, as setas andam (Shift estende).
   const sel = page.locator('#sel-title');
   await page.locator('#grid-area .cell[data-index="3"]').click();
