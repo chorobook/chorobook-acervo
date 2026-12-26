@@ -40,11 +40,15 @@ export function partLoopAt(time, { parts = [], measures = [], range = null }) {
   return range ? { from: range.from, to: range.to } : null;
 }
 
-/** "a parte B" (o nome dela) quando o trecho é uma parte inteira; senão "0:33,2–0:47,0". */
+/**
+ * "a parte B" (o nome dela) quando o trecho é uma parte inteira; senão "0:33,2–0:47,0". Na visão
+ * geral do player, as faixas são músicas (`song`): o nome vai sem "a parte".
+ */
 export function loopName(loop, parts = []) {
   const near = (a, b) => Math.abs(a - b) <= SAME_EDGE_SECONDS;
   const part = parts.find((p) => near(p.from, loop.from) && near(p.to, loop.to));
-  return part ? `a parte ${part.name}` : `${clockText(loop.from)}–${clockText(loop.to)}`;
+  if (!part) return `${clockText(loop.from)}–${clockText(loop.to)}`;
+  return part.song ? part.name : `a parte ${part.name}`;
 }
 
 /** Se o trecho ainda cabe na escala (trocar de música ou mudar o trecho em Trechos pode deixá-lo fora). */

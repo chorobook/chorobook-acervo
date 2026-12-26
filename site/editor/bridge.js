@@ -48,6 +48,12 @@ export class Bridge {
     return this.version !== null;
   }
 
+  /** Há uma escuta pedida e ainda sem resposta. */
+  get listening() {
+    for (const id of this.jobs.keys()) if (id.startsWith('escuta-')) return true;
+    return false;
+  }
+
   /** A extensão conectada sabe mostrar a prévia (versões antigas não). */
   get canPreview() {
     return this.connected && this.version >= PREVIEW_PROTOCOL;

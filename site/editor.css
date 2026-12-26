@@ -532,71 +532,219 @@ input:focus-visible,
   align-items: flex-start;
 }
 
-.tabs {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
+/* As abas das músicas, no bloco da música aberta: o nome e o progresso das três etapas */
+.stabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  align-items: center;
-  padding: 2px 0;
-}
-
-.tabs__label {
-  flex: none;
-  margin-right: 4px;
-  font-size: 13px;
-  color: var(--muted);
 }
 
 .tab {
   flex: none;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 8px;
+  min-width: 150px;
+  padding: 7px 12px;
+  border-radius: 10px;
   border: 1px solid var(--accent);
-  background: var(--accent);
-  color: var(--ground);
-  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--text);
   display: flex;
-  gap: 6px;
-  align-items: center;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  text-align: left;
 }
 
 .tab[aria-pressed='false'] {
   border-color: var(--edge);
+  background: var(--inset, var(--ground));
+}
+
+.tab__name {
+  font-size: 13.5px;
+}
+
+.tab__status {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.tab__dot {
+  width: 18px;
+  height: 5px;
+  border-radius: 3px;
   background: var(--raised);
+}
+
+.tab__dot:last-of-type {
+  margin-right: 4px;
+}
+
+.tab__dot--done {
+  background: var(--ok);
+}
+
+.tab__dot--now {
+  background: var(--accent);
+}
+
+/* Os dois blocos em acordeão: Músicas do vídeo (o vídeo todo) e a música aberta (as etapas dela).
+   Aberto, o bloco todo; recolhido, o cabeçalho (e, embaixo, as abas das músicas). O player segue o
+   aberto (editor.js, setArea). */
+.vcard,
+.scard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 18px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.vcard:has(> .vcard__head [aria-expanded='true']),
+.scard:has(> .vcard__head [aria-expanded='true']) {
+  border-color: var(--accent);
+}
+
+/* Recolhido, o bloco todo é clicável (abre) */
+.vcard:has(> .vcard__head [aria-expanded='false']:not(:disabled)),
+.scard:has(> .vcard__head [aria-expanded='false']:not(:disabled)) {
+  cursor: pointer;
+}
+
+.vcard:has(> .vcard__head [aria-expanded='false']:not(:disabled)):hover,
+.scard:has(> .vcard__head [aria-expanded='false']:not(:disabled)):hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--edge));
+}
+
+.scard__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vcard__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+/* O cabeçalho é o botão do acordeão */
+.vcard__toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vcard__toggle:disabled {
+  cursor: default;
+}
+
+.vcard__toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* A seta (o ícone troca o span pelo SVG): para o lado recolhido, para baixo aberto */
+.vcard__toggle > svg:first-child {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.vcard__toggle[aria-expanded='true'] > svg:first-child {
+  transform: rotate(90deg);
+}
+
+.vcard__title {
+  margin: 0;
+  font-size: 16px;
   color: var(--text);
 }
 
-.tabs__list {
-  display: flex;
-  gap: 6px;
+.vcard__tag {
+  padding: 0 7px;
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--muted);
+  font: 700 10.5px/18px system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
-.tab__done {
-  width: 18px;
-  height: 18px;
+.vcard__done {
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: var(--ok);
   color: var(--ground);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.tab-add {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-radius: 8px;
-  border: 1px dashed var(--accent);
-  background: transparent;
-  color: var(--accent);
+.vcard__actions {
+  margin-left: auto;
   display: flex;
+  gap: 10px;
   align-items: center;
-  justify-content: center;
+}
+
+.vcard__folded {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.vcard__folded i {
+  font-style: normal;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vcard .result:empty {
+  display: none;
+}
+
+/* A música aberta sem o trecho confirmado: as etapas esperam */
+.song-lock {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px dashed var(--edge);
+  border-radius: 10px;
+  color: var(--muted);
+}
+
+.scard--locked .steps-bar,
+.scard--locked .panel {
+  display: none;
+}
+
+/* As etapas dentro do bloco da música: sem o fundo próprio (o bloco já tem) */
+.scard .steps-bar {
+  margin-bottom: 0;
+  background: var(--inset, var(--ground));
+}
+
+.scard .panel {
+  background: transparent;
 }
 
 .state {
@@ -985,165 +1133,6 @@ input:focus-visible,
   display: none;
 }
 
-/* Tela estreita: só os números, e o nome da etapa aberta. */
-@media (max-width: 760px) {
-  .step__summary,
-  .step:not([aria-current='step']) .step__text {
-    display: none;
-  }
-}
-
-.panel__body {
-  padding: 4px 20px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.intro {
-  max-width: 860px;
-  margin-top: 8px;
-  font-size: 14px;
-  color: var(--soft);
-}
-
-/* Painel 1: faixa do vídeo e a música */
-.track-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  align-items: baseline;
-  font-size: 13px;
-}
-
-.vtrack {
-  position: relative;
-  height: 84px;
-  border-radius: 6px;
-  background: var(--ground);
-  overflow: hidden;
-  touch-action: none;
-  user-select: none;
-}
-
-.vtrack__gap {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 20px;
-  background: repeating-linear-gradient(135deg, var(--panel) 0 6px, var(--ground) 6px 12px);
-  cursor: crosshair;
-}
-
-.vtrack__songs {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 20px;
-  pointer-events: none;
-}
-
-.vtrack__song {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-top: 3px solid var(--accent);
-  border-bottom: 3px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--ground));
-  pointer-events: auto;
-}
-
-.vtrack__song {
-  overflow: hidden;
-}
-
-.vtrack__song--other {
-  border-color: var(--edge);
-  background: var(--raised);
-  cursor: pointer;
-}
-
-.vtrack__song--other .vtrack__label {
-  color: var(--soft);
-}
-
-.vtrack__song--new {
-  bottom: 20px;
-  border-style: dashed;
-  pointer-events: none;
-}
-
-.vtrack__label {
-  position: absolute;
-  top: 12px;
-  left: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent);
-  z-index: 2;
-  /* Destaca o nome da onda que passa atrás dele */
-  text-shadow: 0 0 3px var(--ground), 0 0 6px var(--ground);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.vtrack__edge {
-  position: absolute;
-  top: 0;
-  bottom: 20px;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--accent);
-  pointer-events: none;
-}
-
-/* Trechos concluídos: sem alças */
-.vtrack__grip[hidden] {
-  display: none;
-}
-
-.vtrack__grip {
-  position: absolute;
-  top: 0;
-  width: 14px;
-  height: 24px;
-  margin-left: -7px;
-  border-radius: 0 0 5px 5px;
-  background: var(--accent);
-  cursor: ew-resize;
-}
-
-/* A alça em foco (Tab): as setas andam a ponta */
-.vtrack__grip:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
-}
-
-/* A lupa das alças (RulerLens, da extensão): fora da faixa, que corta o que passa dela, logo acima */
-.vtrack-lens {
-  position: relative;
-  height: 0;
-  z-index: 6;
-}
-
-/* O nome da música editado na faixa (clique duplo) */
-.vtrack__rename {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 3;
-  width: min(260px, calc(100% - 16px));
-  padding: 2px 6px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  background: var(--ground);
-  color: var(--text);
-  font: 700 13px system-ui, sans-serif;
-}
-
 /* Embaixo da faixa: ouvir o vídeo inteiro (a onda) ou usar as músicas sugeridas pelos silêncios */
 .vwave-row {
   display: flex;
@@ -1170,43 +1159,6 @@ input:focus-visible,
   font-size: 14px;
 }
 
-/* O player parado enquanto a extensão ouve a onda (inert, no editor.js) */
-.dock--waiting {
-  opacity: 0.55;
-}
-
-.vtrack__ruler {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 20px;
-  border-top: 1px solid var(--line);
-  background: #2a241d;
-  cursor: pointer;
-}
-
-/* A onda do som de cada música calculada, entre o nome da música e as marcas de tempo */
-.vtrack__wave {
-  position: absolute;
-  left: 0;
-  top: 18px;
-  width: 100%;
-  height: calc(100% - 44px);
-  color: color-mix(in srgb, var(--text) 30%, transparent);
-  pointer-events: none;
-}
-
-.vtrack__wave[hidden] {
-  display: none;
-}
-
-/* O zoom da régua (RulerZoom, da extensão) no cabeçalho da faixa: à direita, com os botões do editor */
-.track-head .cby-zoom {
-  margin-left: auto;
-  align-self: center;
-}
-
 .cby-zoom__button {
   width: 32px;
   height: 30px;
@@ -1215,17 +1167,6 @@ input:focus-visible,
   font-size: 16px;
 }
 
-.vtrack__tick {
-  position: absolute;
-  bottom: 3px;
-  margin-left: 3px;
-  font-size: 10px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-
-.vtrack__head,
 .tgrid__head {
   position: absolute;
   top: 0;
@@ -1235,15 +1176,6 @@ input:focus-visible,
   opacity: 0.9;
   pointer-events: none;
   z-index: 1;
-}
-
-.vtrack__head::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -5px;
-  border: 6px solid transparent;
-  border-top: 8px solid var(--text);
 }
 
 .songs {
@@ -1257,17 +1189,82 @@ input:focus-visible,
   flex-wrap: wrap;
   gap: 8px 10px;
   align-items: center;
-  padding: 8px 10px;
-  border: 1px solid var(--accent);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
   border-radius: 8px;
+  cursor: pointer;
+}
+
+/* A música aberta (no player e na régua): em destaque */
+.song--current {
+  border-color: var(--accent);
   background: rgb(224 164 88 / 0.06);
 }
 
+.song--confirmed {
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+}
+
+/* O ✓ da confirmada: o círculo cheio de verde, sem a borda de destaque da aberta */
+.song--confirmed .song__num,
+.song--confirmed.song--current .song__num {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--ground);
+}
+
+.song--confirmed.song--current {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 7%, transparent);
+}
+
+.song__acts {
+  margin-left: auto;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.song__done {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--ok);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.song__done[hidden] {
+  display: none;
+}
+
+.btn--ok {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--ground);
+  font-weight: 700;
+}
+
+.song--current .song__num {
+  border-color: var(--accent);
+}
+
+.songs__list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.songs__add {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
 .song__num {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--line);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -1278,12 +1275,89 @@ input:focus-visible,
   width: 220px;
 }
 
-.song__actions {
+/* Trechos: a régua do vídeo todo com as músicas (SongTrack), com a dica e o zoom em cima */
+.song-track {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 8px;
+}
+
+.song-track__head {
+  display: flex;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.song-track__zoom {
+  display: flex;
   margin-left: auto;
+}
+
+.song-track .cby-ruler__track {
+  height: 120px;
+}
+
+/* Tempo: calcular o trecho da música aberta, com a fórmula de compasso ao lado */
+.calc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.calc__text {
+  max-width: 860px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.calc__row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px 10px;
   align-items: center;
+}
+
+/* Depois do cálculo: uma linha de resumo (fórmula · tempos · compassos · alinhados), o Calcular de
+   novo pequeno à direita */
+.calc--done {
+  margin-bottom: 4px;
+}
+
+.calc--done #compute {
+  order: 10;
+  margin-left: auto;
+}
+
+.calc__aligned:empty,
+.calc:not(.calc--done) .calc__aligned {
+  display: none;
+}
+
+.calc__aligned::before {
+  content: '· ';
+  color: var(--soft);
+  font-weight: 400;
+}
+
+/* Como ajustar a grade: recolhido, abre a lista dos gestos */
+.howto summary {
+  cursor: pointer;
+  color: var(--soft);
+}
+
+.howto summary:hover {
+  color: var(--text);
+}
+
+.howto ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--soft);
+  line-height: 1.6;
 }
 
 .choices {
@@ -1513,8 +1587,7 @@ input:focus-visible,
   gap: 8px;
 }
 
-/* O loop, onde ele só aparece (Trechos e a régua de Tempo): uma linha fina em cima */
-.vtrack__loop,
+/* O loop na régua de Tempo: uma linha fina em cima */
 .tgrid__loop {
   position: absolute;
   top: 0;
@@ -1525,12 +1598,10 @@ input:focus-visible,
   pointer-events: none;
 }
 
-.vtrack__loop--on,
 .tgrid__loop--on {
   background: var(--text);
 }
 
-.vtrack__loop[hidden],
 .tgrid__loop[hidden] {
   display: none;
 }
@@ -1940,6 +2011,16 @@ input:focus-visible,
   font-weight: 700;
 }
 
+/* Na visão geral, o nome fixo (Vídeo todo): sem a seta nem o jeito de botão */
+.p-song:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.p-song:disabled svg {
+  display: none;
+}
+
 .p-where {
   font-size: 13px;
   color: var(--muted);
@@ -2016,6 +2097,7 @@ input:focus-visible,
 .p-track .cby-ruler__track {
   height: 52px;
 }
+
 
 #p-loop {
   position: relative;
@@ -2978,6 +3060,20 @@ input:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .metronome__arm { animation: none; }
+}
+
+/* Ouvindo o vídeo inteiro: a janela mais larga, com a onda aparecendo enquanto chega */
+.busy--wave {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.busy__wave {
+  display: block;
+  width: 100%;
+  height: 72px;
+  border-radius: 6px;
+  background: var(--ground);
+  color: color-mix(in srgb, var(--accent) 70%, var(--text));
 }
 
 .busy__text {

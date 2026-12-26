@@ -4,13 +4,13 @@ export const DRAFT_PREFIX = 'chorobook-editor:';
 const PREFIX = DRAFT_PREFIX;
 /** Sobe quando o formato do rascunho muda; rascunhos de outra versão são ignorados. */
 const DRAFT_VERSION = 2;
-const SONG_FIELDS = ['title', 'composers', 'performers', 'arrangers', 'source', 'tracks', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks', 'wave'];
+const SONG_FIELDS = ['title', 'composers', 'performers', 'arrangers', 'source', 'tracks', 'key', 'range', 'timeSignature', 'timing', 'model', 'cifra', 'completed', 'locks', 'wave', 'confirmed'];
 
 /**
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
  * devolve o instante salvo, ou null se não deu.
  */
-export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '', rangesDone = false, newComposers = {}, videoWave = null }) {
+export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '', newComposers = {}, videoWave = null, noWave = false }) {
   const savedAt = new Date().toISOString();
   const draft = {
     version: DRAFT_VERSION,
@@ -20,9 +20,9 @@ export function saveDraft(storage, videoId, { songs, current, transcriber = '', 
     acervoVersion,
     revisers,
     reviser,
-    rangesDone,
     newComposers,
     videoWave,
+    noWave,
     songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
   };
   try {
@@ -40,7 +40,7 @@ const validWave = (wave) => typeof wave?.peaks === 'string' && Number.isFinite(w
 const validRange = (range) => Number.isFinite(range?.from) && Number.isFinite(range?.to) && range.to > range.from;
 
 /** Uma música do rascunho, com os campos ausentes preenchidos; null se ela não serve. */
-function readSong(song) {
+function readSong(song, legacyDone) {
   if (song?.timing != null && !validTiming(song.timing)) return null;
   if (song?.model != null && !Array.isArray(song.model.beats)) return null;
   return {
@@ -62,13 +62,15 @@ function readSong(song) {
     locks: Array.isArray(song.locks) ? song.locks.filter(Number.isInteger) : [],
     // A onda do som publicada no acervo (site/editor/waves.js), numa correção.
     wave: validWave(song.wave) ? song.wave : null,
+    // O trecho confirmado (Músicas do vídeo). Rascunhos de antes dele: confirmadas se os trechos já
+    // estavam concluídos (`rangesDone`, ou o tempo de todas, nos mais antigos).
+    confirmed: typeof song.confirmed === 'boolean' ? song.confirmed : legacyDone,
   };
 }
 
 /**
  * O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion, revisers, reviser,
- * rangesDone, newComposers, videoWave }), ou null se não houver um válido. `rangesDone` (os trechos concluídos): nos rascunhos
- * de antes dele, concluídos se o tempo de todas as músicas já estava.
+ * newComposers, videoWave, noWave }), ou null se não houver um válido.
  */
 export function loadDraft(storage, videoId) {
   let draft;
@@ -79,7 +81,8 @@ export function loadDraft(storage, videoId) {
   }
   const stored = draft?.version === DRAFT_VERSION ? draft.songs : null;
   if (!Array.isArray(stored) || stored.length === 0) return null;
-  const songs = stored.map(readSong);
+  const legacyDone = typeof draft.rangesDone === 'boolean' ? draft.rangesDone : stored.every((song) => Array.isArray(song?.completed) && song.completed.includes('tempo'));
+  const songs = stored.map((song) => readSong(song, legacyDone));
   if (songs.includes(null)) return null;
   const current = Number.isInteger(draft.current) && draft.current < songs.length ? draft.current : 0;
   return {
@@ -90,10 +93,11 @@ export function loadDraft(storage, videoId) {
     acervoVersion: Number.isInteger(draft.acervoVersion) ? draft.acervoVersion : 0,
     revisers: Array.isArray(draft.revisers) ? draft.revisers.filter((name) => typeof name === 'string') : [],
     reviser: typeof draft.reviser === 'string' ? draft.reviser : '',
-    rangesDone: typeof draft.rangesDone === 'boolean' ? draft.rangesDone : songs.every((song) => song.completed.includes('tempo')),
     newComposers: readNewComposers(draft.newComposers),
     // A onda do vídeo inteiro (leve), ouvida antes de marcar as músicas; só no rascunho.
     videoWave: validWave(draft.videoWave) ? draft.videoWave : null,
+    // Marcar sem ouvir: os trechos marcados sem a onda do vídeo (a régua aparece mesmo assim).
+    noWave: draft.noWave === true,
   };
 }
 

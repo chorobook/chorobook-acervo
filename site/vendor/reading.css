@@ -11,6 +11,7 @@
   --cby-soft: #d9cfc0;
   --cby-muted: #a59c8f;
   --cby-accent: #e0a458;
+  --cby-ok: #9ccf7a;
   /* Um trecho de compassos (o contorno, as alças e a visão geral): branco; enquanto está sendo
      escolhido, um branco mais fraco. O editor troca pela cor da seleção. */
   --cby-range: var(--cby-text);
@@ -1297,6 +1298,129 @@
 .cby-ruler__loop .cby-handle--to {
   left: 100%;
   transform: translate(-50%, -50%);
+}
+
+/* As músicas do vídeo (rulersongs.ts, a etapa de Trechos): um trecho com o nome, sobre a onda; a
+   aberta acesa, com as alças */
+.cby-ruler--songs .cby-ruler__track {
+  cursor: default;
+}
+
+/* Com as músicas, o nome delas tem uma faixa própria em cima, e a onda fica embaixo dele (só na
+   régua: a onda da lupa fica como está) */
+.cby-ruler--songs .cby-ruler__track > .cby-ruler__wave {
+  top: 36px;
+  height: calc(100% - 46px);
+}
+
+.cby-ruler__songs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cby-ruler__songs[hidden],
+.cby-ruler__song[hidden],
+.cby-ruler__grip[hidden] {
+  display: none;
+}
+
+.cby-ruler__song {
+  position: absolute;
+  top: 13px;
+  bottom: 6px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--cby-accent) 35%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--cby-accent) 5%, transparent);
+  box-sizing: border-box;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.cby-ruler__song--current {
+  border-color: var(--cby-accent);
+  background: color-mix(in srgb, var(--cby-accent) 13%, transparent);
+  cursor: default;
+}
+
+.cby-ruler__song--new {
+  border-style: dashed;
+  pointer-events: none;
+}
+
+.cby-ruler__song-label {
+  position: absolute;
+  top: 3px;
+  left: 7px;
+  z-index: 1;
+  color: color-mix(in srgb, var(--cby-accent) 65%, transparent);
+  font: 700 12px/14px Roboto, Arial, sans-serif;
+  white-space: nowrap;
+  /* Destaca o nome da onda que passa atrás dele */
+  text-shadow: 0 0 3px var(--cby-inset), 0 0 6px var(--cby-inset);
+  pointer-events: none;
+}
+
+.cby-ruler__song--current .cby-ruler__song-label {
+  color: var(--cby-accent);
+}
+
+/* Confirmada: o trecho fica verde, com um cadeado antes do nome (sem alças, rulersongs.ts) */
+.cby-ruler__song--confirmed {
+  border-color: color-mix(in srgb, var(--cby-ok) 60%, transparent);
+}
+
+.cby-ruler__song--confirmed.cby-ruler__song--current {
+  border-color: var(--cby-ok);
+  background: color-mix(in srgb, var(--cby-ok) 14%, transparent);
+}
+
+.cby-ruler__song--confirmed .cby-ruler__song-label {
+  color: color-mix(in srgb, var(--cby-ok) 75%, transparent);
+}
+
+.cby-ruler__song--confirmed.cby-ruler__song--current .cby-ruler__song-label {
+  color: var(--cby-ok);
+}
+
+.cby-ruler__lock {
+  width: 11px;
+  height: 11px;
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.cby-ruler__grip {
+  position: absolute;
+  top: calc(50% + 3px);
+  z-index: 3;
+  width: 8px;
+  height: 24px;
+  margin-left: -4px;
+  border-radius: 3px;
+  background: var(--cby-accent);
+  transform: translateY(-50%);
+  cursor: ew-resize;
+}
+
+.cby-ruler__grip:focus-visible {
+  outline: 2px solid var(--cby-text);
+  outline-offset: 1px;
+}
+
+.cby-ruler__rename {
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  z-index: 2;
+  width: min(240px, calc(100% - 8px));
+  padding: 1px 5px;
+  border: 1px solid var(--cby-accent);
+  border-radius: 3px;
+  background: var(--cby-ground);
+  color: var(--cby-text);
+  font: 700 12px/14px Roboto, Arial, sans-serif;
 }
 
 .cby-ruler__loop--cut-from .cby-handle--from,

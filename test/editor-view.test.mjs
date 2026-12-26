@@ -2,16 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ENVIO_BASE, findInAcervo, loadEnvio, loadFromAcervo, resumeText, songsFromDocument, timingOf } from '../site/editor/acervo.js';
 import { firstAfter, Metronome } from '../site/editor/metronome.js';
-import { tickStep } from '../site/editor/videotrack.js';
 import { emptyDocument, emptySong } from '../site/vendor/chorobook.js';
-
-test('régua da faixa do vídeo: no máximo 12 marcas, com passos redondos', () => {
-  assert.equal(tickStep(50), 5);
-  assert.equal(tickStep(61), 10);
-  assert.equal(tickStep(272), 30);
-  assert.equal(tickStep(3600), 300);
-  assert.equal(tickStep(36000), 600);
-});
 
 test('metrônomo: agenda à frente, sem repetir e sem tocar o passado depois de um salto', () => {
   assert.equal(firstAfter([1, 2, 3], 0), 0);
