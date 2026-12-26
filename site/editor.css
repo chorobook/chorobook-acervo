@@ -1625,7 +1625,7 @@ input:focus-visible,
 
 .tgrid__cells {
   position: relative;
-  height: 46px;
+  height: 60px;
   overflow: hidden;
   border-top: 1px solid var(--line);
   border-radius: 0 0 8px 8px;
@@ -3036,7 +3036,7 @@ input:focus-visible,
 /* O andamento escrito na própria célula (clique duplo) */
 .cell-edit {
   position: absolute;
-  top: 9px;
+  top: 16px;
   z-index: 2;
   display: flex;
   justify-content: center;

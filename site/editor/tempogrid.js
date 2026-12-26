@@ -197,6 +197,8 @@ export class TempoGrid {
 
   buildCells(root) {
     this.cells = node('div', 'tgrid__cells', root);
+    // Ctrl+roda (zoom) e Shift+roda (de lado) valem também sobre as células, como na régua.
+    this.ruler.zoom.attach(this.cells, (clientX) => this.timeAt(clientX));
     this.cells.addEventListener('pointerdown', (event) => this.pressCell(event));
     this.cells.addEventListener('pointermove', (event) => {
       if (this.selecting) this.extendTo(this.measureAt(event.clientX));
