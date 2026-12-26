@@ -28,11 +28,11 @@ import {
   withChordAt,
   withMeasureText,
   withMeasuresText,
-  readingPlays,
   withoutMeasures,
   withMeasureAtStart as cifraWithMeasureAtStart,
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
+import { CifraReading } from './editor/cifrareading.js';
 import { NeedleClock } from './editor/needleclock.js';
 import { selectionKey } from './editor/selectionkeys.js';
 import { chartDocument, documentFileName } from './editor/document.js';
@@ -48,15 +48,15 @@ import { Home } from './editor/home.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
 import { ContextMenu } from './editor/menu.js';
-import { looksLikeVideoTitle, readVideoTitle } from './editor/videotitle.js';
-import { keyFromCifra, META_FIELDS, missingMeta, readingLines, reviewOf, spansOf } from './editor/review.js';
+import { readVideoTitle } from './editor/videotitle.js';
+import { dataGaps, doneText, missingFor, readingLines, reviewHint, reviewOf, spansOf, suggestionsFor } from './editor/review.js';
 import { listText, namesFromText, performersFromText, performersText } from './editor/performers.js';
 import { creditName, isCorrection, revisersOf } from './editor/credit.js';
 import { loadModeration, pendingFor, pendingNote } from './moderation.js';
 import { NewComposerForm } from './editor/newcomposerform.js';
 import { proposalsFor, proposalsText, unlistedNames } from './editor/newcomposers.js';
 import { ComposerField } from './editor/composerfield.js';
-import { catalogOf, composersOf, EMPTY_CATALOG } from './editor/composers.js';
+import { catalogOf, EMPTY_CATALOG } from './editor/composers.js';
 import { Stepper } from './editor/stepper.js';
 import { MeterPicker } from './editor/meterpicker.js';
 import { Ask } from './editor/ask.js';
@@ -106,7 +106,7 @@ import {
   checkedByHand,
   withTimeSignature,
 } from './editor/timing.js';
-import { creditText, decodeWave, encodeWave, inLoop, lightWave, loopStep, meterAt, normalizeKey, compactLines, positionInGrid, ReadingSheet } from './vendor/chorobook.js';
+import { creditText, decodeWave, encodeWave, inLoop, lightWave, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
 import { SongList } from './editor/songlist.js';
 import { SongTrack } from './editor/songtrack.js';
 import { FALLBACK_MEASURES, loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
@@ -525,11 +525,16 @@ const view = { area: 'video', loop: null, loopOn: false, showBeats: true, rate: 
 /** `importing`: o menu de importar aberto pelo botão (sem cifra, ele fica sempre à vista). */
 /** A vista das Cifras guardada neste navegador: 'played' (a faixa) ou 'reading' (a leitura). */
 const CIFRA_VIEW_KEY = 'chorobook-editor:cifras-view';
-/**
- * A vista das Cifras. `view`: 'played' ou 'reading'; `readSel`: na leitura, os compassos tocados do
- * compasso escrito selecionado (todas as vezes iguais), ou null.
- */
-const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [], view: localStorage.getItem(CIFRA_VIEW_KEY) === 'reading' ? 'reading' : 'played', readSel: null };
+/** A vista das Cifras. `view`: 'played' (a faixa) ou 'reading' (a leitura, em `reading`). */
+const cview = { sel: null, part: null, editing: false, clip: null, importing: false, note: '', beatsOf: [], view: localStorage.getItem(CIFRA_VIEW_KEY) === 'reading' ? 'reading' : 'played' };
+/** A leitura nas Cifras: cada compasso escrito vale por todas as vezes em que é tocado igual. */
+const reading = new CifraReading(ui.cReading, {
+  onSeek: (measure) => seekMeasure(measure),
+  onPick: (measures) => sayReading(measures),
+  onWrite: (measures, text) => writeReading(measures, text),
+  textOf: (measures) => textOfChords(song().cifra.chords.filter((c) => c.measure === measures[0]), cifraGrid().beatsOf[measures[0]]),
+  editable: () => !cifraDone() && !!song().cifra,
+});
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
 const rview = { tried: false };
 /**
@@ -1035,7 +1040,7 @@ function renderTop() {
   ui.tabs.replaceChildren(...doc.songs.map(songTab));
   const pending = doc.songs.flatMap((item, i) => (songReady(item) ? [] : [nameOf(i)]));
   // Os dados continuam editáveis depois da revisão: o envio confere de novo o que falta.
-  const gaps = dataGaps();
+  const gaps = dataGaps(doc, nameOf, isCorrection(doc));
   // Na moderação, baixar vale a qualquer momento depois que o envio chegou; enviar pede tudo concluído.
   ui.send.disabled = job !== null || (doc.envio ? !doc.songs.every((item) => item.timing) : pending.length > 0 || gaps.length > 0);
   ui.send.title = pending.length
@@ -2312,7 +2317,8 @@ ui.reopen.addEventListener('click', async () => {
 // Painel 3: cifras
 
 function resetCifraView() {
-  Object.assign(cview, { sel: null, part: null, editing: false, importing: false, note: '', readSel: null });
+  Object.assign(cview, { sel: null, part: null, editing: false, importing: false, note: '' });
+  reading.selected = null;
 }
 
 /** Tempos de cada compasso e quantos compassos tem a música em edição. */
@@ -2475,7 +2481,7 @@ function renderCifraSelection(cifra, beatsOf) {
 function followCifra(time, playing, grid) {
   const { cifra } = song();
   const position = positionInGrid(time, grid);
-  if (cview.view === 'reading') readingSheet.follow(position && position.measure >= 0 ? position.measure : null);
+  if (cview.view === 'reading') reading.follow(position && position.measure >= 0 ? position.measure : null);
   chordStrip.follow(position && position.measure >= 0 ? position.offset : null, playing);
   // O tempo contínuo dentro do compasso (os acordes podem cair no contratempo).
   const beat = position && position.measure >= 0 ? (position.offset - position.measure) * cview.beatsOf[position.measure] : 0;
@@ -2746,13 +2752,6 @@ ui.cRestart.addEventListener('click', async () => {
   updateSong({ cifra: null });
 });
 
-// A leitura nas Cifras: a forma escrita (a ReadingSheet da extensão, compacta), onde cada compasso
-// escrito vale por todas as vezes em que é tocado igual. Escrever nele muda todas (withMeasuresText).
-
-const readingSheet = new ReadingSheet((measure) => seekMeasure(measure), ui.cReading);
-/** As vezes de cada compasso escrito, pela primeira (readingPlays), da última leitura desenhada. */
-let readPlays = new Map();
-
 function seekMeasure(measure) {
   const found = measuresOf(song().timing).find((m) => m.index === measure);
   if (found) player.seek(found.start);
@@ -2760,124 +2759,60 @@ function seekMeasure(measure) {
 
 /** O seletor Tocada / Leitura e, na leitura, a grade no lugar da faixa. */
 function renderCifraView(hasCifra) {
-  const reading = hasCifra && cview.view === 'reading';
+  const shown = hasCifra && cview.view === 'reading';
   ui.cViewBar.hidden = !hasCifra;
   for (const button of ui.cView.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.view === cview.view));
-  ui.cStrip.hidden = reading;
-  ui.cStripHint.hidden = reading;
-  ui.cReading.hidden = !reading;
-  ui.cReadingHint.hidden = !reading;
-  if (!reading) return;
-  const lines = readingLines(song());
-  readPlays = readingPlays(compactLines(lines));
-  readingSheet.draw(lines, true);
-  if (cview.readSel && !readPlays.has(cview.readSel[0])) cview.readSel = null;
-  paintReading();
+  ui.cStrip.hidden = shown;
+  ui.cStripHint.hidden = shown;
+  ui.cReading.hidden = !shown;
+  ui.cReadingHint.hidden = !shown;
+  if (shown) reading.draw(readingLines(song()));
 }
 
-/** As vezes do compasso escrito de uma célula da grade. */
-const playsOf = (cell) => readPlays.get(Number(cell.dataset.measures.split(' ')[0])) ?? cell.dataset.measures.split(' ').map(Number);
-const cellOfPlay = (measure) => [...ui.cReading.querySelectorAll('.cby-cell[data-measures]')].find((cell) => playsOf(cell).includes(measure)) ?? null;
+const playsText = (measures) => listText(measures.map((m) => m + 1));
 
-function paintReading() {
-  const key = cview.readSel?.[0];
-  for (const cell of ui.cReading.querySelectorAll('.cby-cell[data-measures]')) cell.classList.toggle('cby-cell--sel', key !== undefined && playsOf(cell)[0] === key);
-}
-
-function pickReading(measures) {
-  if (cifraDone()) return;
-  cview.readSel = measures;
-  const list = measures.map((m) => m + 1);
+/** O aviso do compasso escrito escolhido na leitura: quantas vezes ele é tocado. */
+function sayReading(measures) {
   cview.note = measures.length === 1
-    ? `Compasso ${list[0]}: tocado uma vez.`
-    : `Tocado ${measures.length} vezes igual (compassos ${listText(list)}): escrever aqui muda todas.`;
-  paintReading();
+    ? `Compasso ${measures[0] + 1}: tocado uma vez.`
+    : `Tocado ${measures.length} vezes igual (compassos ${playsText(measures)}): escrever aqui muda todas.`;
   ui.cNote.textContent = cview.note;
 }
 
-/** Escreve os acordes de um compasso escrito, num campo sobre a célula; vale para todas as vezes. */
-function editReading(cell) {
-  if (cifraDone() || !song().cifra || !cell) return;
-  const measures = playsOf(cell);
-  pickReading(measures);
-  const { beatsOf } = cifraGrid();
-  const input = document.createElement('input');
-  input.className = 'field creading__edit';
-  input.setAttribute('aria-label', `Acordes do compasso, nas ${measures.length} vezes`);
-  input.value = textOfChords(song().cifra.chords.filter((c) => c.measure === measures[0]), beatsOf[measures[0]]);
-  const box = ui.cReading.getBoundingClientRect();
-  const rect = cell.getBoundingClientRect();
-  Object.assign(input.style, {
-    left: `${rect.left - box.left + ui.cReading.scrollLeft}px`,
-    top: `${rect.top - box.top + ui.cReading.scrollTop}px`,
-    width: `${Math.max(rect.width, 160)}px`,
-    height: `${rect.height}px`,
-  });
-  ui.cReading.append(input);
-  input.focus();
-  input.select();
-  let closed = false;
-  const close = (save) => {
-    if (closed) return;
-    closed = true;
-    const text = input.value.trim();
-    input.remove();
-    if (!save) return;
-    const where = measures.length === 1 ? `Compasso ${measures[0] + 1}` : `Compassos ${listText(measures.map((m) => m + 1))}`;
-    changeCifra(withMeasuresText(song().cifra, measures, text, beatsOf), `${where}: ${text || 'sem acorde'}.`);
-  };
-  input.addEventListener('keydown', (event) => {
-    event.stopPropagation();
-    if (event.key === 'Enter') close(true);
-    if (event.key === 'Escape') close(false);
-  });
-  input.addEventListener('blur', () => close(true));
+/** Os acordes escritos num compasso da leitura valem para todas as vezes dele. */
+function writeReading(measures, text) {
+  const where = measures.length === 1 ? `Compasso ${measures[0] + 1}` : `Compassos ${playsText(measures)}`;
+  changeCifra(withMeasuresText(song().cifra, measures, text, cifraGrid().beatsOf), `${where}: ${text || 'sem acorde'}.`);
 }
 
 /** As teclas da seleção na leitura: Esc tira, Enter escreve, Delete apaga os acordes de todas as vezes. */
 function readingKeys() {
-  const sel = cview.readSel;
+  const sel = reading.selected;
   return {
     selection: sel && { from: sel[0], to: sel[0] },
     clear: () => {
-      cview.readSel = null;
+      reading.pick(null);
       cview.note = '';
-      paintReading();
       ui.cNote.textContent = '';
     },
-    remove: () => changeCifra(withMeasuresText(song().cifra, sel, '', cifraGrid().beatsOf), `Compassos ${listText(sel.map((m) => m + 1))}: sem acorde.`),
-    edit: () => editReading(ui.cReading.querySelector('.cby-cell--sel')),
+    remove: () => writeReading(sel, ''),
+    edit: () => reading.edit(),
   };
 }
-
-ui.cReading.addEventListener('click', (event) => {
-  const cell = event.target.closest('.cby-cell[data-measures]');
-  if (cell) pickReading(playsOf(cell));
-});
-ui.cReading.addEventListener('dblclick', (event) => editReading(event.target.closest('.cby-cell[data-measures]')));
-ui.cReading.addEventListener('keydown', (event) => {
-  const cell = event.target.closest?.('.cby-cell[data-measures]');
-  if (event.key !== 'Enter' || !cell) return;
-  // O Enter numa célula (um botão) escreve, em vez de clicar.
-  event.preventDefault();
-  event.stopPropagation();
-  editReading(cell);
-});
 
 ui.cView.addEventListener('click', (event) => {
   const view = event.target.closest('[data-view]')?.dataset.view;
   if (!view || view === cview.view) return;
   // A seleção acompanha: de um compasso tocado para o escrito dele, e de volta para a primeira vez.
-  const from = view === 'reading' ? cview.sel?.from ?? null : cview.readSel?.[0] ?? null;
+  const from = view === 'reading' ? cview.sel?.from ?? null : reading.selected?.[0] ?? null;
   cview.view = view;
   localStorage.setItem(CIFRA_VIEW_KEY, view);
-  Object.assign(cview, { sel: null, part: null, editing: false, readSel: null, note: '' });
+  Object.assign(cview, { sel: null, part: null, editing: false, note: '' });
+  reading.selected = null;
   if (view === 'played' && from !== null) cview.sel = { from, to: from };
   renderCifras();
-  if (view === 'reading' && from !== null) {
-    const cell = cellOfPlay(from);
-    if (cell) pickReading(playsOf(cell));
-  }
+  const plays = view === 'reading' && from !== null ? reading.playsAt(from) : null;
+  if (plays) reading.pick(plays);
 });
 
 // Concluir e reabrir
@@ -2898,18 +2833,8 @@ const WHERE_TEXT = { tempo: 'Tempo e compassos', cifras: 'Cifras', dados: 'Dados
 const META_INPUTS = { performers: ui.rArtist, key: ui.rKey, transcriber: ui.rTranscriber, reviser: ui.rReviser };
 /** Os dados da revisão da música em edição: quem toca e tom são dela; quem transcreveu e quem corrige, do vídeo. */
 const metaOf = () => ({ performers: performersText(song().performers), key: song().key, transcriber: doc.transcriber, reviser: doc.reviser });
-/** O que falta preencher: numa correção, também quem corrige. */
-/** O que falta nos dados de cada música, para o envio: "Ingênuo: o tom". */
-function dataGaps() {
-  const gaps = doc.songs.flatMap((item, i) => {
-    const missing = missingMeta({ performers: item.performers, key: item.key, transcriber: doc.transcriber });
-    return missing.length ? [`${nameOf(i)}: ${missing.map((field) => META_NAMES[field]).join(', ')}`] : [];
-  });
-  if (isCorrection(doc) && !doc.reviser.trim()) gaps.push('quem corrigiu');
-  return gaps;
-}
-const missingNow = () => [...missingMeta(metaOf()), ...(isCorrection(doc) && !doc.reviser.trim() ? ['reviser'] : [])];
-const META_NAMES = { ...Object.fromEntries(META_FIELDS), reviser: 'quem corrigiu' };
+/** O que falta preencher na música em edição (numa correção, também quem corrigiu). */
+const missingNow = () => missingFor(metaOf(), { correction: isCorrection(doc), reviser: doc.reviser });
 
 function renderReview() {
   const current = song();
@@ -2940,9 +2865,7 @@ function renderReview() {
   renderSuggestions(current);
   ui.rConcludeRow.hidden = done;
   ui.rDone.hidden = !done;
-  ui.rDoneText.textContent = missing.length
-    ? `Revisão de ${nameOf(doc.current)} concluída. Para enviar, falta preencher: ${missing.map((field) => META_NAMES[field]).join(', ')}.`
-    : `Revisão de ${nameOf(doc.current)} concluída. Os dados da música continuam editáveis aqui.`;
+  ui.rDoneText.textContent = doneText(nameOf(doc.current), missing);
   ui.rDone.classList.toggle('frozen--warn', missing.length > 0);
   ui.rConclude.textContent = `Concluir a revisão de ${nameOf(doc.current)}`;
   ui.rConclude.disabled = !tempoDone() || !cifraDone();
@@ -2957,25 +2880,13 @@ function renderReview() {
   ui.rStats.replaceChildren(...stats.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   renderIssues(issues);
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
-  ui.rHint.textContent = reviewHint(missing, issues);
+  ui.rHint.textContent = reviewHint({ name: nameOf(doc.current), tempoDone: tempoDone(), cifraDone: cifraDone(), missing, issues });
   // Cada etapa mostra os pontos dela; a Revisão, os dos dados (a lista dela tem todos).
   const count = (where) => issues.filter((issue) => issue.where === where).length;
   panels.issues('tempo', count('tempo'));
   panels.issues('cifras', count('cifras'));
   panels.issues('revisao', count('dados'));
   panels.set('revisao', { done, summary: issues.length ? 'confira e envie ao acervo' : 'nada a conferir' });
-}
-
-/** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */
-function reviewHint(missing, issues) {
-  const name = nameOf(doc.current);
-  if (!tempoDone()) return `Conclua o tempo de ${name} antes.`;
-  if (!cifraDone()) return `Conclua as cifras de ${name} antes: a revisão confere os acordes.`;
-  if (missing.length) {
-    return `Falta preencher: ${missing.map((field) => META_NAMES[field]).join(', ')}.`;
-  }
-  if (issues.length) return `${issues.length === 1 ? '1 ponto ficou aberto' : `${issues.length} pontos ficaram abertos`}: dá para concluir mesmo assim.`;
-  return 'Tudo certo para concluir.';
 }
 
 function renderIssues(issues) {
@@ -3044,41 +2955,16 @@ function setWide(wide) {
 }
 setWide(localStorage.getItem(WIDE_KEY) === '1');
 ui.wide.addEventListener('click', () => setWide(ui.wide.getAttribute('aria-pressed') !== 'true'));
-/**
- * O que dá para preencher sozinho nos dados vazios, cada sugestão ao lado do campo dela (`field`):
- * o nome sem o resto do título do vídeo, os compositores pelo título (lista do acervo), o tom pela
- * cifra, quem toca pelo canal do vídeo e quem transcreveu pelo último nome usado aqui.
- */
-function suggestionsFor(current) {
-  const composers = current.composers.length ? null : composersOf(catalog, current.title);
-  const key = current.key ? null : keyFromCifra(current.cifra);
-  const artist = current.performers.length ? '' : player.author;
-  const correction = isCorrection(doc);
-  const saved = localStorage.getItem(TRANSCRIBER_KEY) ?? '';
-  const transcriber = correction || doc.transcriber ? '' : saved;
-  const reviser = correction && !doc.reviser && saved !== doc.transcriber ? saved : '';
-  const read = looksLikeVideoTitle(current.title) ? readVideoTitle(current.title, catalog) : null;
-  const title = read?.title && read.title !== current.title ? read.title : '';
-  return [
-    title && { field: 'title', value: title, why: 'sem o resto do título do vídeo', apply: () => ({ song: { title } }) },
-    // Um título com homônimos sugere cada obra; a pessoa escolhe a do vídeo (o "Usar todas" pula).
-    ...(composers ?? []).map((names) => ({
-      field: 'composers',
-      value: names.join(' e '),
-      why: composers.length > 1 ? 'uma das obras com esse nome' : 'pelo nome da música',
-      choice: composers.length > 1,
-      apply: () => ({ song: { composers: names } }),
-    })),
-    key && { field: 'key', value: key, why: 'pela cifra', apply: () => ({ song: { key } }) },
-    artist && { field: 'performers', value: artist, why: 'canal do vídeo', apply: () => ({ song: { performers: [{ name: artist }] } }) },
-    transcriber && { field: 'transcriber', value: transcriber, why: 'o último nome usado aqui', apply: () => ({ transcriber }) },
-    reviser && { field: 'reviser', value: reviser, why: 'o último nome usado aqui', apply: () => ({ reviser }) },
-  ].filter(Boolean);
-}
-
 /** Cada sugestão embaixo do campo dela, com "Usar"; "Usar todas as sugestões" quando há várias certas. */
 function renderSuggestions(current) {
-  const items = suggestionsFor(current);
+  const items = suggestionsFor(current, {
+    catalog,
+    author: player.author,
+    saved: localStorage.getItem(TRANSCRIBER_KEY) ?? '',
+    correction: isCorrection(doc),
+    transcriber: doc.transcriber,
+    reviser: doc.reviser,
+  });
   const use = (list, text, label) => {
     const button = Object.assign(document.createElement('button'), { type: 'button', className: 'btn btn--small', textContent: text });
     if (label) button.setAttribute('aria-label', label);
