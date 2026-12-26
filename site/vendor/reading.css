@@ -1271,6 +1271,34 @@
   background: var(--cby-mark, var(--cby-soft));
 }
 
+/* As etiquetas das partes (rulertags.ts): em cima da faixa de cores, no pé da régua, como marcadores
+   no começo de cada parte (sem uma fileira a mais, a cifra fica mais perto do vídeo). As alças do loop
+   (z-index 3) ficam por cima delas; perto de uma etiqueta, clicar nela ou na régua leva ao mesmo ponto. */
+.cby-ruler__tags {
+  position: relative;
+  z-index: 1;
+  height: 20px;
+  margin-top: -13px;
+  pointer-events: none;
+}
+
+.cby-ruler__tags[hidden] {
+  display: none;
+}
+
+.cby-ruler__tag {
+  position: absolute;
+  top: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 0 0 2px var(--cby-inset);
+}
+
+/* As que ainda vêm: o fundo da régua, para a faixa de cores não riscar o nome */
+.cby-ruler__tag:not(.cby-part-tag--played, .cby-part-tag--now) {
+  background: var(--cby-inset);
+}
+
 /* A folga fora da música aberta: apagada */
 .cby-ruler__dim {
   position: absolute;
@@ -1917,10 +1945,15 @@
   opacity: 1;
 }
 
-/* A contagem no aviso do loop: o metrônomo aceso (ligada) ou apagado (desligada), separado do texto */
+/* A pré-contagem no aviso do loop: "1234" aceso (ligada) ou apagado (desligada, ou o trecho fora do
+   início de um compasso: o clique ajusta), separado do texto */
 .cby-loop__count {
-  width: 26px;
+  width: auto;
   height: 24px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
   margin-left: 2px;
   border-left: 1px solid var(--cby-loop-ink);
   border-radius: 0 6px 6px 0;
@@ -1928,6 +1961,11 @@
 
 .cby-loop__count[aria-pressed='false'] {
   opacity: 0.4;
+}
+
+/* Fora do início de um compasso: apagado, com a divisão tracejada; a dica explica e o clique ajusta */
+.cby-loop__count--snap {
+  border-left-style: dashed;
 }
 
 /* As camadas da régua (rulerlayers.ts): pílulas com o ícone e o nome, acesas quando ligadas. O editor

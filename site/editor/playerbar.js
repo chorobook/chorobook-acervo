@@ -11,7 +11,7 @@
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { setPressed } from './toggle.js';
-import { fillTag, keepInside, LoopBadge, partKey, RulerLayers, TimeRuler } from '../vendor/chorobook.js';
+import { LoopBadge, RulerLayers, TimeRuler } from '../vendor/chorobook.js';
 
 export const SPEEDS = [0.5, 0.75, 1];
 /** Quanto as setas andam na régua (segundos). */
@@ -41,7 +41,6 @@ export class PlayerBar {
       from: byId('p-from'),
       to: byId('p-to'),
       track: byId('p-track'),
-      tags: byId('p-tags'),
       metro: byId('p-metro'),
       mute: byId('p-mute'),
       speed: byId('p-speed'),
@@ -60,7 +59,8 @@ export class PlayerBar {
         onLoop: (loop) => actions.onLoopRange(loop),
         onPreview: (loop) => (loop ? this.badge.renderDrag(loop) : this.showBadge()),
       },
-      { lens: 'above' },
+      // As etiquetas das partes são da régua (as mesmas da faixa da extensão): no começo de cada parte.
+      { lens: 'above', tags: true },
     );
     this.ui.track.append(this.ruler.element);
     // O aviso do loop, o mesmo da extensão, logo depois do ↻ que o liga: o × apaga (o Esc fica com a
@@ -214,10 +214,10 @@ export class PlayerBar {
     ui.speed.classList.toggle('p-speed--changed', rate !== 1);
     for (const { rate: value, button } of this.speedButtons) button.setAttribute('aria-pressed', String(value === rate));
     const { layers } = this;
-    this.parts = layers.is('parts') ? parts : [];
+    const shownParts = layers.is('parts') ? parts : [];
     this.ruler.render({
       span,
-      parts: this.parts.map(({ label, from, to }) => ({ label, from, to })),
+      parts: shownParts.map(({ label, name, from, to }) => ({ label, name, from, to })),
       editable: true,
       marks: layers.is('beats') ? marks : [],
       strongMarks: layers.is('beats') ? strongMarks : [],
@@ -227,10 +227,6 @@ export class PlayerBar {
     });
     // O loop a régua guarda; aqui ficam só o ↻ e o selo dele (this.loop, com o nome do trecho).
     this.ruler.setLoop(loop, loopOn);
-    ui.tags.hidden = this.parts.length === 0;
-    ui.tags.replaceChildren(...this.parts.map((part) => this.tagOf(part)));
-    // No meio do trecho, na escala da régua, mas dentro da largura: a primeira parte curta não corta.
-    this.parts.forEach(({ from, to }, k) => keepInside(ui.tags.children[k], ui.tags, this.ruler.position((from + to) / 2)));
     ui.track.setAttribute('aria-label', `Posição em ${song.name}`);
     ui.track.setAttribute('aria-valuemin', String(Math.round(span.from)));
     ui.track.setAttribute('aria-valuemax', String(Math.round(span.to)));
@@ -258,28 +254,11 @@ export class PlayerBar {
   }
 
   /** A etiqueta de uma parte, embaixo da régua (a posição vem de render): um clique vai ao começo. */
-  tagOf({ label, name, from }) {
-    const tag = document.createElement('button');
-    tag.type = 'button';
-    // A etiqueta da parte, a mesma da visão geral (vendor): só a linha nas que vêm, cheia nas que já
-    // tocaram, e a de agora enche com a agulha (follow).
-    tag.className = 'cby-part-tag p-tag';
-    tag.dataset.part = partKey(label);
-    tag.textContent = label;
-    tag.title = `Ir para ${name} (${formatClock(from)})`;
-    tag.addEventListener('click', () => this.actions.onSeek(from));
-    return tag;
-  }
-
   /** A cada quadro: posição, onde está, o acorde da vez (`badge`, em Cifras) e o botão de play. */
   follow({ time, playing, where, badge = null }) {
     const { ui } = this;
     this.time = time;
     this.ruler.follow(time, badge);
-    (this.parts ?? []).forEach(({ from, to }, k) => {
-      const tag = ui.tags.children[k];
-      if (tag) fillTag(tag, to > from ? Math.min(1, Math.max(0, (time - from) / (to - from))) : 0);
-    });
     ui.track.setAttribute('aria-valuenow', String(Math.round(time)));
     ui.track.setAttribute('aria-valuetext', formatClock(time));
     ui.where.textContent = where;

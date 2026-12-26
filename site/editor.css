@@ -2112,20 +2112,8 @@ input:focus-visible,
   grid-template-columns: auto 1fr auto;
   column-gap: 10px;
   align-items: center;
-}
-
-/* As etiquetas das partes, embaixo da trilha, cada uma no meio do trecho da sua cor. */
-.p-tags {
-  grid-column: 2;
-  position: relative;
-  height: 24px;
-}
-
-.p-tag {
-  position: absolute;
-  top: 3px;
-  cursor: pointer;
-  transform: translateX(-50%);
+  /* As etiquetas das partes descem um pouco abaixo da régua */
+  padding-bottom: 6px;
 }
 
 .p-clock {
