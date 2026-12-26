@@ -279,9 +279,12 @@
                 <span class="importer__n">1</span>
                 <div class="importer__content">
                   <strong>Escolha a cifra</strong>
-                  <span class="small muted">Arquivo <code>.song.json</code> do ChoroBook. As que você já usou ficam aqui.</span>
-                  <div id="c-imp-songs" class="importer__list"></div>
-                  <div><button id="c-imp-pick" class="link importer__pick" type="button"></button><input id="c-file" type="file" accept=".json,application/json" hidden /></div>
+                  <div class="importer__choices">
+                    <button id="c-imp-pick" class="btn btn--small" type="button"></button>
+                    <button id="c-blank" class="btn btn--small" type="button">Começar em branco</button>
+                    <input id="c-file" type="file" accept=".json,application/json" hidden />
+                  </div>
+                  <span id="c-imp-chosen" class="small muted" hidden></span>
                   <p id="c-file-info" class="small hint--bad" aria-live="polite"></p>
                 </div>
               </section>
@@ -304,10 +307,6 @@
                   <div id="c-imp-parts" class="importer__list" hidden></div>
                 </div>
               </section>
-              <div id="c-imp-foot" class="importer__foot">
-                <span class="small muted">Para ir ao acervo, a música precisa das cifras.</span>
-                <button id="c-blank" class="btn btn--small" type="button">Começar em branco</button>
-              </div>
             </div>
             <div id="c-area" hidden>
               <div id="c-frozen" class="frozen" role="status" hidden>

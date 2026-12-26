@@ -2727,8 +2727,7 @@ input:focus-visible,
   border-radius: 10px;
 }
 
-.importer__head,
-.importer__foot {
+.importer__head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2802,10 +2801,10 @@ input:focus-visible,
   letter-spacing: 0.04em;
 }
 
-.importer__pick {
-  padding: 0;
-  color: var(--accent);
-  font-size: 13px;
+.importer__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .importer__row {

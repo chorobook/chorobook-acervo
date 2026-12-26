@@ -1,10 +1,14 @@
-// Importar a cifra (painel 3), em duas etapas: 1. escolher a cifra (uma usada antes ou do
-// computador); 2. importar inteira, com a forma da gravação, ou uma parte de cada vez. As duas
+// Importar a cifra (painel 3), em duas etapas: 1. escolher a cifra (do computador) ou começar em
+// branco; 2. importar inteira, com a forma da gravação, ou uma parte de cada vez. As duas
 // começam no compasso selecionado; sem seleção, no 1 (inteira) ou logo depois do que já foi
 // importado (por partes).
 
 import { nextFreeMeasure, parseSong, songParts } from '../vendor/chorobook.js';
-import { formOf, recentSongs, rememberSong } from './songlib.js';
+
+/** "A A B A" ou "A B C Final": as partes da cifra na ordem. */
+export const formOf = (song) => song.parts.map((part) => part.label).join(' ');
+/** A lista das cifras usadas antes, que saiu do editor: apagada do navegador de quem a tinha. */
+const OLD_SONGS_KEY = 'chorobook-editor:cifras';
 
 function node(tag, className, parent, text = '') {
   const element = document.createElement(tag);
@@ -39,7 +43,7 @@ export class Importer {
       root: byId('c-importer'),
       title: byId('c-imp-title'),
       close: byId('c-imp-close'),
-      songs: byId('c-imp-songs'),
+      chosen: byId('c-imp-chosen'),
       file: byId('c-file'),
       pick: byId('c-imp-pick'),
       info: byId('c-file-info'),
@@ -52,9 +56,12 @@ export class Importer {
       run: byId('c-do-import'),
       parts: byId('c-imp-parts'),
       blank: byId('c-blank'),
-      foot: byId('c-imp-foot'),
     };
-    this.songs = recentSongs(storage);
+    try {
+      storage.removeItem(OLD_SONGS_KEY);
+    } catch {
+      // Sem acesso ao armazenamento: nada a apagar.
+    }
     this.song = null;
     this.mode = 'song';
     /** O compasso escrito à mão (1, 2...), ou null para seguir a sugestão. */
@@ -90,7 +97,6 @@ export class Importer {
     if (!file) return;
     try {
       this.choose(parseSong(JSON.parse(await file.text())));
-      this.songs = rememberSong(this.storage, this.song);
       this.ui.info.textContent = '';
     } catch (error) {
       this.ui.info.textContent = `Não consegui ler a cifra: ${error.message}`;
@@ -132,19 +138,11 @@ export class Importer {
     if (!visible) return;
     ui.title.textContent = state.cifra ? `Importar para ${state.title}` : `Importar a cifra de ${state.title}`;
     ui.close.hidden = !state.cifra;
-    ui.foot.hidden = !!state.cifra;
-    ui.songs.replaceChildren(
-      ...this.songs.map((song) => {
-        const button = item(songTitle(song), formOf(song), () => {
-          this.choose(song);
-          this.songs = rememberSong(this.storage, song);
-          this.render(this.state);
-        });
-        button.setAttribute('aria-pressed', String(song.title === this.song?.title));
-        return button;
-      }),
-    );
-    ui.pick.textContent = this.songs.length ? 'Outra do computador…' : 'Escolher do computador…';
+    // Em branco só enquanto não há cifra; depois, importar é para trocar ou completar.
+    ui.blank.hidden = !!state.cifra;
+    ui.pick.textContent = this.song ? 'Trocar a cifra…' : 'Do computador…';
+    ui.chosen.hidden = !this.song;
+    ui.chosen.textContent = this.song ? `${songTitle(this.song)} · ${formOf(this.song)}` : '';
     ui.step.hidden = !this.song;
     if (!this.song) return;
     for (const button of ui.modes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.mode === this.mode));
