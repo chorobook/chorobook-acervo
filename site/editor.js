@@ -308,6 +308,8 @@ const player = new Player(frameWindow, () => onPlayerChange());
 let bridgeTime = null;
 const bridge = new Bridge(frameWindow, {
   onTime: (data) => {
+    // Antes do pulo pendente chegar, o vídeo ainda está no começo: a agulha fica onde foi pedido.
+    if (player.awaitingSeek(data.time)) return;
     bridgeTime = { ...data, at: performance.now() };
   },
   onReady: () => {

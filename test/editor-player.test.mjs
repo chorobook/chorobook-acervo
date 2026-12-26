@@ -34,10 +34,26 @@ test('player: o pulo pedido antes do primeiro play é refeito quando o vídeo co
   sent.length = 0;
   deliver(player, { currentTime: 0.1, playerState: PLAYING });
   assert.deepEqual(sent.map((m) => [m.func, m.args]), [['seekTo', [6.5, true]]]);
-  // Uma vez só: depois de começar, nada pendente.
+  // Uma vez só; enquanto o player não chega lá, a agulha fica no ponto pedido (não volta ao 0:00).
   sent.length = 0;
   deliver(player, { currentTime: 0.4, playerState: PLAYING });
   assert.deepEqual(sent, []);
+  assert.ok(Math.abs(player.position() - 6.5) < 0.1, 'a agulha não volta ao começo');
+  assert.equal(player.awaitingSeek(0.4), true, 'a ponte também espera');
+  deliver(player, { currentTime: 6.6, playerState: PLAYING });
+  assert.equal(player.pendingSeek, null, 'chegou: nada mais pendente');
+  assert.equal(player.time, 6.6);
+});
+
+test('player: um pulo depois de o vídeo começar cancela o pendente', () => {
+  const player = new Player(() => ({ postMessage() {} }));
+  deliver(player, { currentTime: 0, playerState: -1 });
+  player.seek(6.5);
+  deliver(player, { currentTime: 0.1, playerState: PLAYING });
+  player.seek(20);
+  assert.equal(player.pendingSeek, null);
+  deliver(player, { currentTime: 20.1, playerState: PLAYING });
+  assert.equal(player.time, 20.1);
 });
 
 test('player: se o player já foi para o ponto pedido, não pula de novo', () => {

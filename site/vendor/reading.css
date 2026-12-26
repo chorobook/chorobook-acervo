@@ -1219,34 +1219,21 @@
 }
 
 /* O loop onde ele não se marca: uma linha fina em cima */
-/* O loop, em todas as réguas: uma faixa branca clara de cima a baixo, com uma linha fina no começo e
-   no fim e uma mais grossa em cima (acesa quando repete). Com zoom, a ponta fora da janela fica sem
-   a linha. */
+/* O loop, em todas as réguas: uma faixa branca clara de cima a baixo, com uma linha em cima (acesa
+   quando repete). Sem linhas nas pontas: elas se confundiam com as marcas e as bordas dos compassos. */
 .cby-ruler__loop {
   position: absolute;
   top: 0;
   bottom: 0;
   box-sizing: border-box;
   border-top: 3px solid color-mix(in srgb, var(--cby-loop) 40%, transparent);
-  border-right: 1px solid color-mix(in srgb, var(--cby-loop) 55%, transparent);
-  border-left: 1px solid color-mix(in srgb, var(--cby-loop) 55%, transparent);
   background: color-mix(in srgb, var(--cby-loop) 7%, transparent);
   pointer-events: none;
 }
 
 .cby-ruler__loop.cby-ruler__loop--on {
   border-top-color: var(--cby-loop);
-  border-right-color: color-mix(in srgb, var(--cby-loop) 80%, transparent);
-  border-left-color: color-mix(in srgb, var(--cby-loop) 80%, transparent);
   background: color-mix(in srgb, var(--cby-loop) 11%, transparent);
-}
-
-.cby-ruler__loop--cut-from {
-  border-left: 0;
-}
-
-.cby-ruler__loop--cut-to {
-  border-right: 0;
 }
 
 .cby-ruler__loop[hidden] {
@@ -1262,20 +1249,21 @@
   top: 0;
   bottom: 0;
   height: auto;
-  border: 1.5px solid color-mix(in srgb, var(--cby-loop) 35%, transparent);
-  border-radius: 3px;
+  border: 0;
+  border-top: 3px solid color-mix(in srgb, var(--cby-loop) 40%, transparent);
+  border-radius: 0;
   background: color-mix(in srgb, var(--cby-loop) 5%, transparent);
   box-sizing: border-box;
   pointer-events: auto;
 }
 
 .cby-ruler--edit .cby-ruler__loop--on {
-  border-color: var(--cby-loop);
+  border-top-color: var(--cby-loop);
   background: color-mix(in srgb, var(--cby-loop) 16%, transparent);
 }
 
 .cby-ruler--edit .cby-ruler__loop--drag {
-  border-style: dashed;
+  border-top-style: dashed;
 }
 
 /* As alças do loop: finas, e a área de clique cresce só para fora do trecho (um clique dentro, perto
