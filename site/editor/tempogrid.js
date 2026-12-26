@@ -18,7 +18,7 @@
 import { OverviewSelect, OverviewView, TimeRuler } from '../vendor/chorobook.js';
 import { aiChip, icon } from './icons.js';
 import { Stepper } from './stepper.js';
-import { inSelection, markSelected, MeasureSelect } from './measureselect.js';
+import { inSelection, markSelection, MeasureSelect } from './measureselect.js';
 import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
@@ -229,6 +229,7 @@ export class TempoGrid {
     this.picker = new MeasureSelect(this.cells, {
       indexOf: cellIndex,
       indexAt: (event) => this.measureAt(event.clientX),
+      count: () => this.measures.length,
       onSelect: (from, to) => this.onSelect(from, to),
       onPick: (index) => {
         const measure = this.measures.find((m) => m.index === index);
@@ -267,8 +268,11 @@ export class TempoGrid {
 
   // --- o andamento escrito na célula
 
-  /** Abre o andamento do compasso para escrever (nada com o tempo concluído ou num compasso livre). */
-  startEdit(index) {
+  /**
+   * Abre o andamento do compasso para escrever (nada com o tempo concluído ou num compasso livre);
+   * `typed`: o que foi digitado com o compasso selecionado, no lugar do andamento.
+   */
+  startEdit(index, typed = null) {
     const measure = this.measures.find((m) => m.index === index);
     if (this.data?.locked || !measure || measure.free) return;
     if (this.data.locks.includes(index)) {
@@ -276,6 +280,7 @@ export class TempoGrid {
       return;
     }
     this.editing = index;
+    this.typed = typed;
     this.drawEditor();
   }
 
@@ -296,7 +301,8 @@ export class TempoGrid {
 
   /** O campo sobre a célula, refeito depois de cada desenho enquanto estiver aberto. */
   drawEditor() {
-    const typed = this.editor?.dataset.index === String(this.editing) ? this.editor.querySelector('input').value : null;
+    const typed = this.editor?.dataset.index === String(this.editing) ? this.editor.querySelector('input').value : this.typed ?? null;
+    this.typed = null;
     this.editor?.remove();
     this.editor = null;
     this.unmarkEditing();
@@ -323,6 +329,7 @@ export class TempoGrid {
     this.editor = box;
     input.focus();
     if (typed === null) input.select();
+    else input.setSelectionRange(input.value.length, input.value.length);
     return stepper;
   }
 
@@ -349,7 +356,7 @@ export class TempoGrid {
     this.selection = selection;
     this.picker.select(selection);
     this.overview.setRange(selection, false);
-    for (const cell of this.cells.querySelectorAll('.cell')) markSelected(cell, inSelection(selection, Number(cell.dataset.index)));
+    markSelection([...this.cells.querySelectorAll('.cell')], (cell) => inSelection(selection, Number(cell.dataset.index)));
   }
 
   // --- escala
@@ -467,11 +474,11 @@ export class TempoGrid {
     return add;
   }
 
-  /** Põe `element` de `from` a `to` (s) na linha dos compassos, com 1 px de vão. */
+  /** Põe `element` de `from` a `to` (s) na linha dos compassos (a linha leve da célula separa um do outro). */
   place(element, from, to) {
     const left = this.percent(from);
-    element.style.left = `calc(${left}% + 1px)`;
-    element.style.width = `calc(${this.percent(to) - left}% - 2px)`;
+    element.style.left = `${left}%`;
+    element.style.width = `${this.percent(to) - left}%`;
   }
 
   /** A linha dos compassos à vista (os de fora da janela não entram na página). */
@@ -511,9 +518,9 @@ export class TempoGrid {
       const meter = measure.meter ? `, ${measure.index === firstMeter ? 'em' : 'passa a'} ${measure.meter}` : '';
       cell.title = `Compasso ${measure.index + 1} · ${tempo} · ${STATUS_TEXT[status]}${pinned ? ' · travado' : ''}`;
       cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}${pinned ? ', travado' : ''}`);
-      markSelected(cell, inSelection(this.selection, measure.index));
       cells.push(cell);
     }
+    markSelection(cells, (cell) => inSelection(this.selection, Number(cell.dataset.index)));
     if (!locked) {
       const { start, end } = edgeAdds(measures);
       if (start) cells.push(this.addCell(start.from, start.seconds, true));

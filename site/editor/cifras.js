@@ -25,18 +25,49 @@ const NC = /^(n\.?\s?c\.?|pausa)$/i;
 const BRK = /^(breque|brk|𝄽)$/i;
 const ROOT = '([A-G][#b♯♭]?)';
 /**
- * O nome padronizado de uma palavra escrita: N.C. (de nc, NC, pausa), breque (de brk) e os atalhos do
- * iReal Pro logo depois da nota: - é menor (D-7 → Dm7), o é diminuto (Bo → B°), h ou ø é
- * meio-diminuto (Eh → Em7(b5)) e ^ é maior com sétima (C^ → C7M).
+ * O nome padronizado de uma palavra escrita: N.C. (de nc, NC, pausa), breque (de brk), a nota em
+ * maiúscula, também a do baixo (dm → Dm, bb7 → Bb7, a7/c# → A7/C#) e os atalhos do iReal Pro logo depois da nota: - é menor
+ * (D-7 → Dm7), o é diminuto (Bo → B°), h ou ø é meio-diminuto (Eh → Em7(b5)) e ^ é maior com
+ * sétima (C^ → C7M).
  */
 export function chordName(token) {
   if (NC.test(token)) return NO_CHORD;
   if (BRK.test(token)) return BREQUE;
   return token
+    .replace(/^[a-g]|\/[a-g]/g, (note) => note.toUpperCase())
     .replace(new RegExp(`^${ROOT}-`), '$1m')
     .replace(new RegExp(`^${ROOT}o`), '$1°')
     .replace(new RegExp(`^${ROOT}[hø]7?`), '$1m7(b5)')
     .replace(new RegExp(`^${ROOT}\\^7?`), '$17M');
+}
+
+/**
+ * O que está errado num acorde gravado (null se está certo): N.C., o breque e qualquer nome que comece
+ * pela nota (A a G, com ♭ ou ♯) valem; o resto (uma qualidade sem nota, como "m7") não é um acorde, e
+ * o editor o aponta em vermelho, como os compassos fora no Tempo.
+ */
+export function chordProblem(name) {
+  if (name === NO_CHORD || name === BREQUE) return null;
+  if (new RegExp(`^${ROOT}`).test(name)) return null;
+  return `"${name}" não é um acorde: falta a nota (de A a G) antes`;
+}
+
+/** O primeiro problema do que se escreve no campo (as palavras, como gravariam), ou null. */
+export function textProblem(text) {
+  for (const token of text.trim().split(/\s+/)) {
+    if (!token || token === '.' || token === '/' || token === '%') continue;
+    const problem = chordProblem(chordName(token));
+    if (problem) return problem;
+  }
+  return null;
+}
+
+/** Os acordes gravados que não são acordes: [{ measure, name, problem }]. */
+export function badChords(cifra) {
+  return cifra.chords.flatMap(({ measure, name }) => {
+    const problem = chordProblem(name);
+    return problem ? [{ measure, name, problem }] : [];
+  });
 }
 
 export const emptyCifra = () => ({ parts: [], chords: [], endings: [] });
@@ -291,6 +322,18 @@ export function pasteMeasures(cifra, clip, from, to, beatsOf) {
     endings.push(...clip.endings.filter((e) => e.measure === source).map((e) => ({ ...e, measure })));
   }
   return { ...cifra, chords: sortChords(chords), endings: sortByMeasure(endings), end };
+}
+
+/**
+ * A casa que os compassos `from` a `to` pedem: a que todos já têm (para tirar, `on`), ou a seguinte à
+ * última antes deles (depois da 1., a 2.; senão, a 1.).
+ */
+export function endingFor(cifra, from, to) {
+  const has = (number) => Array.from({ length: to - from + 1 }, (_, k) => from + k).every((m) => cifra.endings.some((e) => e.measure === m && e.number === number));
+  const on = [1, 2].find(has);
+  if (on) return { number: on, on: true };
+  const before = cifra.endings.filter((e) => e.measure < from).at(-1);
+  return { number: before?.number === 1 ? 2 : 1, on: false };
 }
 
 /** Casa 1. ou 2. nos compassos `from` a `to`; se todos já têm essa casa, ela sai. */

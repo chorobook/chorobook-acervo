@@ -95,16 +95,15 @@
   letter-spacing: 0.04em;
 }
 
-/* Breque: a pausa (todos param); ocupa só o lugar de um sinal. */
-.cby-reading .cby-chord.cby-chord--rest {
-  font: 400 1.6em/1 'Segoe UI Symbol', 'Noto Music', 'Noto Sans Symbols 2', serif;
+/* Sobre o laranja (o compasso e o tempo de agora), o N.C. fica na cor do texto de lá: o cinza sumia. */
+.cby-reading .cby-cell--current .cby-chord.cby-chord--nc,
+.cby-reading .cby-m--current .cby-chord.cby-chord--nc {
+  color: inherit;
 }
 
-/* Os tempos em silêncio pelo breque, riscados na faixa e na grade. */
-.cby-m__slot--silent,
-.cby-cell__chord--silent {
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--cby-text) 9%, transparent) 0 4px, transparent 4px 9px);
-  border-radius: 3px;
+/* Breque: a pausa (todos param), com o símbolo pela duração (rests.ts); ocupa o lugar do tempo dela. */
+.cby-reading .cby-chord.cby-chord--rest {
+  font: 400 1.6em/1 'Segoe UI Symbol', 'Noto Music', 'Noto Sans Symbols 2', serif;
 }
 
 /* A cor de cada parte */
@@ -144,17 +143,23 @@
 
 .cby-row__label {
   flex: 0 0 56px;
-  padding-top: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 2px 4px;
+  min-width: 0;
+  padding: 6px 4px 0 0;
+  font-size: 12px;
   font-weight: 700;
-  color: var(--cby-part, #6f665a);
+  color: var(--cby-muted);
 }
 
-.cby-row[data-part='other'] .cby-row__label {
-  color: var(--cby-muted);
+/* A vez da parte ("2ª"), pequena ao lado da etiqueta */
+.cby-row__nth {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--cby-part, var(--cby-muted));
 }
 
 .cby-row__bars {
@@ -208,6 +213,19 @@
 .cby-cell--current {
   background: var(--cby-accent);
   color: var(--cby-ground);
+}
+
+/* A agulha na grade: a mesma linha da linear, no ponto do compasso em que a música está (sheet.ts) */
+.cby-cell__needle {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--cby-text);
+  box-shadow: 0 0 8px var(--cby-text);
+  pointer-events: none;
 }
 
 .cby-cell--double,
@@ -345,6 +363,22 @@
 
 .cby-cell__chord:not(:empty) {
   min-width: max-content;
+}
+
+/* A linha pontilhada antes de cada tempo, como na linear (sheet.ts): mais alta que o nome, até onde o
+   corte da célula deixa */
+.cby-cell__chord--beat {
+  position: relative;
+  padding-left: 4px;
+}
+
+.cby-cell__chord--beat::before {
+  content: '';
+  position: absolute;
+  top: -0.4em;
+  bottom: -0.4em;
+  left: 0;
+  border-left: 1px dashed var(--cby-edge);
 }
 
 /* A cifra na grade: a raiz maior que o texto da célula, porque a qualidade sai com metade dela. */
@@ -528,8 +562,23 @@
   border-top: 3px solid var(--cby-text);
 }
 
-.cby-m--current {
-  background: rgb(245 239 230 / 0.06);
+/* Tocando, o compasso de agora acende inteiro, como na grade (strip.ts) */
+.cby-m--current,
+.cby-m--current:hover {
+  background: var(--cby-accent);
+  color: var(--cby-ground);
+}
+
+.cby-m--current .cby-m__num,
+.cby-m--current .cby-m__bpm,
+.cby-m--current .cby-m__slot--empty .cby-m__chord {
+  color: var(--cby-ground);
+}
+
+/* O compasso igual ao anterior: "%" no meio, como na grade */
+.cby-m__slot--repeat {
+  font: 700 20px/1 Georgia, 'Times New Roman', serif;
+  opacity: 0.85;
 }
 
 /* Barra dupla onde a parte muda e final no último compasso */
@@ -630,24 +679,20 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  border-left: 1px dashed var(--cby-edge);
+  border-left: 1px solid transparent;
   font-size: 18px;
   overflow: hidden;
   white-space: nowrap;
 }
 
+/* A linha pontilhada no começo de cada tempo (slots.ts: a mesma regra da grade) */
+.cby-m__slot--beat {
+  border-left: 1px dashed var(--cby-edge);
+}
+
 .cby-lin--diagrams .cby-m__slot {
   justify-content: flex-start;
   padding-top: 6px;
-}
-
-.cby-m__slot:first-child {
-  border-left-color: transparent;
-}
-
-/* Em colcheias, a linha do meio de cada tempo mais apagada. */
-.cby-m__slots--eighths .cby-m__slot:nth-child(even) {
-  border-left-color: var(--cby-raised);
 }
 
 /* O ponto da casa vazia; a cifra tem a fonte dela (.cby-chord). */
@@ -664,15 +709,6 @@
   font-weight: 400;
 }
 
-.cby-m__slot--now {
-  background: var(--cby-accent);
-  color: var(--cby-ground);
-}
-
-/* O andamento fica por cima da primeira casa: escurece junto quando ela acende */
-.cby-m__bpm:has(+ .cby-m__slot--now) {
-  color: var(--cby-ground);
-}
 
 /* Desenhos dos acordes, embaixo do nome na visão linear */
 .cby-diagram {
@@ -716,19 +752,19 @@
 }
 
 
-/* Na casa acesa (fundo âmbar), o desenho troca de cor para continuar legível. */
-.cby-m__slot--now .cby-diagram__line,
-.cby-m__slot--now .cby-diagram__nut,
-.cby-m__slot--now .cby-diagram__open {
+/* No compasso aceso (fundo âmbar), o desenho troca de cor para continuar legível. */
+.cby-m--current .cby-diagram__line,
+.cby-m--current .cby-diagram__nut,
+.cby-m--current .cby-diagram__open {
   stroke: var(--cby-ground);
 }
 
-.cby-m__slot--now .cby-diagram text,
-.cby-m__slot--now .cby-diagram__dot {
+.cby-m--current .cby-diagram text,
+.cby-m--current .cby-diagram__dot {
   fill: var(--cby-ground);
 }
 
-.cby-m__slot--now .cby-diagram .cby-diagram__finger {
+.cby-m--current .cby-diagram .cby-diagram__finger {
   fill: var(--cby-accent);
 }
 
@@ -754,19 +790,30 @@
   min-width: 0;
 }
 
-/* A etiqueta de uma parte: a mesma na visão geral e na linha das partes da linear (sempre cheia).
-   Na visão geral, só a linha nas partes que vêm, cheia nas que já tocaram, e na que está tocando
-   enche da esquerda para a direita com a agulha (--cby-fill, de dom.ts/fillTag) */
+/* A etiqueta de uma parte: a mesma em todo lugar (a visão geral, a linear, a grade e, no acervo, o
+   player). Na linear e na grade, sempre cheia (--on); onde há o andamento (a visão geral, o player),
+   só a linha nas partes que vêm, cheia nas que já tocaram, e na que está tocando enche da esquerda
+   para a direita com a agulha (--cby-fill, de dom.ts/fillTag). Escolhida (--picked): o anel. */
 .cby-part-tag {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 22px;
+  height: 18px;
   padding: 0 7px;
   overflow: hidden;
   border: 1px solid var(--cby-part, var(--cby-muted));
   border-radius: 999px;
   background: transparent;
   color: var(--cby-part, var(--cby-muted));
-  font: 700 11px/1.5 Roboto, Arial, sans-serif;
-  text-overflow: clip;
+  font: 700 11px/16px Roboto, Arial, sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cby-part-tag--picked {
+  box-shadow: 0 0 0 2px var(--cby-ground), 0 0 0 4px var(--cby-text);
 }
 
 .cby-part-tag--on,
@@ -788,6 +835,7 @@
 }
 
 .cby-ov__label--none {
+  height: 18px;
   visibility: hidden;
 }
 
@@ -1075,7 +1123,6 @@
   position: absolute;
   bottom: 0;
   z-index: 2;
-  line-height: 15px;
 }
 
 /* O desenho do acorde na linear (linear.ts): numa casa estreita, encolhe para caber (a altura vem

@@ -1822,14 +1822,58 @@ input:focus-visible,
   background: color-mix(in srgb, var(--ok) 22%, var(--raised));
 }
 
-/* A seleção de compassos, a mesma em todo o editor (measureselect.js, markSelected): as células do
-   Tempo, a linear e a grade das Cifras. O compasso da agulha na grade fica com o laranja dele. */
+/* A seleção de compassos, a mesma em todo o editor (measureselect.js, markSelection): as células do
+   Tempo, a linear e a grade das Cifras. Um retângulo só em volta de cada trecho seguido (as bordas de
+   cima e de baixo em todos, a esquerda no primeiro e a direita no último). O compasso que está tocando
+   fica com o laranja dele, na grade e na linear. */
 .msel {
-  box-shadow: inset 0 0 0 2px var(--info);
+  --sel-left: 0 0 0 0 transparent;
+  --sel-right: 0 0 0 0 transparent;
+  box-shadow: inset 0 2px 0 var(--info), inset 0 -2px 0 var(--info), var(--sel-left), var(--sel-right);
 }
 
-.msel:not(.cby-cell--current) {
+.msel--start {
+  --sel-left: inset 2px 0 0 var(--info);
+}
+
+.msel--end {
+  --sel-right: inset -2px 0 0 var(--info);
+}
+
+.msel:not(.cby-cell--current, .cby-m--current) {
   background: color-mix(in srgb, var(--info) 22%, transparent);
+}
+
+/* O que não é acorde (uma qualidade sem nota): o compasso pintado de vermelho e os acordes em
+   vermelho, na linear, na grade e na Leitura (editor.js, markBadChords); e o campo vermelho.
+   Selecionado, o vermelho continua (a borda azul da seleção fica por cima). */
+.cell-bad,
+.cell-bad.msel:not(.cby-cell--current, .cby-m--current) {
+  background: color-mix(in srgb, var(--off) 24%, transparent);
+}
+
+.cell-bad .cby-chord {
+  color: var(--off);
+}
+
+/* Na visão geral das Cifras, a barrinha do compasso com o acorde errado. */
+#c-area .cby-ov__m[data-tone='bad'] {
+  background: var(--off);
+}
+
+.mfield.mfield--bad,
+.c-sel-text.mfield--bad {
+  border-color: var(--off);
+  box-shadow: 0 0 0 1px var(--off);
+}
+
+/* A barra de escrever no cabeçalho do teclado (como a de fórmulas do Excel): o compasso selecionado */
+.c-sel-text {
+  flex: 1;
+  min-width: 160px;
+  max-width: 420px;
+  height: 32px;
+  font: 700 15px/1 Georgia, 'Times New Roman', serif;
 }
 
 /* Barra dos compassos selecionados */
@@ -2019,28 +2063,9 @@ input:focus-visible,
 
 .p-tag {
   position: absolute;
-  top: 2px;
-  min-width: 26px;
-  height: 20px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--part);
-  color: var(--ground);
-  font-size: 11px;
-  font-weight: 700;
-  opacity: 0.55;
+  top: 3px;
+  cursor: pointer;
   transform: translateX(-50%);
-}
-
-.p-tag:hover,
-.p-tag:focus-visible,
-.p-tag--now {
-  opacity: 1;
-}
-
-.p-tag--now {
-  box-shadow: 0 0 0 2px var(--text);
 }
 
 .p-clock {
@@ -2251,16 +2276,6 @@ input:focus-visible,
   width: 220px;
 }
 
-/* As cores das partes: cada lugar usa --part como quiser (faixa, etiquetas, player, marcar). */
-.part-A { --part: #e0a458; }
-.part-B { --part: #6fb3d2; }
-.part-C { --part: #9ccf7a; }
-.part-D { --part: #c9a0e8; }
-.part-E { --part: #e57a6e; }
-.part-Intro { --part: #bfae8a; }
-.part-Coda { --part: #d98fb0; }
-.part-other { --part: #d9cfc0; }
-
 /* Faixa das cifras: o desenho vem do vendor (reading.css), o mesmo da extensão, com a visão geral em
    cima; aqui, a edição. Parado, dá para rolar à mão. */
 #chord-strip {
@@ -2274,13 +2289,9 @@ input:focus-visible,
   background: transparent;
 }
 
-/* A parte selecionada: a etiqueta com um anel */
+/* A etiqueta da parte se clica (escolhe a parte; o anel é o cby-part-tag--picked do vendor) */
 #chord-strip .cby-lin__tag {
   cursor: pointer;
-}
-
-#chord-strip .cby-lin__tag--picked {
-  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
 }
 
 /* O campo de escrever o compasso (measurefield.js), sobre a célula, na linear e na grade */
@@ -2331,6 +2342,12 @@ input:focus-visible,
   align-items: center;
   text-align: left;
   font-size: 14px;
+}
+
+.cmenu__field {
+  width: 100%;
+  height: 32px;
+  margin: 2px 0;
 }
 
 .cmenu__item:hover:not(:disabled),
@@ -3155,15 +3172,6 @@ input:focus-visible,
 }
 
 /* Os botões de marcar parte, cada um na cor da parte. */
-.choices .markbtn {
-  color: var(--part);
-  font-weight: 700;
-}
-
-.choices .markbtn:hover {
-  background: color-mix(in srgb, var(--part) 18%, transparent);
-}
-
 /* Fora do site publicado (devribbon.js): uma fita "DEV" na diagonal, no canto de cima à direita,
    como a de debug do Flutter. Não pega cliques. */
 .dev-ribbon {
@@ -3397,19 +3405,22 @@ input:focus-visible,
   display: none;
 }
 
-/* Tocada e Leitura: cada botão mostra ou esconde a sua visão (o olho aberto: à vista) */
-.cview__toggles {
+/* Editar ou Leitura: duas posições numa peça só; acender uma apaga a outra */
+.switcher {
   display: inline-flex;
-  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--inset);
 }
 
-.cview__toggle {
+.switcher__btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -3417,17 +3428,50 @@ input:focus-visible,
   cursor: pointer;
 }
 
-.cview__toggle[aria-pressed='true'] {
-  border-color: var(--accent-dim);
+.switcher__btn:hover:not([aria-pressed='true']) {
   color: var(--text);
 }
 
-.cview__toggle:hover:not(:disabled) {
+.switcher__btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--ground);
+  font-weight: 600;
+  cursor: default;
+}
+
+.switcher__btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* A linear e a grade: botões de ícone, acesos como os do player (.round) */
+.cview__views {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.round.cview__btn {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.round.cview__btn[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.round.cview__btn:hover:not([aria-disabled='true']) {
   border-color: var(--accent);
 }
 
-.cview__toggle:disabled {
+.round.cview__btn[aria-disabled='true'] {
   cursor: default;
+}
+
+.cview__btn svg {
+  width: 17px;
+  height: 17px;
 }
 
 /* A linear e a grade juntas: um respiro entre as duas */
@@ -3437,10 +3481,6 @@ input:focus-visible,
 
 .cview {
   gap: 12px;
-}
-
-.cview__toggles[hidden] {
-  display: none;
 }
 
 /* O aviso da leitura: só de ler */
@@ -3458,15 +3498,88 @@ input:focus-visible,
 }
 
 /* O teclado de símbolos (chordpad.js): aparece com o campo de escrever aberto */
+/* Preso (o alfinete): embaixo da tela, logo acima do player (--dock-h, medido no editor.js), à vista
+   mesmo no fim de uma música longa, como o teclado do iReal */
+.chordpad--pinned {
+  position: sticky;
+  bottom: calc(var(--dock-h, 0px) + 24px);
+  z-index: 4;
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.35);
+}
+
 .chordpad {
-  display: grid;
-  gap: 6px;
+  /* As linhas uma ao lado da outra quando cabem: preso embaixo, o teclado toma pouca altura */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  align-items: center;
   margin: 8px 0;
   padding: 10px;
   border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--inset);
 }
+
+/* O cabeçalho da seleção: o que está selecionado e as ações dele */
+.chordpad__head:empty,
+.chordpad__sel:empty {
+  display: none;
+}
+
+.chordpad__top,
+.chordpad > .chord-help {
+  flex-basis: 100%;
+}
+
+.chordpad__top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.chordpad__head {
+  flex: 1;
+}
+
+.chordpad__pin {
+  margin-left: auto;
+}
+
+.chordpad__pin[aria-pressed='true'] {
+  border-color: var(--accent-dim);
+  color: var(--accent);
+}
+
+.chordpad__sel {
+  display: contents;
+}
+
+.chordpad__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.chordpad__actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Escrevendo num campo, as ações da seleção ficam à vista, apagadas */
+.chordpad [inert] {
+  opacity: 0.4;
+}
+
+.chordpad__key[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel));
+}
+
 
 .chordpad[hidden] {
   display: none;
@@ -3480,7 +3593,7 @@ input:focus-visible,
 }
 
 .chordpad__label {
-  width: 132px;
+  margin-right: 4px;
   color: var(--muted);
   font-size: 11.5px;
   letter-spacing: 0.5px;
@@ -3489,8 +3602,8 @@ input:focus-visible,
 
 .chordpad__key {
   position: relative;
-  min-width: 42px;
-  height: 38px;
+  min-width: 40px;
+  height: 36px;
   padding: 0 10px 8px;
   border: 1px solid var(--edge);
   border-radius: 7px;
@@ -3544,15 +3657,8 @@ input:focus-visible,
   user-select: none;
 }
 
-/* O rótulo da parte na grade faz o que a etiqueta da linear faz: escolhe a parte (anel) */
-.cgrid .cby-row__label:not(:empty) {
+/* A etiqueta da parte na grade faz o que a da linear faz: escolhe a parte (o mesmo anel) */
+.cgrid .cby-row__label .cby-part-tag {
   cursor: pointer;
-}
-
-.cgrid .cby-row__label--picked {
-  align-self: flex-start;
-  border-radius: 999px;
-  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
-  text-align: center;
 }
 

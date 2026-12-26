@@ -8,7 +8,7 @@
 import { composersOf } from './composers.js';
 import { looksLikeVideoTitle, readVideoTitle } from './videotitle.js';
 import { BREQUE, meterAt, normalizeKey, readingLines as songReadingLines } from '../vendor/chorobook.js';
-import { measureBeats, partsOf, splitMarks, textOfChords } from './cifras.js';
+import { badChords, measureBeats, partsOf, splitMarks, textOfChords } from './cifras.js';
 import { measuresOf } from './timing.js';
 
 /** Os dados que a revisão pede, com o nome para o aviso do que falta. */
@@ -102,6 +102,10 @@ function cifraIssues(cifra, beatsOf) {
   const texts = chordTexts(cifra, beatsOf);
   const parts = partsOf(cifra, count);
   const issues = [];
+  // O que não é acorde (uma qualidade sem nota): vem antes, é erro de digitação com certeza.
+  for (const { measure, problem } of badChords(cifra)) {
+    issues.push({ text: `Compasso ${measure + 1}: ${problem}.`, where: 'cifras', from: measure, to: measure });
+  }
   for (const part of parts) {
     const empty = [];
     for (let m = part.start; m < part.end; m++) if (!texts[m]) empty.push(m);

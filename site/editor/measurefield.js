@@ -12,7 +12,8 @@ export class MeasureField {
 
   /**
    * @param {{ cell: HTMLElement, container: HTMLElement, anchor: HTMLElement, text: string,
-   *   caret?: [number, number] | null, label: string, onClose: (text: string | null, step: number) => void }}
+   *   caret?: [number, number] | null, label: string, onClose: (text: string | null, step: number) => void,
+   *   check?: (text: string) => string | null }} `check`: o que está errado no texto (o campo fica vermelho)
    *   options `container`: o elemento posicionado onde o campo entra (ele rola junto com a célula);
    *   `anchor`: o teclado aparece depois dele; `onClose(texto, passo)`: texto null se desistiu,
    *   passo 1 ou -1 com Tab.
@@ -24,7 +25,7 @@ export class MeasureField {
   }
 }
 
-function openField({ cell, container, text, caret = null, label, onClose }) {
+function openField({ cell, container, text, caret = null, label, onClose, check = () => null }) {
   const input = document.createElement('input');
   input.className = 'field mfield';
   input.type = 'text';
@@ -40,6 +41,15 @@ function openField({ cell, container, text, caret = null, label, onClose }) {
     height: `${rect.height}px`,
   });
   container.append(input);
+  // O que não é acorde (check diz o que está errado): o campo fica vermelho enquanto estiver assim.
+  const validate = () => {
+    const problem = check(input.value);
+    input.classList.toggle('mfield--bad', problem !== null);
+    input.setAttribute('aria-invalid', String(problem !== null));
+    input.title = problem ?? '';
+  };
+  input.addEventListener('input', validate);
+  validate();
   input.focus();
   if (caret) input.setSelectionRange(...caret);
   else input.select();

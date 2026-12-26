@@ -1,5 +1,6 @@
 // Menu do clique direito: uma lista de ações perto do ponteiro. Fecha com Esc, com um clique fora
-// ou ao escolher uma ação. As setas andam pelas ações.
+// ou ao escolher uma ação. As setas andam pelas ações. Um item pode ser um campo (`field`): escrever e
+// dar Enter faz a ação com o texto (o nome de outra parte, por exemplo).
 
 function node(tag, className, text = '') {
   const element = document.createElement(tag);
@@ -27,7 +28,8 @@ export class ContextMenu {
   }
 
   /**
-   * Abre em (x, y) da janela. `items`: { label, key, run, disabled, title } ou 'sep' (separador).
+   * Abre em (x, y) da janela. `items`: { label, key, run, disabled, title }, 'sep' (separador) ou
+   * { field: { placeholder, label, run(texto) } } (um campo: Enter faz `run` com o que foi escrito).
    * `label` é o título do menu (para leitores de tela e no topo).
    */
   show(x, y, label, items) {
@@ -38,6 +40,7 @@ export class ContextMenu {
         sep.setAttribute('role', 'separator');
         return sep;
       }
+      if (item.field) return this.field(item.field);
       const button = node('button', 'cmenu__item');
       button.type = 'button';
       button.setAttribute('role', 'menuitem');
@@ -58,6 +61,22 @@ export class ContextMenu {
     this.root.style.left = `${Math.max(4, Math.min(x, innerWidth - width - 4))}px`;
     this.root.style.top = `${Math.max(4, Math.min(y, innerHeight - height - 4))}px`;
     this.buttons()[0]?.focus();
+  }
+
+  field({ placeholder, label, run }) {
+    const input = node('input', 'field cmenu__field');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.maxLength = 16;
+    input.placeholder = placeholder;
+    input.setAttribute('aria-label', label);
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || !input.value.trim()) return;
+      event.preventDefault();
+      this.close();
+      run(input.value.trim());
+    });
+    return input;
   }
 
   close() {

@@ -56,6 +56,41 @@ test('seleção de compassos: clique direito fora da seleção escolhe e abre o 
   assert.equal(calls.menu, 2);
 });
 
+test('seleção de compassos: as setas andam com o cursor e, com Shift, estendem da âncora', () => {
+  const { picker, calls } = make({ count: () => 10 });
+  picker.pick(4);
+  picker.step(1, false);
+  assert.deepEqual(calls.selected.at(-1), [5, 5], '→ anda um');
+  picker.step(1, true);
+  picker.step(1, true);
+  assert.deepEqual(calls.selected.at(-1), [5, 7], 'Shift+→ estende');
+  picker.step(-1, true);
+  assert.deepEqual(calls.selected.at(-1), [5, 6], 'Shift+← volta a ponta que anda');
+  picker.moveTo(9, false);
+  picker.step(1, false);
+  assert.deepEqual(calls.selected.at(-1), [9, 9], 'para no último');
+  assert.equal(calls.picked.at(-1), 9, 'escolher pelo teclado também leva a agulha');
+});
+
+test('teclas da seleção: digitar escreve, F2 abre, as setas andam (só as que a etapa tem)', () => {
+  const done = [];
+  const key = (k, extra = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault() {}, ...extra });
+  const tempo = {
+    selection: { from: 3, to: 3 },
+    edit: (i) => done.push(`edit ${i}`),
+    typeable: (k) => /^\d$/.test(k),
+    type: (i, k) => done.push(`type ${i} ${k}`),
+    moveX: (d, extend) => done.push(`x ${d} ${extend}`),
+  };
+  assert.equal(selectionKey(key('9'), tempo), true);
+  assert.equal(selectionKey(key('a'), tempo), false, 'no Tempo, só números');
+  assert.equal(selectionKey(key('F2'), tempo), true);
+  assert.equal(selectionKey(key('ArrowRight', { shiftKey: true }), tempo), true);
+  assert.equal(selectionKey(key('ArrowUp'), tempo), false, 'sem moveY, ↑ fica com a página');
+  assert.equal(selectionKey(key('9'), { ...tempo, selection: { from: 3, to: 5 } }), false, 'com vários, digitar não escreve');
+  assert.deepEqual(done, ['type 3 9', 'edit 3', 'x 1 true']);
+});
+
 test('teclas da seleção: cada etapa com as ações dela, e as que faltam não valem', () => {
   const done = [];
   const key = (k, extra = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault() {}, ...extra });

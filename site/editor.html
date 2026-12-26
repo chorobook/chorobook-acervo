@@ -185,12 +185,14 @@
                       <tr><td><kbd>Esc</kbd></td><td>Desiste do arraste</td></tr>
                       <tr><td>Clique</td><td>Põe a agulha</td></tr>
                       <tr><td>Arrastar no vazio</td><td>Marca o loop (duplo clique apaga)</td></tr>
-                      <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>Move a agulha de pouquinho</td></tr>
+                      <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>Move a agulha de pouquinho (sem compasso selecionado)</td></tr>
                       <tr><td><kbd>Ctrl</kbd> + roda</td><td>Zoom</td></tr>
                       <tr><td><kbd>Shift</kbd> + roda</td><td>Anda de lado</td></tr>
                       <tr><th colspan="2">Nos compassos</th></tr>
                       <tr><td>Clique, <kbd>Shift</kbd> + clique, arrastar</td><td>Seleciona um ou vários</td></tr>
-                      <tr><td><kbd>Enter</kbd> ou duplo clique no ♩</td><td>Muda o andamento</td></tr>
+                      <tr><td>Digitar um número</td><td>Escreve o andamento do compasso selecionado</td></tr>
+                      <tr><td><kbd>Enter</kbd> ou duplo clique no ♩</td><td>Corrige o andamento</td></tr>
+                      <tr><td><kbd>←</kbd> <kbd>→</kbd> (<kbd>Shift</kbd>: estende)</td><td>Anda de compasso</td></tr>
                       <tr><td><kbd>L</kbd></td><td>Trava ou destrava</td></tr>
                       <tr><td><kbd>Delete</kbd></td><td>Apaga</td></tr>
                       <tr id="undo-hint"><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>Desfaz</td></tr>
@@ -336,21 +338,21 @@
                 <span class="frozen__text">Cifras concluídas e guardadas neste computador. Para mudar, reabra.</span>
                 <button id="c-reopen" class="btn" type="button">Reabrir as cifras</button>
               </div>
-              <!-- Editar: a faixa (linear) e a grade com todos os compassos, as duas editáveis; Leitura: a forma escrita, só de ler -->
+              <!-- Editar ou Leitura (um acende, o outro apaga): na Leitura, só de ler; a linear sem seleção e a grade com a forma escrita -->
               <div class="cview">
-                <div id="c-mode" class="choices choices--small" role="group" aria-label="Editar ou ler">
-                  <button type="button" data-mode="edit" title="A linear e a grade: todos os compassos, na ordem do vídeo; escrever muda só aquele compasso">Editar</button>
-                  <button type="button" data-mode="reading" title="A forma escrita, deduzida das partes: compara as repetições, só para ler">Leitura</button>
+                <div id="c-mode" class="switcher" role="group" aria-label="Editar ou ler">
+                  <button type="button" class="switcher__btn" data-mode="edit" title="Editar: selecionar e escrever na linear e na grade, com todos os compassos"><span data-icon="pencil"></span>Editar</button>
+                  <button type="button" class="switcher__btn" data-mode="reading" title="Leitura: só de ler (o clique leva a agulha); a grade mostra a forma escrita, que junta as repetições"><span data-icon="book"></span>Leitura</button>
                 </div>
-                <div id="c-view" class="cview__toggles" role="group" aria-label="Mostrar ou esconder a linear e a grade">
-                  <button type="button" class="cview__toggle" data-view="played" title="Mostra ou esconde a linear: a música numa linha, na ordem do vídeo"><span class="cview__eye"></span>Linear</button>
-                  <button type="button" class="cview__toggle" data-view="grid" title="Mostra ou esconde a grade: todos os compassos, linha a linha, como na folha"><span class="cview__eye"></span>Grade</button>
+                <div id="c-view" class="cview__views" role="group" aria-label="Mostrar ou esconder a linear e a grade">
+                  <button type="button" class="round cview__btn" data-view="played" aria-label="Linear" title="Linear: a música numa linha, na ordem do vídeo (clique para mostrar ou esconder)"><span data-icon="linear"></span></button>
+                  <button type="button" class="round cview__btn" data-view="grid" aria-label="Grade" title="Grade: a música linha a linha, como na folha (clique para mostrar ou esconder)"><span data-icon="grid"></span></button>
                 </div>
               </div>
               <div id="chord-strip"></div>
               <div id="c-grid" class="creading cgrid" hidden></div>
-              <p id="c-strip-hint" class="small muted">Clique num compasso para selecionar (na linear, Shift+clique ou arraste para vários). Duplo clique ou Enter escreve o compasso ali mesmo, na linear ou na grade, com o cursor no acorde clicado; Tab vai ao compasso seguinte. Clique direito mostra as ações.</p>
-              <p id="c-reading-hint" class="creading__note small" hidden><b>Só para ler.</b> A leitura compara as repetições de cada parte ("tocada 4 vezes"; uma vez tocada com variação aparece à parte), não mostra todos os compassos. Para escrever, volte a <b>Editar</b> e use a linear ou a grade. Clique leva a agulha.</p>
+              <p id="c-strip-hint" class="small muted">Clique num compasso para selecionar (Shift+clique ou arraste para vários) e digite os acordes, ou use o teclado de símbolos; Enter (ou duplo clique) corrige o que está escrito. As setas andam de compasso (Shift: estende); escrevendo, Tab grava e vai ao seguinte. Clique direito mostra as ações.</p>
+              <p id="c-reading-hint" class="creading__note small" hidden><b>Leitura, só de ler:</b> o clique leva a agulha. A grade mostra a forma escrita, que compara as repetições de cada parte ("tocada 4 vezes"; uma vez tocada com variação aparece à parte). Para escrever, volte a <b>Editar</b>.</p>
               <div id="c-reading" class="creading" hidden></div>
               <!-- A ajuda de escrever: o teclado de símbolos (chordpad.js) a leva para baixo das teclas -->
               <details id="chord-help" class="chord-help">
@@ -371,37 +373,18 @@
                 </dl>
                 <p class="small muted">Em 2/4, <code>Dm . A7 .</code> põe o Dm no tempo 1 e o A7 no 2; <code>Dm Dm/C A7 A7/G</code> (quatro acordes) vira colcheias.</p>
               </details>
-              <div id="c-part-bar" class="selbar" role="group" aria-label="Parte selecionada" hidden>
-                <div class="selbar__head">
-                  <strong id="c-part-title" class="selbar__title"></strong>
-                  <button id="c-part-prev" class="sq sq--small" type="button" aria-label="Começar a parte um compasso antes" title="Um compasso antes">‹</button>
-                  <button id="c-part-next" class="sq sq--small" type="button" aria-label="Começar a parte um compasso depois" title="Um compasso depois">›</button>
-                  <label class="selbar__check small"><input id="c-with-next" type="checkbox" /> levar as partes seguintes junto</label>
-                  <button id="c-part-remove" class="btn btn--small" type="button" title="Tira a etiqueta; os acordes ficam e o trecho passa à parte anterior">Remover a parte</button>
-                  <button id="c-part-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
-                </div>
-              </div>
-              <div id="c-sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
-                <div class="selbar__head">
-                  <strong id="c-sel-title" class="selbar__title"></strong>
-                  <span id="c-sel-chords" class="muted small"></span>
-                  <button id="c-sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
-                </div>
-                <div id="c-tools" class="selbar__tools">
-                  <button id="c-write" class="btn btn--small" type="button">Escrever acordes (Enter)</button>
-                  <button id="c-end1" class="btn btn--small" type="button" aria-pressed="false" title="Casa 1. nos compassos selecionados (colchete como na partitura)">1.</button>
-                  <button id="c-end2" class="btn btn--small" type="button" aria-pressed="false" title="Casa 2. nos compassos selecionados">2.</button>
-                  <span class="toolbar__sep" aria-hidden="true"></span>
+              <!-- O cabeçalho da seleção: o teclado de símbolos (chordpad.js) o leva para dentro dele quando há
+                   compassos selecionados -->
+              <div id="c-sel-bar" class="chordpad__bar" role="group" aria-label="Compassos selecionados" hidden>
+                <strong id="c-sel-title" class="selbar__title"></strong>
+                <!-- A barra de escrever, como a de fórmulas do Excel: o que está no compasso, para corrigir ali -->
+                <input id="c-sel-text" class="field c-sel-text" type="text" autocomplete="off" spellcheck="false" aria-label="Acordes do compasso selecionado" />
+                <span class="chordpad__actions">
                   <button id="c-copy" class="sq sq--small" type="button" aria-label="Copiar (Ctrl+C)" title="Copiar (Ctrl+C)"><span data-icon="copy" data-size="14"></span></button>
                   <button id="c-paste" class="sq sq--small" type="button" aria-label="Colar (Ctrl+V)"><span data-icon="paste" data-size="14"></span></button>
                   <button id="c-clear" class="sq sq--small" type="button" aria-label="Apagar os acordes e as casas (Delete)" title="Apagar os acordes e as casas (Delete)"><span data-icon="trash" data-size="14"></span></button>
-                </div>
-                <div id="c-mark" class="selbar__tools" role="group" aria-label="Marcar parte">
-                  <span id="c-mark-title" class="toolbar__label"></span>
-                  <span id="c-mark-labels" class="choices choices--small"></span>
-                  <input id="c-mark-text" class="field field--label" type="text" autocomplete="off" maxlength="16" placeholder="Outra: Ponte" aria-label="Nome de outra parte" />
-                  <button id="c-mark-other" class="btn btn--small" type="button">Marcar</button>
-                </div>
+                  <button id="c-sel-clear" class="sq sq--small" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                </span>
               </div>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">
@@ -501,7 +484,7 @@
               <span id="p-from" class="p-clock p-clock--end"></span>
               <div id="p-track" class="p-track cby-reading" role="slider" tabindex="0" aria-label="Posição"></div>
               <span id="p-to" class="p-clock"></span>
-              <div id="p-tags" class="p-tags" role="group" aria-label="Ir para a parte" hidden></div>
+              <div id="p-tags" class="p-tags cby-reading" role="group" aria-label="Ir para a parte" hidden></div>
             </div>
           </div>
         </div>

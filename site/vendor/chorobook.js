@@ -906,9 +906,36 @@ function spanName(span) {
   return span.occurrence > 1 ? `${span.label} (${span.occurrence}ª)` : span.label;
 }
 
+// src/reading/rests.ts
+var RESTS = [
+  [1, "𝄻"],
+  [1 / 2, "𝄼"],
+  [1 / 4, "𝄽"],
+  [1 / 8, "𝄾"],
+  [1 / 16, "𝄿"]
+];
+var EPSILON = 1e-6;
+function restText(beats, unit, wholeMeasure = false) {
+  if (wholeMeasure) return RESTS[0][1];
+  let left = beats / unit;
+  const dotted = RESTS.find(([value]) => Math.abs(left - value * 1.5) < EPSILON);
+  if (dotted) return `${dotted[1]}.`;
+  let text2 = "";
+  for (const [value, symbol] of RESTS) {
+    while (left >= value - EPSILON) {
+      text2 += symbol;
+      left -= value;
+    }
+  }
+  return text2 || RESTS.at(-1)[1];
+}
+
 // src/reading/lines.ts
+var unitOf = (meter) => {
+  const unit = Number(meter.split("/")[1]);
+  return Number.isInteger(unit) && unit > 0 ? unit : 4;
+};
 var BREQUE = "breque";
-var silentAt = (bar, beat) => bar.silent.some(({ from, to }) => beat >= from && beat < to);
 var sameMarks = (a, b) => a.length === b.length && a.every((x, k) => x.beat === b[k].beat && x.name === b[k].name);
 function readingLines(song, { byPart = true } = {}) {
   const grid = gridOf(song);
@@ -970,7 +997,7 @@ function readingLines(song, { byPart = true } = {}) {
       marks: here,
       barline: m === count - 1 ? "final" : changesAfter(m) ? "double" : null,
       repeat: !first && here.length > 0 && beats === beatsInMeasure(m - 1, grid) && sameMarks(here, marksOf(m - 1)),
-      silent: silentOf.get(m) ?? []
+      rests: (silentOf.get(m) ?? []).map(({ from, to }) => ({ beat: from, text: restText(to - from, unitOf(meterAt(song, m)), from === 0 && to === beats) }))
     });
   }
   return lines.map(({ key: _key, ...line }) => line);
@@ -1032,6 +1059,10 @@ var MIN_MEASURE_PX = 88;
 var MAX_MEASURE_PX = 220;
 var CHAR_PX = 10;
 var SLOT_PADDING_PX = 14;
+function beatLineBefore(slots, index, columns) {
+  if (slots.filter((slot) => slot.name).length < 2) return false;
+  return index % columns !== 0 && Number.isInteger(slots[index].beat);
+}
 function slotsOf(beats, chords) {
   const step = chords.some((c) => !Number.isInteger(c.beat)) ? 0.5 : 1;
   return Array.from({ length: Math.round(beats / step) }, (_, k) => {
@@ -1087,6 +1118,11 @@ function chordParts(name) {
     bass: bassRoot ? `${bassRoot}${musical(bassAccidental ?? "")}` : ""
   };
 }
+function restNode(text2, className = "") {
+  const node2 = el("span", `cby-chord cby-chord--rest ${className}`.trim(), text2);
+  node2.setAttribute("aria-label", "breque (pausa)");
+  return node2;
+}
 function chordNode(name, className = "") {
   const parts = chordParts(name);
   const node2 = el("span", `cby-chord ${className}`.trim());
@@ -1134,16 +1170,22 @@ var ReadingSheet = class {
     this.element.addEventListener("click", (event) => {
       const target = event.target.closest("[data-measures]");
       if (!target) return;
-      const at = this.current ?? 0;
+      const at = this.followed ?? 0;
       const measures = target.dataset.measures.split(" ").map(Number);
       onMeasure(measures.reduce((best, m) => Math.abs(m - at) < Math.abs(best - at) ? m : best));
     });
   }
   places = /* @__PURE__ */ new Map();
+  /** O compasso aceso (só tocando) e o da agulha (tocando ou parado). */
   current = null;
+  followed = null;
+  /** A agulha: a mesma linha da linear, dentro da célula do compasso de agora. */
+  needle = el("span", "cby-cell__needle");
   draw(lines, compact) {
     this.places = /* @__PURE__ */ new Map();
     this.current = null;
+    this.followed = null;
+    this.needle.hidden = true;
     const shown = compact ? compactLines(lines) : fullLines(lines);
     const form = formOf(shown);
     const rows = shown.map((line) => line.ref ? this.refRow(line) : this.barRow(line));
@@ -1152,7 +1194,7 @@ var ReadingSheet = class {
   barRow(line) {
     const row = el("div", "cby-row");
     row.dataset.part = partKey(line.part);
-    el("span", "cby-row__label", line.label, row).title = line.label;
+    rowLabel(line, row);
     const bars = el("div", "cby-row__bars", void 0, row);
     for (const bar of line.bars) {
       const cell = barNode(bar);
@@ -1166,7 +1208,7 @@ var ReadingSheet = class {
     const ref = line.ref;
     const row = el("div", "cby-row cby-row--ref");
     row.dataset.part = partKey(line.part);
-    el("span", "cby-row__label", line.label, row);
+    rowLabel(line, row);
     const first = ref.bars[0];
     const until = ref.partial ? `, até o compasso ${ref.of.at(-1) + 1}` : "";
     const link = el("button", "cby-row__ref", `como o ${ref.label} acima${until} · compassos ${first + 1}–${ref.bars.at(-1) + 1}`, row);
@@ -1175,13 +1217,26 @@ var ReadingSheet = class {
     ref.bars.forEach((m, k) => this.places.set(m, { cell: this.places.get(ref.of[k])?.cell ?? null, row }));
     return row;
   }
-  /** A cada quadro, com o compasso da agulha (null fora dos compassos). */
-  follow(measure) {
-    if (measure === this.current) return;
-    this.light(this.current, false);
-    this.light(measure, true);
-    this.current = measure;
+  /**
+   * A cada quadro, com a posição contínua em compassos (null fora deles). A agulha (a mesma linha da
+   * linear) anda dentro da célula do compasso; o laranja do compasso de agora, só tocando (`playing`).
+   */
+  follow(offset, playing = true) {
+    const measure = offset === null || offset < 0 ? null : Math.floor(offset);
     const place = measure === null ? void 0 : this.places.get(measure);
+    if (place?.cell) {
+      if (this.needle.parentElement !== place.cell) place.cell.append(this.needle);
+      this.needle.style.left = `${(offset - measure) * 100}%`;
+      this.needle.hidden = false;
+    } else this.needle.hidden = true;
+    const lit = playing ? measure : null;
+    if (lit !== this.current) {
+      this.light(this.current, false);
+      this.light(lit, true);
+      this.current = lit;
+    }
+    if (measure === this.followed) return;
+    this.followed = measure;
     const shown = place?.cell ?? place?.row;
     if (shown && this.element.offsetParent !== null) this.reveal(shown);
   }
@@ -1215,22 +1270,26 @@ function barNode(bar) {
   if (bar.meter) signature(bar.meter, "cby-cell__meter", cell);
   const body = el("span", "cby-cell__body", void 0, cell);
   el("strong", "cby-cell__ending", bar.endingStart ? `${bar.ending}.` : "", body);
-  const chords = el("span", bar.chords ? "cby-cell__chords" : "cby-cell__chords cby-cell__chords--empty", bar.chords ? "" : "·", body);
+  const filled = bar.chords !== "" || bar.rests.length > 0;
+  const chords = el("span", filled ? "cby-cell__chords" : "cby-cell__chords cby-cell__chords--empty", filled ? "" : "·", body);
   if (bar.repeat) {
     chords.classList.add("cby-cell__chords--repeat");
     chords.textContent = "%";
   } else {
-    const slots = bar.chords ? slotsOf(bar.beats, bar.marks) : [];
-    for (const { name, beat } of slots) {
-      const node2 = name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
-      if (silentAt(bar, beat)) node2.classList.add("cby-cell__chord--silent");
-      chords.append(node2);
-    }
+    const slots = filled ? slotsOf(bar.beats, bar.marks) : [];
     const named = slots.filter((slot) => slot.name).length;
+    const columns = named > 2 && slots.length > 4 ? Math.ceil(slots.length / 2) : slots.length;
+    slots.forEach((slot, k) => {
+      const { name, beat } = slot;
+      const rest = bar.rests.find((r) => r.beat === beat);
+      const node2 = rest && (name === BREQUE || !name) ? restNode(rest.text, "cby-cell__chord") : name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
+      if (beatLineBefore(slots, k, columns)) node2.classList.add("cby-cell__chord--beat");
+      chords.append(node2);
+    });
     if (named > 1) chords.classList.add("cby-cell__chords--many");
-    if (named > 2 && slots.length >= 4) {
+    if (named > 2) {
       chords.classList.add("cby-cell__chords--rows");
-      chords.style.setProperty("--cby-columns", String(Math.ceil(slots.length / 2)));
+      chords.style.setProperty("--cby-columns", String(columns));
     }
   }
   const foot = el("span", "cby-cell__foot", void 0, body);
@@ -1241,6 +1300,17 @@ function barNode(bar) {
   cell.title = bar.chords ? `${what}: ${bar.chords}` : what;
   cell.setAttribute("aria-label", `${cell.title}. Ir para este compasso.`);
   return cell;
+}
+function rowLabel(line, row) {
+  const box = el("span", "cby-row__label", void 0, row);
+  box.title = line.label;
+  if (line.part === null) {
+    box.textContent = line.label;
+    return;
+  }
+  el("span", "cby-part-tag cby-part-tag--on", line.part, box);
+  const nth = line.label.slice(line.part.length).trim().replace(/^\((.*)\)$/, "$1");
+  if (nth) el("span", "cby-row__nth", nth, box);
 }
 
 // src/chart/follow.ts
@@ -1335,7 +1405,8 @@ var ReadingStrip = class {
   /** Tocando, a faixa vai atrás da agulha sem pulos (veja NeedleFollow). */
   follower = new NeedleFollow();
   offset = null;
-  lit = { measure: null, slot: null };
+  /** O compasso aceso (só tocando). */
+  lit = null;
   /** Os compassos desenhados, na ordem (o índice é o do compasso). */
   get shown() {
     return this.bars;
@@ -1367,7 +1438,7 @@ var ReadingStrip = class {
     this.shiftBy(0);
     this.layout();
     this.offset = null;
-    this.lit = { measure: null, slot: null };
+    this.lit = null;
     return drawings.size > 0;
   }
   band({ label, part, bars }) {
@@ -1401,13 +1472,32 @@ var ReadingStrip = class {
       if (bar.endingStart) el("strong", "cby-m__ending", `${bar.ending}.`, head);
       const body = el("span", "cby-m__body", void 0, cell);
       if (bar.meter) signature(bar.meter, "cby-m__sig", body);
-      const row = el("span", bar.slots[1]?.beat === 0.5 ? "cby-m__slots cby-m__slots--eighths" : "cby-m__slots", void 0, body);
+      const row = el("span", "cby-m__slots", void 0, body);
       if (bar.bpm) el("span", "cby-m__bpm", `♩ ${bar.bpm}`, row);
+      if (!bar.chords && bar.rests.length === 0) {
+        const node2 = el("span", "cby-m__slot cby-m__slot--empty", void 0, row);
+        el("span", "cby-m__chord", "·", node2);
+        this.slotNodes.push([node2]);
+        cell.setAttribute("aria-label", `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ""}: sem acorde`);
+        return cell;
+      }
+      if (bar.repeat) {
+        const node2 = el("span", "cby-m__slot cby-m__slot--repeat", "%", row);
+        node2.title = `O compasso anterior de novo: ${bar.chords}`;
+        this.slotNodes.push([node2]);
+        cell.setAttribute("aria-label", `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ""}: o anterior de novo (${bar.chords})`);
+        return cell;
+      }
       this.slotNodes.push(
-        bar.slots.map((slot) => {
+        bar.slots.map((slot, k2) => {
           const node2 = slotNode(slot, slot.name && slot.name !== previous ? drawings.get(slot.name)?.node : void 0);
           if (slot.name) previous = slot.name;
-          if (silentAt(bar, slot.beat)) node2.classList.add("cby-m__slot--silent");
+          const rest = bar.rests.find((r) => r.beat === slot.beat);
+          if (rest && (slot.name === BREQUE || !slot.name)) {
+            node2.classList.remove("cby-m__slot--empty");
+            node2.replaceChildren(restNode(rest.text, "cby-m__chord"));
+          }
+          if (beatLineBefore(bar.slots, k2, bar.slots.length)) node2.classList.add("cby-m__slot--beat");
           row.append(node2);
           return node2;
         })
@@ -1469,8 +1559,9 @@ var ReadingStrip = class {
    * A cada quadro: `offset` é a posição contínua em compassos (null fora deles). `keepInView`: a
    * faixa rola para a agulha ficar a 30% (seguindo o vídeo); sem ele, só se a agulha mudou de lugar e
    * saiu da vista (quem usa pode rolar à mão com o vídeo parado). `hold`: não rola de jeito nenhum.
+   * `playing`: o laranja do tempo de agora só tocando; parado, só a agulha (como na grade).
    */
-  follow(offset, keepInView, hold = false) {
+  follow(offset, keepInView, hold = false, playing = true) {
     if (this.bars.length === 0) return;
     if (this.lead < 0) {
       this.view = this.element.clientWidth;
@@ -1481,7 +1572,7 @@ var ReadingStrip = class {
     const outside = measure === null || measure < 0;
     if (this.needle.hidden !== outside) this.needle.hidden = outside;
     if (outside) {
-      this.light(null, null);
+      this.light(null);
       return;
     }
     const x = this.lead + offset * this.width;
@@ -1499,8 +1590,7 @@ var ReadingStrip = class {
       if (this.shift !== 0) this.scrollTo(Math.round(this.scroll + this.shift));
       if (moved && (x < this.scroll || x > this.scroll + view)) this.scrollTo(Math.round(target));
     }
-    const slots = this.slotNodes[measure];
-    this.light(measure, Math.min(slots.length - 1, Math.max(0, Math.floor((offset - measure) * slots.length))));
+    this.light(playing ? measure : null);
   }
   /** Rola de verdade (sem deslocamento), só quando muda de pixel. */
   scrollTo(left) {
@@ -1515,24 +1605,17 @@ var ReadingStrip = class {
     this.shift = shift;
     this.track.style.transform = shift === 0 ? "" : `translateX(${-shift}px)`;
   }
-  light(measure, slot) {
-    if (measure === this.lit.measure && slot === this.lit.slot) return;
-    this.toggleLit(false);
-    this.lit = { measure, slot };
-    this.toggleLit(true);
-  }
-  toggleLit(on) {
-    const { measure, slot } = this.lit;
-    if (measure === null) return;
-    this.cells[measure]?.classList.toggle("cby-m--current", on);
-    if (slot !== null) this.slotNodes[measure]?.[slot]?.classList.toggle("cby-m__slot--now", on);
+  light(measure) {
+    if (measure === this.lit) return;
+    if (this.lit !== null) this.cells[this.lit]?.classList.remove("cby-m--current");
+    if (measure !== null) this.cells[measure]?.classList.add("cby-m--current");
+    this.lit = measure;
   }
 };
 function slotNode({ beat, name }, drawing) {
   const node2 = el("span", name ? "cby-m__slot" : "cby-m__slot cby-m__slot--empty");
   node2.dataset.beat = String(beat);
   if (name) node2.append(chordNode(name, "cby-m__chord"));
-  else el("span", "cby-m__chord", "·", node2);
   if (drawing) node2.append(drawing.cloneNode(true));
   if (name) node2.title = name;
   return node2;
@@ -6295,10 +6378,11 @@ var LinearView = class {
   }
   /**
    * A cada quadro, com a posição contínua em compassos (null fora deles). `keepInView`: segue a agulha
-   * (sem ele, só rola se a agulha sair da vista; quem usa pode rolar à mão).
+   * (sem ele, só rola se a agulha sair da vista; quem usa pode rolar à mão). `playing`: o laranja do
+   * tempo de agora só tocando.
    */
-  follow(offset, keepInView = true) {
-    this.strip.follow(offset, keepInView, this.holding);
+  follow(offset, keepInView = true, playing = true) {
+    this.strip.follow(offset, keepInView, this.holding, playing);
   }
   get held() {
     return this.holding;
@@ -7945,6 +8029,7 @@ export {
   encodeWave,
   exportFileName,
   exportedContent,
+  fillTag,
   fitMeter,
   fitRange,
   foldRepeat,
@@ -7971,6 +8056,7 @@ export {
   parseChart,
   parseForm,
   parseSong,
+  partKey,
   partLoop,
   partSpans,
   partsFromSong,
@@ -7982,7 +8068,6 @@ export {
   repairRange,
   setEnding,
   shiftAnalysis,
-  silentAt,
   slotsOf,
   songAt,
   songParts,
