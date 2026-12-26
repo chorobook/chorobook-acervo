@@ -1662,6 +1662,8 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
   const wait = waitText(length / 2);
   busy.show(waveOnly ? 'Ouvindo o vídeo inteiro' : selection ? `Ouvindo de novo: ${what}` : `Calculando o tempo de ${what}`, {
     wave: waveOnly,
+    // Só a onda é a extensão medindo o som; o tempo (e o ouvir de novo) é o modelo.
+    ai: !waveOnly,
     note: waveOnly
       ? `Só para desenhar a onda do vídeo: as pausas entre as músicas aparecem nela, e fica fácil marcar cada uma. A extensão ouve em velocidade dobrada e sem som; leva uns ${wait}, e o editor fica esperando.`
       : selection

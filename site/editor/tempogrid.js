@@ -16,7 +16,7 @@
 //     retângulo do que está à vista.
 
 import { OverviewSelect, OverviewView, TimeRuler } from '../vendor/chorobook.js';
-import { icon } from './icons.js';
+import { aiChip, icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { MeasureSelect } from './measureselect.js';
 import { formatClock } from './clock.js';
@@ -174,6 +174,8 @@ export class TempoGrid {
     const layers = node('span', 'tgrid__layers', head);
     node('span', 'tgrid__layers-label muted small', layers, 'Mostrar');
     this.beatsToggle = this.layerToggle(layers, 'metronome', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
+    // O selo diz que quem ouviu foi o modelo (o aviso inteiro fica na dica).
+    this.beatsToggle.append(aiChip());
     this.notHeard = node('span', 'tgrid__not-heard muted small', layers, NOT_HEARD);
     this.notHeard.hidden = true;
     // A onda também se esconde, para ver só as bordas e as batidas (e a régua fica mais baixa).

@@ -2,7 +2,8 @@
 // ela, e mexer em qualquer coisa atrapalha. Como janela modal (<dialog>), o resto da página fica
 // inerte (cliques, foco e Tab); o Esc não fecha: só o Cancelar. O Chrome nem sempre deixa
 // impedir o Esc (proteção contra páginas que prendem a pessoa), então, fechada no meio, ela reabre.
-// Ouvindo o vídeo inteiro (só a onda), a onda vai aparecendo na janela enquanto chega.
+// Ouvindo o vídeo inteiro (só a onda), a onda vai aparecendo na janela enquanto chega. Quando quem
+// trabalha é o modelo (o cálculo do tempo), a borda brilha girando e o título ganha o selo IA.
 
 import { paintWave } from '../vendor/chorobook.js';
 
@@ -16,6 +17,7 @@ export class Busy {
     this.cancel = dialog.querySelector('[data-busy=cancel]');
     this.waveCanvas = dialog.querySelector('[data-busy=wave]');
     this.note = dialog.querySelector('[data-busy=note]');
+    this.chip = dialog.querySelector('.ai-chip');
     this.cancel.addEventListener('click', () => {
       this.cancel.disabled = true;
       this.say('Cancelando…');
@@ -34,10 +36,12 @@ export class Busy {
 
   /**
    * Abre com `title` e `note` (o que a extensão está fazendo e para quê); com `wave`, guarda lugar
-   * para a onda que vai chegando (wave()).
+   * para a onda que vai chegando (wave()); com `ai`, o modelo está trabalhando (borda e selo).
    */
-  show(title, { wave = false, note = '' } = {}) {
+  show(title, { wave = false, ai = false, note = '' } = {}) {
     this.title.textContent = title;
+    this.chip.hidden = !ai;
+    this.dialog.classList.toggle('busy--ai', ai);
     this.note.textContent = note;
     this.waveCanvas.hidden = !wave;
     this.dialog.classList.toggle('busy--wave', wave);

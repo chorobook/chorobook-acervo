@@ -11,6 +11,7 @@
   --muted: #a59c8f;
   --accent: #e0a458;
   --accent-dim: #8a6d45;
+  --gold: #f3d27a;
   --ok: #9ccf7a;
   --off: #e57a6e;
   --info: #6fb3d2;
@@ -3312,4 +3313,75 @@ input:focus-visible,
 
 .tgrid__overview .cby-ov__m--range:not([data-tone='free']) {
   background: var(--info);
+}
+
+/* O selo "✦ IA": o que vem do modelo (as batidas ouvidas, o cálculo do tempo), em dourado */
+.ai-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--gold), var(--accent));
+  color: #2a1f12;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.3px;
+}
+
+.ai-chip[hidden] {
+  display: none;
+}
+
+/* A estrela do selo na cor do texto dele (o botão pinta os próprios ícones de laranja) */
+.tgrid__toggle .ai-chip svg {
+  color: inherit;
+}
+
+.tgrid__toggle[aria-pressed='false'] .ai-chip {
+  background: var(--edge);
+  color: var(--soft);
+}
+
+/* Na espera do cálculo: o título com o selo e a borda que brilha girando enquanto o modelo ouve */
+.busy__head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.busy--ai {
+  overflow: hidden;
+  border: none;
+}
+
+.busy--ai::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 200%;
+  aspect-ratio: 1;
+  background: conic-gradient(from 0deg, var(--edge) 0 35%, var(--accent) 60%, var(--gold) 75%, #fff3cf 82%, var(--edge) 100%);
+  transform: translate(-50%, -50%);
+  animation: busy-glow 2.4s linear infinite;
+}
+
+.busy--ai .busy__body {
+  position: relative;
+  margin: 3px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+@keyframes busy-glow {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy--ai::before { animation: none; }
 }

@@ -37,6 +37,7 @@ const FILLED = {
   playSmall: '<path d="M7 4.5v15l12-7.5z"/>',
   pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
   toStart: '<rect x="5" y="5" width="2.5" height="14" rx="1"/><path d="M18.5 5.5 9.5 12l9 6.5z"/>',
+  spark: '<path d="M12 1.5c.6 4.9 2.6 8.9 10.5 10.5C14.6 13.6 12.6 17.6 12 22.5 11.4 17.6 9.4 13.6 1.5 12 9.4 10.4 11.4 6.4 12 1.5z"/>',
 };
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -60,6 +61,17 @@ export function icon(name, size = 18, strokeWidth = 2) {
     svg.innerHTML = PATHS[name];
   }
   return svg;
+}
+
+/**
+ * O selo "✦ IA" (classe ai-chip, no editor.css): marca o que vem do modelo (as batidas ouvidas, o
+ * cálculo do tempo), nunca o que a pessoa ajustou.
+ */
+export function aiChip() {
+  const chip = document.createElement('span');
+  chip.className = 'ai-chip';
+  chip.append(icon('spark', 10), 'IA');
+  return chip;
 }
 
 /** Põe os ícones estáticos da página: <span data-icon="nome" data-size="16">. */
