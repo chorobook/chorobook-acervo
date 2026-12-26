@@ -10,7 +10,7 @@ const SONG_FIELDS = ['title', 'composers', 'performers', 'arrangers', 'source', 
  * Guarda as músicas do vídeo, quem transcreveu e a versão do acervo de onde vieram (0 se não vieram);
  * devolve o instante salvo, ou null se não deu.
  */
-export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '', rangesDone = false, newComposers = {} }) {
+export function saveDraft(storage, videoId, { songs, current, transcriber = '', acervoVersion = 0, revisers = [], reviser = '', rangesDone = false, newComposers = {}, videoWave = null }) {
   const savedAt = new Date().toISOString();
   const draft = {
     version: DRAFT_VERSION,
@@ -22,6 +22,7 @@ export function saveDraft(storage, videoId, { songs, current, transcriber = '', 
     reviser,
     rangesDone,
     newComposers,
+    videoWave,
     songs: songs.map((song) => Object.fromEntries(SONG_FIELDS.map((field) => [field, song[field] ?? null]))),
   };
   try {
@@ -35,6 +36,7 @@ export function saveDraft(storage, videoId, { songs, current, transcriber = '', 
 
 const validTiming = (timing) => Array.isArray(timing?.beats) && typeof timing.timeSignature === 'string';
 const validCifra = (cifra) => ['parts', 'chords', 'endings'].every((field) => Array.isArray(cifra?.[field]));
+const validWave = (wave) => typeof wave?.peaks === 'string' && Number.isFinite(wave.start) && Number.isFinite(wave.perSecond);
 const validRange = (range) => Number.isFinite(range?.from) && Number.isFinite(range?.to) && range.to > range.from;
 
 /** Uma música do rascunho, com os campos ausentes preenchidos; null se ela não serve. */
@@ -59,13 +61,13 @@ function readSong(song) {
     completed: Array.isArray(song.completed) ? song.completed : [],
     locks: Array.isArray(song.locks) ? song.locks.filter(Number.isInteger) : [],
     // A onda do som publicada no acervo (site/editor/waves.js), numa correção.
-    wave: typeof song.wave?.peaks === 'string' && Number.isFinite(song.wave.start) && Number.isFinite(song.wave.perSecond) ? song.wave : null,
+    wave: validWave(song.wave) ? song.wave : null,
   };
 }
 
 /**
  * O rascunho do vídeo ({ savedAt, songs, current, transcriber, acervoVersion, revisers, reviser,
- * rangesDone, newComposers }), ou null se não houver um válido. `rangesDone` (os trechos concluídos): nos rascunhos
+ * rangesDone, newComposers, videoWave }), ou null se não houver um válido. `rangesDone` (os trechos concluídos): nos rascunhos
  * de antes dele, concluídos se o tempo de todas as músicas já estava.
  */
 export function loadDraft(storage, videoId) {
@@ -90,6 +92,8 @@ export function loadDraft(storage, videoId) {
     reviser: typeof draft.reviser === 'string' ? draft.reviser : '',
     rangesDone: typeof draft.rangesDone === 'boolean' ? draft.rangesDone : songs.every((song) => song.completed.includes('tempo')),
     newComposers: readNewComposers(draft.newComposers),
+    // A onda do vídeo inteiro (leve), ouvida antes de marcar as músicas; só no rascunho.
+    videoWave: validWave(draft.videoWave) ? draft.videoWave : null,
   };
 }
 

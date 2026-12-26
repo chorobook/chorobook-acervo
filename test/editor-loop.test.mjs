@@ -9,10 +9,9 @@ const parts = [
 ];
 
 test('player: em Trechos, o vídeo todo; nas outras etapas, a música com a folga apagada', () => {
-  assert.deepEqual(playerSpan({ trechos: true, range: { from: 10, to: 38 }, duration: 100 }), { span: { from: 0, to: 100 }, dim: null });
-  assert.deepEqual(playerSpan({ trechos: false, range: { from: 10, to: 38 }, duration: 100 }), { span: { from: 8.5, to: 39.5 }, dim: { from: 10, to: 38 } });
-  assert.deepEqual(playerSpan({ trechos: false, range: { from: 0.5, to: 99.5 }, duration: 100 }).span, { from: 0, to: 100 }, 'sem passar do vídeo');
-  assert.deepEqual(playerSpan({ trechos: false, range: null, duration: 100 }).span, { from: 0, to: 100 }, 'sem trecho, o vídeo todo');
+  assert.deepEqual(playerSpan({ range: { from: 10, to: 38 }, duration: 100 }), { span: { from: 8.5, to: 39.5 }, dim: { from: 10, to: 38 } });
+  assert.deepEqual(playerSpan({ range: { from: 0.5, to: 99.5 }, duration: 100 }).span, { from: 0, to: 100 }, 'sem passar do vídeo');
+  assert.deepEqual(playerSpan({ range: null, duration: 100 }).span, { from: 0, to: 100 }, 'sem trecho, o vídeo todo');
 });
 
 test('↻ sem trecho: a parte tocando; sem partes, uns compassos; sem compassos, a música', () => {

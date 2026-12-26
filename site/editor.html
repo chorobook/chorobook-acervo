@@ -112,11 +112,16 @@
               <span class="frozen__text">Trechos concluídos: as músicas não mudam de lugar no vídeo. Para mudar, reabra.</span>
               <button id="t-reopen" class="btn" type="button">Reabrir os trechos</button>
             </div>
-            <div class="track-head">
+            <div id="vtrack-head" class="track-head">
               <strong>Faixa do vídeo</strong>
-              <span id="vtrack-hint" class="muted small">Arraste as alças para ajustar a música; arraste num espaço vazio para marcar outra; clique noutra música para editá-la.</span>
+              <span id="vtrack-hint" class="muted small">Alças ajustam a música; arrastar no vazio marca outra; clique noutra para editá-la. Ctrl + roda: zoom.</span>
             </div>
             <div id="video-track" class="vtrack" aria-hidden="true"></div>
+            <div id="vwave-row" class="vwave-row" hidden>
+              <span id="vwave-note" class="muted small"></span>
+              <button id="listen-wave" class="btn btn--small" type="button" title="A extensão ouve o vídeo inteiro, acelerado e sem som, só para desenhar a onda"><span data-icon="playSmall" data-size="14"></span>Ouvir o vídeo</button>
+              <button id="suggest-songs" class="btn btn--small" type="button" title="Marca as músicas onde a onda tem som, entre os silêncios; Ctrl+Z desfaz">Usar as sugestões</button>
+            </div>
             <div class="songs" role="list" aria-label="Músicas">
               <div class="song" role="listitem">
                 <span id="song-num" class="song__num" aria-hidden="true">1</span>

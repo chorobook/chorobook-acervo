@@ -27,6 +27,17 @@ test('rascunho de antes dos trechos concluídos: concluídos se o tempo de todas
   }
 });
 
+test('o rascunho guarda a onda do vídeo inteiro; uma quebrada sai', () => {
+  const storage = memory();
+  const videoWave = { start: 0, perSecond: 50, peaks: 'AAEC' };
+  saveDraft(storage, 'v', { songs: [song()], current: 0, videoWave });
+  assert.deepEqual(loadDraft(storage, 'v').videoWave, videoWave);
+  saveDraft(storage, 'v', { songs: [song()], current: 0, videoWave: { peaks: 3 } });
+  assert.equal(loadDraft(storage, 'v').videoWave, null);
+  saveDraft(storage, 'v', { songs: [song()], current: 0 });
+  assert.equal(loadDraft(storage, 'v').videoWave, null);
+});
+
 test('o rascunho guarda a onda publicada no acervo; uma onda quebrada sai', () => {
   const storage = memory();
   const wave = { start: 2, perSecond: 50, peaks: 'AAEC' };

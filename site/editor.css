@@ -1078,11 +1078,14 @@ input:focus-visible,
 
 .vtrack__label {
   position: absolute;
-  top: 6px;
+  top: 12px;
   left: 10px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--accent);
+  z-index: 2;
+  /* Destaca o nome da onda que passa atrás dele */
+  text-shadow: 0 0 3px var(--ground), 0 0 6px var(--ground);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -1113,6 +1116,47 @@ input:focus-visible,
   cursor: ew-resize;
 }
 
+/* A alça em foco (Tab): as setas andam a ponta */
+.vtrack__grip:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* A lupa das alças (RulerLens, da extensão): fora da faixa, que corta o que passa dela, logo acima */
+.vtrack-lens {
+  position: relative;
+  height: 0;
+  z-index: 6;
+}
+
+/* O nome da música editado na faixa (clique duplo) */
+.vtrack__rename {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  width: min(260px, calc(100% - 16px));
+  padding: 2px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--ground);
+  color: var(--text);
+  font: 700 13px system-ui, sans-serif;
+}
+
+/* Embaixo da faixa: ouvir o vídeo inteiro (a onda) ou usar as músicas sugeridas pelos silêncios */
+.vwave-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.vwave-row[hidden] {
+  display: none;
+}
+
 .vtrack__ruler {
   position: absolute;
   left: 0;
@@ -1122,6 +1166,35 @@ input:focus-visible,
   border-top: 1px solid var(--line);
   background: #2a241d;
   cursor: pointer;
+}
+
+/* A onda do som de cada música calculada, entre o nome da música e as marcas de tempo */
+.vtrack__wave {
+  position: absolute;
+  left: 0;
+  top: 18px;
+  width: 100%;
+  height: calc(100% - 44px);
+  color: color-mix(in srgb, var(--text) 30%, transparent);
+  pointer-events: none;
+}
+
+.vtrack__wave[hidden] {
+  display: none;
+}
+
+/* O zoom da régua (RulerZoom, da extensão) no cabeçalho da faixa: à direita, com os botões do editor */
+.track-head .cby-zoom {
+  margin-left: auto;
+  align-self: center;
+}
+
+.cby-zoom__button {
+  width: 32px;
+  height: 30px;
+  border-color: var(--edge);
+  background: var(--raised);
+  font-size: 16px;
 }
 
 .vtrack__tick {
