@@ -3537,8 +3537,22 @@ input:focus-visible,
   --cby-sheet-height: 560px;
 }
 
-/* A grade de editar: o campo de escrever entra por cima da célula */
+/* A grade de editar: o campo de escrever entra por cima da célula; arrastar seleciona compassos, não o
+   texto (como na linear e no Tempo) */
 .cgrid {
   position: relative;
+  user-select: none;
+}
+
+/* O rótulo da parte na grade faz o que a etiqueta da linear faz: escolhe a parte (anel) */
+.cgrid .cby-row__label:not(:empty) {
+  cursor: pointer;
+}
+
+.cgrid .cby-row__label--picked {
+  align-self: flex-start;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
+  text-align: center;
 }
 

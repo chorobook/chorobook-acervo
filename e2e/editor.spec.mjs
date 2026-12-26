@@ -110,6 +110,27 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await expect(page.locator('#chord-strip .mfield')).toHaveAttribute('aria-label', 'Acordes do compasso 5');
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => c.measure === 3).map((c) => c.name).join(' ')).toBe('Gm C7');
+  // Arrastar na grade seleciona, também de uma linha para a outra (do compasso 4 ao 7), e a linear acompanha.
+  const center = async (measure) => {
+    const box = await page.locator(`#c-grid .cby-cell[data-measures="${measure}"]`).boundingBox();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  };
+  await page.mouse.move(...(await center(3)));
+  await page.mouse.down();
+  await page.mouse.move(...(await center(5)), { steps: 4 });
+  await page.mouse.move(...(await center(6)), { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('#c-sel-title')).toHaveText('Compassos 4 a 7');
+  await expect(page.locator('#chord-strip .cby-m[data-index="6"]')).toHaveAttribute('aria-pressed', 'true');
+  // O clique direito abre as mesmas ações da linear; o rótulo da parte escolhe a parte.
+  await page.locator('#c-grid .cby-cell[data-measures="12"]').click({ button: 'right' });
+  await expect(page.locator('#c-sel-title')).toHaveText('Compasso 13');
+  await expect(page.locator('.cmenu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('#c-grid .cby-row__label', { hasText: /^B$/ }).click();
+  await expect(page.locator('#c-part-bar')).toBeVisible();
+  await expect(page.locator('#c-grid .cby-row__label--picked')).toHaveText('B');
+  await page.keyboard.press('Escape');
   // O olho esconde a grade, e a linear (a última à vista) não se esconde.
   await page.click('#c-view [data-view="grid"]');
   await expect(page.locator('#c-grid')).toBeHidden();

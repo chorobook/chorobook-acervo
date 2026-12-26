@@ -540,7 +540,10 @@ const cview = { sel: null, part: null, clip: null, importing: false, note: '', b
 const measureGrid = new CifraReading(ui.cGrid, {
   compact: false,
   onSeek: (measure) => seekMeasure(measure),
-  onPick: ([measure]) => selectCifra({ from: measure, to: measure }),
+  onSelect: (from, to) => (from === null ? clearCifraSelection() : selectCifra({ from, to })),
+  onMenu: (x, y) => cifraMenu(x, y),
+  onPickPart: (start) => pickPart(start),
+  onPartMenu: (start, x, y) => partMenu(start, x, y),
   // O duplo clique: o tempo pela posição entre os acordes da célula.
   onEdit: ([measure], at) => startEditing(measure, at === null ? null : at * cifraGrid().beatsOf[measure], 'grid'),
   editable: () => !cifraDone() && !!song().cifra,
@@ -2423,6 +2426,7 @@ function renderCifraBars() {
   const { beatsOf, count } = cifraGrid();
   chordStrip.select(cview.sel);
   chordStrip.selectPart(cview.part);
+  measureGrid.selectPart(cview.part);
   const sel = cview.sel;
   measureGrid.show(sel ? Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k) : null);
   renderPartBar(partsOf(cifra, count), count);

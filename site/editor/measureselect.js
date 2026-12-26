@@ -1,5 +1,4 @@
-// A seleção de compassos numa linha de compassos, a mesma em Tempo (as células) e em Cifras (a faixa
-// linear): um clique escolhe um compasso; Shift+clique ou arrastar estende a partir da âncora; de
+// A seleção de compassos, a mesma em Tempo (as células) e em Cifras (a linear e a grade): um clique escolhe um compasso; Shift+clique ou arrastar estende a partir da âncora; de
 // novo no único selecionado, tira a seleção (Reclick, depois da espera do clique duplo); clique
 // direito num compasso de fora escolhe ele e abre o menu; Enter pelo teclado (um click sem ponteiro)
 // escolhe o compasso em foco.
@@ -21,8 +20,8 @@ export function markSelected(element, on) {
 
 export class MeasureSelect {
   /**
-   * `row`: o elemento com os compassos. `indexOf(event)`: o compasso do alvo (ou null); `indexAt(clientX)`:
-   * o compasso sob o ponteiro, para o arraste.
+   * `row`: o elemento com os compassos. `indexOf(event)`: o compasso do alvo (ou null); `indexAt(event)`:
+   * o compasso sob o ponteiro (clientX e clientY: a grade tem várias linhas), para o arraste.
    * `onSelect(from, to)` (null, null: sem seleção); `onPick(index)` depois de escolher um compasso só;
    * `onMenu(x, y)` no clique direito.
    */
@@ -35,7 +34,7 @@ export class MeasureSelect {
     this.reclick = new Reclick(() => this.clear());
     row.addEventListener('pointerdown', (event) => this.down(event));
     row.addEventListener('pointermove', (event) => {
-      if (this.dragging) this.extendTo(indexAt(event.clientX));
+      if (this.dragging) this.extendTo(indexAt(event));
     });
     row.addEventListener('pointerup', () => {
       this.dragging = false;

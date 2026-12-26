@@ -228,7 +228,7 @@ export class TempoGrid {
     };
     this.picker = new MeasureSelect(this.cells, {
       indexOf: cellIndex,
-      indexAt: (clientX) => this.measureAt(clientX),
+      indexAt: (event) => this.measureAt(event.clientX),
       onSelect: (from, to) => this.onSelect(from, to),
       onPick: (index) => {
         const measure = this.measures.find((m) => m.index === index);

@@ -69,7 +69,7 @@ export class ChordStrip {
     // A seleção: os mesmos gestos das células do Tempo (measureselect.js), com as alças do contorno.
     this.picker = new MeasureSelect(this.measureRow, {
       indexOf,
-      indexAt: (clientX) => this.strip.indexAtX(clientX),
+      indexAt: (event) => this.strip.indexAtX(event.clientX),
       onSelect: (from, to) => this.callbacks.onSelect(from, to),
       onPick: (index) => {
         // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).

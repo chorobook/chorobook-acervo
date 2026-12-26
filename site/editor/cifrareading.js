@@ -1,25 +1,30 @@
 // A grade das Cifras (a ReadingSheet da extensão), de dois jeitos: com todos os compassos, na ordem
 // tocada (`compact: false`, a grade de editar, ao lado da faixa), ou a forma escrita (compacta, a
 // Leitura), onde cada compasso escrito junta todas as vezes em que é tocado igual. O componente
-// desenha, segue a agulha, seleciona um compasso (na forma, todas as vezes dele) e, com `onEdit`,
-// avisa o duplo clique (ou Enter) para o editor abrir o campo de escrever sobre a célula
-// (MeasureField). Sem `onEdit`, a grade é só de ler.
+// desenha e segue a agulha. Com todos os compassos, a seleção é a do resto do editor (MeasureSelect:
+// clique, Shift+clique, arrastar, clique direito, avisando onSelect e onMenu); na forma, o clique
+// escolhe um compasso escrito (todas as vezes dele, onPick). Com `onEdit`, avisa o duplo clique (ou
+// Enter) para o editor abrir o campo de escrever sobre a célula (MeasureField); sem ele, é só de ler.
 
 import { compactLines, ReadingSheet } from '../vendor/chorobook.js';
 import { readingPlays } from './cifras.js';
-import { markSelected } from './measureselect.js';
+import { markSelected, MeasureSelect } from './measureselect.js';
 
 const CELLS = '.cby-cell[data-measures]';
 
 export class CifraReading {
   /**
    * @param {HTMLElement} host a área da grade
-   * @param {{ compact?: boolean, onSeek: (measure: number) => void, onPick: (measures: number[]) => void,
+   * @param {{ compact?: boolean, onSeek: (measure: number) => void, onPick?: (measures: number[]) => void,
+   *   onSelect?: (from: number | null, to: number | null) => void, onMenu?: (x: number, y: number) => void,
+   *   onPickPart?: (start: number) => void, onPartMenu?: (start: number, x: number, y: number) => void,
    *   onEdit?: (measures: number[], at: number | null) => void, editable: () => boolean }} options
-   *   `compact`: a forma escrita (padrão) ou todos os compassos; `onEdit(vezes, onde)`: o duplo
-   *   clique (onde: a fração dos acordes da célula, de 0 a 1) ou o Enter (null).
+   *   `compact`: a forma escrita (padrão, com onPick) ou todos os compassos (com onSelect e onMenu, e
+   *   o rótulo da linha que começa uma parte como a etiqueta da linear: onPickPart e onPartMenu);
+   *   `onEdit(vezes, onde)`: o duplo clique (onde: a fração dos acordes da célula, de 0 a 1) ou o
+   *   Enter (null).
    */
-  constructor(host, { compact = true, onSeek, onPick, onEdit, editable }) {
+  constructor(host, { compact = true, onSeek, onPick, onSelect, onMenu, onPickPart, onPartMenu, onEdit, editable }) {
     this.host = host;
     this.sheet = new ReadingSheet(onSeek, host);
     Object.assign(this, { compact, onPick, onEdit, editable });
@@ -27,11 +32,45 @@ export class CifraReading {
     this.plays = new Map();
     /** As vezes do compasso escrito selecionado, ou null. */
     this.selected = null;
-    host.addEventListener('click', (event) => {
-      const cell = event.target.closest(CELLS);
-      if (cell) this.pick(this.playsOf(cell));
+    const measureOf = (target) => {
+      const cell = target?.closest?.(CELLS);
+      return cell ? this.playsOf(cell)[0] : null;
+    };
+    if (compact) {
+      host.addEventListener('click', (event) => {
+        const cell = event.target.closest(CELLS);
+        if (cell) this.pick(this.playsOf(cell));
+      });
+    } else {
+      // Com o ponteiro capturado ao arrastar, o compasso sob ele vem pela posição (várias linhas).
+      this.picker = new MeasureSelect(host, {
+        indexOf: (event) => (editable() ? measureOf(event.target) : null),
+        indexAt: (event) => measureOf(document.elementFromPoint(event.clientX, event.clientY)),
+        onSelect,
+        onMenu,
+      });
+      // O rótulo da parte (só na primeira linha dela): o compasso onde a parte começa.
+      const partAt = (event) => {
+        const label = event.target.closest('.cby-row__label');
+        if (!label?.textContent.trim() || !editable()) return null;
+        return measureOf(label.closest('.cby-row')?.querySelector(CELLS));
+      };
+      host.addEventListener('click', (event) => {
+        const start = partAt(event);
+        if (start !== null) onPickPart?.(start);
+      });
+      host.addEventListener('contextmenu', (event) => {
+        const start = partAt(event);
+        if (start === null || !onPartMenu) return;
+        event.preventDefault();
+        onPickPart?.(start);
+        onPartMenu(start, event.clientX, event.clientY);
+      });
+    }
+    host.addEventListener('dblclick', (event) => {
+      this.picker?.reclick.cancel();
+      this.edit(event.target.closest(CELLS), event.target);
     });
-    host.addEventListener('dblclick', (event) => this.edit(event.target.closest(CELLS), event.target));
     host.addEventListener('keydown', (event) => {
       const cell = event.target.closest?.(CELLS);
       if (event.key !== 'Enter' || !cell) return;
@@ -73,11 +112,23 @@ export class CifraReading {
   paint() {
     const on = new Set(this.selected ?? []);
     for (const cell of this.host.querySelectorAll(CELLS)) markSelected(cell, on.has(this.playsOf(cell)[0]));
+    for (const row of this.host.querySelectorAll('.cby-row')) {
+      const first = row.querySelector(CELLS);
+      const label = row.querySelector('.cby-row__label');
+      label?.classList.toggle('cby-row__label--picked', this.part !== null && this.part !== undefined && !!first && label.textContent.trim() !== '' && this.playsOf(first)[0] === this.part);
+    }
   }
 
-  /** Marca a seleção que veio de fora (a da faixa: os compassos `measures`), sem avisar onPick. */
+  /** Marca a parte escolhida (pelo compasso onde começa; null: nenhuma), como a etiqueta da linear. */
+  selectPart(start) {
+    this.part = start;
+    this.paint();
+  }
+
+  /** Marca a seleção que veio de fora (a do editor: os compassos `measures`, seguidos), sem avisar. */
   show(measures) {
     this.selected = measures;
+    this.picker?.select(measures?.length ? { from: measures[0], to: measures.at(-1) } : null);
     this.paint();
   }
 
@@ -90,7 +141,7 @@ export class CifraReading {
   edit(cell, target = null) {
     if (!cell || !this.onEdit || !this.editable()) return;
     const measures = this.playsOf(cell);
-    this.pick(measures);
+    if (this.compact) this.pick(measures);
     const chords = [...cell.querySelectorAll('.cby-cell__chord')];
     const at = target ? chords.indexOf(target.closest('.cby-cell__chord')) : -1;
     this.onEdit(measures, at < 0 ? null : at / chords.length);

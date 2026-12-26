@@ -19,7 +19,7 @@ function make(extra = {}) {
   const calls = { selected: [], picked: [], menu: 0 };
   const picker = new MeasureSelect(row, {
     indexOf: (event) => event.index ?? null,
-    indexAt: (x) => Math.floor(x / 10),
+    indexAt: (event) => Math.floor(event.clientX / 10),
     onSelect: (from, to) => {
       calls.selected.push([from, to]);
       picker.select(from === null ? null : { from, to });
