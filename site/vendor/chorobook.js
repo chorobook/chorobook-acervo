@@ -1112,7 +1112,6 @@ function signature(meter, className, parent) {
   if (meter === "livre") box.textContent = "livre";
   else for (const number of meter.split("/")) el("span", "", number, box);
 }
-var METRONOME_ICON = "M9 3h6l4 18H5L9 3z M6.2 16h11.6 M12 16L20 5";
 function icon(d) {
   const svgNamespace = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNamespace, "svg");
@@ -1193,8 +1192,8 @@ var LoopBadge = class {
   constructor(handlers, { escape = false } = {}) {
     this.handlers = handlers;
     this.element.hidden = true;
-    this.countToggle = badgeButton("cby-loop__count", () => handlers.onToggleCountIn?.(), this.element);
-    this.countToggle.append(icon(METRONOME_ICON));
+    this.countToggle = badgeButton("cby-loop__count", () => this.snap ? handlers.onSnapCountIn?.() : handlers.onToggleCountIn?.(), this.element);
+    this.countToggle.textContent = "1234";
     this.clear = badgeButton("cby-loop__clear", () => this.dismiss(), this.element);
     this.clear.append(icon("M6 6l12 12 M18 6L6 18"));
     if (escape) {
@@ -1212,6 +1211,8 @@ var LoopBadge = class {
   clear;
   counting = false;
   looping = false;
+  /** O trecho não começa num compasso: "1234" ajusta em vez de ligar. */
+  snap = false;
   /** O ×: durante a contagem, começa já; senão apaga o loop. */
   dismiss() {
     if (this.counting && this.handlers.onSkipCount) this.handlers.onSkipCount();
@@ -1224,9 +1225,11 @@ var LoopBadge = class {
     this.element.hidden = !count && !loop;
     this.clear.hidden = false;
     this.beats.hidden = !count;
-    this.countToggle.hidden = !!count || !loop?.counted || !this.handlers.onToggleCountIn;
-    this.countToggle.setAttribute("aria-pressed", String(countIn));
-    const countText = countIn ? "Contagem ligada: 4 tempos antes de cada volta. Clique para desligar." : "Contagem desligada. Clique para contar 4 tempos antes de cada volta.";
+    this.snap = !!loop && !loop.counted && !!this.handlers.onSnapCountIn;
+    this.countToggle.hidden = !!count || !loop || !this.handlers.onToggleCountIn || !loop.counted && !this.snap;
+    this.countToggle.classList.toggle("cby-loop__count--snap", this.snap);
+    this.countToggle.setAttribute("aria-pressed", String(countIn && !this.snap));
+    const countText = this.snap ? "A pré-contagem é para trecho que começa no início de um compasso. Clique para ajustar o começo ao compasso mais próximo e ligar." : countIn ? "Pré-contagem ligada: 4 tempos antes de cada volta. Clique para desligar." : "Pré-contagem desligada. Clique para contar 4 tempos antes de cada volta.";
     this.countToggle.title = countText;
     this.countToggle.setAttribute("aria-label", countText);
     const clearText = count ? "Começar sem contagem (Esc)" : "Apagar o loop (Esc)";
@@ -1709,6 +1712,7 @@ var ReadingStrip = class {
       cell.dataset.part = partKey(bar.part);
       cell.style.left = `${k * this.width}px`;
       if (bar.partStart) cell.classList.add("cby-m--part-start");
+      else if (k === 0) cell.classList.add("cby-m--first");
       if (bar.barline) cell.classList.add(`cby-m--${bar.barline}`);
       if (bar.ending) cell.classList.add("cby-m--ending");
       const head = el("span", "cby-m__head", void 0, cell);
@@ -7032,14 +7036,17 @@ var OverviewBrowse = class {
       if (at !== null) linear.scrollToMeasure(Math.max(0, at - this.grip.offset));
     });
     document.addEventListener("pointerup", () => this.grip = null, true);
-    linear.element.addEventListener("wheel", (event) => {
-      const dx = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
-      if (dx === 0) return;
-      event.preventDefault();
-      linear.scrollBy(dx);
-    }, { passive: false });
+    wheelBrowse(linear);
   }
 };
+function wheelBrowse(linear) {
+  linear.element.addEventListener("wheel", (event) => {
+    const dx = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.shiftKey ? event.deltaY : 0;
+    if (dx === 0) return;
+    event.preventDefault();
+    linear.scrollBy(dx);
+  }, { passive: false });
+}
 
 // src/reading/overviewselect.ts
 var OverviewSelect = class {
@@ -7666,6 +7673,52 @@ var RulerSongs = class {
   }
 };
 
+// src/reading/rulertags.ts
+var RulerTags = class {
+  constructor(onSeek) {
+    this.onSeek = onSeek;
+  }
+  element = el("div", "cby-ruler__tags");
+  parts = [];
+  shown = "";
+  /** As partes na escala: `position(t)` é a posição em % (sem limitar), `visible` a janela à vista. */
+  draw(parts, position, visible) {
+    const named = parts.filter((p) => p.label !== null);
+    const key = `${named.map((p) => `${p.label}:${p.from.toFixed(2)}-${p.to.toFixed(2)}`).join()}|${visible.from}|${visible.to}|${this.element.clientWidth}`;
+    if (key === this.shown) return;
+    this.shown = key;
+    this.parts = named;
+    this.element.hidden = named.length === 0;
+    this.element.replaceChildren(...named.map((part) => {
+      const tag = el("button", "cby-part-tag cby-ruler__tag", part.label ?? "");
+      tag.type = "button";
+      tag.dataset.part = partKey(part.label);
+      tag.title = `Ir para ${part.name ?? part.label} (${clockText(part.from, 0)})`;
+      tag.hidden = part.to <= visible.from || part.from >= visible.to;
+      tag.addEventListener("mousedown", (event) => event.preventDefault());
+      tag.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.onSeek(part.from);
+      });
+      return tag;
+    }));
+    const width = this.element.clientWidth;
+    named.forEach((part, k) => {
+      const tag = this.element.children[k];
+      const left = Math.max(0, position(part.from)) / 100 * width;
+      tag.style.left = width ? `${Math.max(0, Math.min(left, width - tag.offsetWidth))}px` : `${position(part.from)}%`;
+    });
+  }
+  /** A cada quadro: cheias as partes que já começaram (só mexe se mudou). */
+  fill(time) {
+    this.parts.forEach((part, k) => {
+      const tag = this.element.children[k];
+      const on = time >= part.from;
+      if (tag && tag.classList.contains("cby-part-tag--on") !== on) tag.classList.toggle("cby-part-tag--on", on);
+    });
+  }
+};
+
 // src/reading/rulerzoom.ts
 var ZOOMS = [1, 2, 4, 8, 16, 32, 64];
 var MIN_VIEW_SECONDS = 6;
@@ -7860,6 +7913,8 @@ var TimeRuler = class {
     this.zoom?.attach(this.track, (x) => this.timeAt(x));
     if (this.zoom) this.element.append(this.zoom.bar);
     this.needleText = options.needleText ?? null;
+    this.tags = options.tags ? new RulerTags((time) => handlers.onSeek(time)) : null;
+    if (this.tags) this.track.after(this.tags.element);
     this.songs = new RulerSongs(this.track, {
       percent: (t) => this.percent(t),
       timeAt: (x) => this.timeAt(x),
@@ -7912,11 +7967,13 @@ var TimeRuler = class {
     if (typeof ResizeObserver !== "undefined") {
       new ResizeObserver(() => {
         this.drawTicks();
+        this.drawParts();
         this.drawLayers();
         this.drawWave();
       }).observe(this.track);
     }
   }
+  tags;
   element = el("div", "cby-ruler");
   lens;
   track = el("div", "cby-ruler__track", void 0, this.element);
@@ -8007,6 +8064,7 @@ var TimeRuler = class {
     const { from, to } = this.scale;
     const out = time < from || time > to;
     if (this.needle.hidden !== out) this.needle.hidden = out;
+    this.tags?.fill(time);
     const left = `${this.percent(time)}%`;
     if (this.needle.style.left !== left) {
       this.needle.style.left = left;
@@ -8062,6 +8120,7 @@ var TimeRuler = class {
   }
   drawParts() {
     const key = this.view.parts.map((p) => `${p.label}:${p.from.toFixed(2)}-${p.to.toFixed(2)}`).join() + `|${this.scale.from}|${this.scale.to}`;
+    this.tags?.draw(this.view.parts, (t) => this.position(t), this.scale);
     if (key === this.shownParts) return;
     this.shownParts = key;
     this.parts.replaceChildren(...this.view.parts.map((part) => {
