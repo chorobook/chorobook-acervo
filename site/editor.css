@@ -3432,6 +3432,141 @@ input:focus-visible,
   display: none;
 }
 
+/* Tocada e Leitura: cada botão mostra ou esconde a sua visão (o olho aberto: à vista) */
+.cview__toggles {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.cview__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cview__toggle[aria-pressed='true'] {
+  border-color: var(--accent-dim);
+  color: var(--text);
+}
+
+.cview__toggle:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.cview__toggle:disabled {
+  cursor: default;
+}
+
+/* A linear e a grade juntas: um respiro entre as duas */
+#chord-strip:not([hidden]) + .cgrid {
+  margin-top: 12px;
+}
+
+.cview {
+  gap: 12px;
+}
+
+.cview__toggles[hidden] {
+  display: none;
+}
+
+/* O aviso da leitura: só de ler */
+.creading__note {
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--inset);
+  color: var(--soft);
+}
+
+.creading__note[hidden] {
+  display: none;
+}
+
+/* O teclado de símbolos (chordpad.js): aparece com o campo de escrever aberto */
+.chordpad {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--inset);
+}
+
+.chordpad[hidden] {
+  display: none;
+}
+
+.chordpad__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.chordpad__label {
+  width: 132px;
+  color: var(--muted);
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.chordpad__key {
+  position: relative;
+  min-width: 42px;
+  height: 38px;
+  padding: 0 10px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font: 700 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.chordpad__key small {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  left: 0;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+.chordpad__key:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.chordpad__key:disabled {
+  border-style: dashed;
+  opacity: 0.38;
+  cursor: default;
+}
+
+.chordpad__key--stop {
+  color: var(--off);
+}
+
+.chordpad__key--nc {
+  color: var(--soft);
+}
+
+.chordpad__key--wide {
+  min-width: 96px;
+}
+
 /* A grade já rola sozinha (cby-sheet): aqui só a altura */
 .creading {
   --cby-sheet-height: 560px;

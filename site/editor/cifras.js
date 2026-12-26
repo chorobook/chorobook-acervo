@@ -160,7 +160,7 @@ export function readingPlays(shown) {
 
 /** O acorde do tempo `beat` do compasso `measure` (vazio apaga); um nome só, sem espaço. */
 export function withChordAt(cifra, measure, beat, text) {
-  const name = text.trim();
+  const name = text.trim() && chordName(text.trim());
   if (/\s/.test(name)) return error('Um acorde por tempo: para vários, escreva o compasso todo (Enter).');
   const others = cifra.chords.filter((c) => c.measure !== measure || c.beat !== beat);
   return { ...cifra, chords: sortChords(name ? [...others, { measure, beat, name }] : others) };

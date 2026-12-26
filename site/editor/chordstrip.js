@@ -25,10 +25,11 @@ export class ChordStrip {
    * no duplo clique fora de um acorde; `onEditChord(measure, beat)` no duplo clique num acorde;
    * `onChord(measure, beat, text)` ao gravar o acorde da casa (text null: desistiu); `onMenu(x, y)`
    * no clique direito; `onPartMenu(start, x, y)` no clique direito na etiqueta de uma parte;
-   * `onSeek(time)` leva a agulha.
+   * `onSeek(time)` leva a agulha; `onField(input)`, opcional, quando a casa abre o campo (para o
+   * teclado de símbolos).
    */
-  constructor(root, { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onPartMenu, onSeek }) {
-    this.callbacks = { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onPartMenu, onSeek };
+  constructor(root, { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onPartMenu, onSeek, onField }) {
+    this.callbacks = { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onPartMenu, onSeek, onField };
     this.overview = new OverviewView((start) => this.pickPart(start));
     // As cores (e as das partes) vêm da classe cby-reading, que a faixa já tem.
     this.overview.element.classList.add('cby-reading');
@@ -133,6 +134,7 @@ export class ChordStrip {
     slot.classList.add('cby-m__slot--editing');
     input.focus();
     input.select();
+    this.callbacks.onField?.(input);
     let done = false;
     const finish = (save, step = 0) => {
       if (done) return;

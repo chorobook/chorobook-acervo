@@ -341,17 +341,22 @@
                 <div class="cnow__box cnow__box--next"><span class="toolbar__label">Depois</span><strong id="c-next" class="cnow__chord cnow__chord--next"></strong></div>
                 <span id="c-where" class="muted small"></span>
               </div>
-              <!-- A música tocada (a faixa, na ordem do vídeo) ou a leitura (a forma escrita, dobrada nas repetições) -->
+              <!-- Editar: a faixa (linear) e a grade com todos os compassos, as duas editáveis; Leitura: a forma escrita, só de ler -->
               <div class="cview">
-                <div id="c-view" class="choices choices--small" role="group" aria-label="Como ver a cifra">
-                  <button type="button" data-view="played" title="A música como foi tocada, na ordem do vídeo: escrever muda só aquela vez">Tocada</button>
-                  <button type="button" data-view="reading" title="A forma escrita, dobrada nas repetições: escrever muda todas as vezes iguais">Leitura</button>
+                <div id="c-mode" class="choices choices--small" role="group" aria-label="Editar ou ler">
+                  <button type="button" data-mode="edit" title="A linear e a grade: todos os compassos, na ordem do vídeo; escrever muda só aquele compasso">Editar</button>
+                  <button type="button" data-mode="reading" title="A forma escrita, deduzida das partes: compara as repetições, só para ler">Leitura</button>
+                </div>
+                <div id="c-view" class="cview__toggles" role="group" aria-label="Mostrar ou esconder a linear e a grade">
+                  <button type="button" class="cview__toggle" data-view="played" title="Mostra ou esconde a linear: a música numa linha, na ordem do vídeo"><span class="cview__eye"></span>Linear</button>
+                  <button type="button" class="cview__toggle" data-view="grid" title="Mostra ou esconde a grade: todos os compassos, linha a linha, como na folha"><span class="cview__eye"></span>Grade</button>
                 </div>
               </div>
               <div id="chord-strip"></div>
+              <div id="c-grid" class="creading cgrid" hidden></div>
+              <p id="c-strip-hint" class="small muted">Clique num compasso para selecionar (na linear, Shift+clique ou arraste para vários). Duplo clique escreve ali mesmo (na linear, um acorde por tempo, e Tab vai ao tempo seguinte; na grade, o compasso todo); Enter escreve o compasso todo. Clique direito mostra as ações.</p>
+              <p id="c-reading-hint" class="creading__note small" hidden><b>Só para ler.</b> A leitura compara as repetições de cada parte ("tocada 4 vezes"; uma vez tocada com variação aparece à parte), não mostra todos os compassos. Para escrever, volte a <b>Editar</b> e use a linear ou a grade. Clique leva a agulha.</p>
               <div id="c-reading" class="creading" hidden></div>
-              <p id="c-reading-hint" class="small muted" hidden>Na leitura, cada compasso escrito vale por todas as vezes em que é tocado igual: escrever nele (duplo clique ou Enter) muda todas. Uma vez tocada diferente aparece à parte. Clique leva a agulha.</p>
-              <p id="c-strip-hint" class="small muted">Clique num compasso para selecionar (Shift+clique ou arraste para vários). Duplo clique num acorde escreve ali mesmo (Tab vai ao tempo seguinte); no número do compasso, ou Enter, escreve o compasso todo. Clique direito mostra as ações.</p>
               <div id="c-part-bar" class="selbar" role="group" aria-label="Parte selecionada" hidden>
                 <div class="selbar__head">
                   <strong id="c-part-title" class="selbar__title"></strong>

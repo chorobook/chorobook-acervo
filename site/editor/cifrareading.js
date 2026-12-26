@@ -1,8 +1,9 @@
-// A leitura nas Cifras: a forma escrita (a ReadingSheet da extensão, compacta), onde cada compasso
-// escrito vale por todas as vezes em que é tocado igual. O componente desenha, segue a agulha,
-// seleciona um compasso escrito (todas as vezes dele) e abre o campo de escrever sobre a célula; o
-// editor diz o que fazer com a escolha e com o texto (onPick, onWrite) e de onde vem o texto atual
-// (textOf).
+// A grade das Cifras (a ReadingSheet da extensão), de dois jeitos: com todos os compassos, na ordem
+// tocada (`compact: false`, a grade de editar, ao lado da faixa), ou a forma escrita (compacta, a
+// Leitura), onde cada compasso escrito junta todas as vezes em que é tocado igual. O componente
+// desenha, segue a agulha, seleciona um compasso (na forma, todas as vezes dele) e, com `onWrite`,
+// abre o campo de escrever sobre a célula; o editor diz o que fazer com a escolha e com o texto
+// (onPick, onWrite) e de onde vem o texto atual (textOf). Sem `onWrite`, a grade é só de ler.
 
 import { compactLines, ReadingSheet } from '../vendor/chorobook.js';
 import { readingPlays } from './cifras.js';
@@ -12,14 +13,16 @@ const CELLS = '.cby-cell[data-measures]';
 export class CifraReading {
   /**
    * @param {HTMLElement} host a área da grade
-   * @param {{ onSeek: (measure: number) => void, onPick: (measures: number[]) => void,
-   *   onWrite: (measures: number[], text: string) => void, textOf: (measures: number[]) => string,
-   *   editable: () => boolean }} options
+   * @param {{ compact?: boolean, onSeek: (measure: number) => void, onPick: (measures: number[]) => void,
+   *   onWrite?: (measures: number[], text: string) => void, textOf?: (measures: number[]) => string,
+   *   editable: () => boolean, onField?: (input: HTMLInputElement) => void }} options `compact`: a
+   *   forma escrita (padrão) ou todos os compassos; `onField`: o campo de escrever acabou de abrir
+   *   (para o teclado de símbolos).
    */
-  constructor(host, { onSeek, onPick, onWrite, textOf, editable }) {
+  constructor(host, { compact = true, onSeek, onPick, onWrite, textOf, editable, onField }) {
     this.host = host;
     this.sheet = new ReadingSheet(onSeek, host);
-    Object.assign(this, { onPick, onWrite, textOf, editable });
+    Object.assign(this, { compact, onPick, onWrite, textOf, editable, onField });
     /** As vezes de cada compasso escrito, pela primeira (readingPlays), da última leitura desenhada. */
     this.plays = new Map();
     /** As vezes do compasso escrito selecionado, ou null. */
@@ -41,8 +44,9 @@ export class CifraReading {
 
   /** Desenha as linhas da música; a seleção fica se o compasso escrito dela ainda existe. */
   draw(lines) {
-    this.plays = readingPlays(compactLines(lines));
-    this.sheet.draw(lines, true);
+    // Com todos os compassos, cada célula é uma vez só (playsOf cai no compasso da própria célula).
+    this.plays = this.compact ? readingPlays(compactLines(lines)) : new Map();
+    this.sheet.draw(lines, this.compact);
     if (this.selected && !this.plays.has(this.selected[0])) this.selected = null;
     this.paint();
   }
@@ -58,12 +62,6 @@ export class CifraReading {
     return this.plays.get(shown[0]) ?? shown;
   }
 
-  /** As vezes do compasso escrito em que o compasso tocado `measure` cai, ou null. */
-  playsAt(measure) {
-    const cell = [...this.host.querySelectorAll(CELLS)].find((item) => this.playsOf(item).includes(measure));
-    return cell ? this.playsOf(cell) : null;
-  }
-
   /** Seleciona todas as vezes de um compasso escrito (avisa onPick); null tira a seleção. */
   pick(measures) {
     if (measures && !this.editable()) return;
@@ -73,13 +71,19 @@ export class CifraReading {
   }
 
   paint() {
-    const key = this.selected?.[0];
-    for (const cell of this.host.querySelectorAll(CELLS)) cell.classList.toggle('cby-cell--sel', key !== undefined && this.playsOf(cell)[0] === key);
+    const on = new Set(this.selected ?? []);
+    for (const cell of this.host.querySelectorAll(CELLS)) cell.classList.toggle('cby-cell--sel', on.has(this.playsOf(cell)[0]));
+  }
+
+  /** Marca a seleção que veio de fora (a da faixa: os compassos `measures`), sem avisar onPick. */
+  show(measures) {
+    this.selected = measures;
+    this.paint();
   }
 
   /** Escreve os acordes de um compasso escrito, num campo sobre a célula (a selecionada, sem `cell`). */
   edit(cell = this.host.querySelector('.cby-cell--sel')) {
-    if (!cell || !this.editable()) return;
+    if (!cell || !this.onWrite || !this.editable()) return;
     const measures = this.playsOf(cell);
     this.pick(measures);
     const input = document.createElement('input');
@@ -97,6 +101,7 @@ export class CifraReading {
     this.host.append(input);
     input.focus();
     input.select();
+    this.onField?.(input);
     let closed = false;
     const close = (save) => {
       if (closed) return;
