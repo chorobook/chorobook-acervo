@@ -241,6 +241,13 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await page.keyboard.press('Control+z');
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await draft(page)).songs[0].cifra.endings.length).toBe(0);
+  // Outra parte: escrever o nome na própria lista e dar Enter.
+  await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
+  await page.locator('.chordpad__key', { hasText: 'Marcar parte' }).click();
+  await page.locator('.cmenu__field').fill('Ponte');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.parts.some((p) => p.label === 'Ponte' && p.startMeasure === 19)).toBe(true);
+  await page.keyboard.press('Control+z');
   await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.chordpad')).toBeHidden();

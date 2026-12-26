@@ -383,8 +383,8 @@
                   <button id="c-part-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
                 </div>
               </div>
-              <!-- O cabeçalho da seleção e o nome de outra parte: o teclado de símbolos (chordpad.js) os leva
-                   para dentro dele quando há compassos selecionados -->
+              <!-- O cabeçalho da seleção: o teclado de símbolos (chordpad.js) o leva para dentro dele quando há
+                   compassos selecionados -->
               <div id="c-sel-bar" class="chordpad__bar" role="group" aria-label="Compassos selecionados" hidden>
                 <strong id="c-sel-title" class="selbar__title"></strong>
                 <span id="c-sel-chords" class="muted small"></span>
@@ -395,10 +395,6 @@
                   <button id="c-sel-clear" class="sq sq--small" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
                 </span>
               </div>
-              <span id="c-mark" class="chordpad__other" hidden>
-                <input id="c-mark-text" class="field field--label" type="text" autocomplete="off" maxlength="16" placeholder="Outra: Ponte" aria-label="Nome de outra parte" />
-                <button id="c-mark-other" class="chordpad__key" type="button">Marcar</button>
-              </span>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">
                 <!-- Discreto: apaga a cifra e a importação volta (pede confirmação, e o Desfazer volta atrás) -->

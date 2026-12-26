@@ -2363,6 +2363,12 @@ input:focus-visible,
   font-size: 14px;
 }
 
+.cmenu__field {
+  width: 100%;
+  height: 32px;
+  margin: 2px 0;
+}
+
 .cmenu__item:hover:not(:disabled),
 .cmenu__item:focus-visible {
   background: var(--raised);
@@ -3561,17 +3567,6 @@ input:focus-visible,
   background: color-mix(in srgb, var(--accent) 22%, var(--panel));
 }
 
-.chordpad__other {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  margin-left: 8px;
-}
-
-.chordpad__other .field {
-  width: 120px;
-  height: 36px;
-}
 
 .chordpad[hidden] {
   display: none;

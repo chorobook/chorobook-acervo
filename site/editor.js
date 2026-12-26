@@ -262,9 +262,6 @@ const ui = {
   cCopy: byId('c-copy'),
   cPaste: byId('c-paste'),
   cClear: byId('c-clear'),
-  cMark: byId('c-mark'),
-  cMarkText: byId('c-mark-text'),
-  cMarkOther: byId('c-mark-other'),
   cNote: byId('c-note'),
   cReimport: byId('c-reimport'),
   cImporter: byId('c-importer'),
@@ -2520,10 +2517,9 @@ function selectionRows() {
         title: `A parte que começa ${where}`,
         run: (button) => {
           const box = button.getBoundingClientRect();
-          menu.show(box.left, box.top, `Parte ${where}`, PART_LABELS.map((label) => ({ label, run: () => markSelection(label) })));
+          showPartMenu(box.left, box.top);
         },
       },
-      ui.cMark,
     ]],
     ['Casa', [{
       text: `${ending.number}. casa`,
@@ -2615,7 +2611,6 @@ function renderPad() {
     return;
   }
   ui.cSelBar.hidden = false;
-  ui.cMark.hidden = false;
   pad.idle({
     anchor: padAnchor(),
     head: ui.cSelBar,
@@ -2697,6 +2692,20 @@ function partMenu(start, x, y) {
 }
 
 /** Clique direito na faixa das cifras: as ações dos compassos selecionados. */
+/**
+ * A lista das partes para os compassos selecionados: A a E, Intro, Coda ou outra (escrever e dar
+ * Enter). A mesma no teclado (Marcar parte ▾) e no clique direito.
+ */
+function showPartMenu(x, y) {
+  const { from, to } = cview.sel;
+  const where = from === to ? `a partir do compasso ${from + 1}` : `nos compassos ${from + 1} a ${to + 1}`;
+  menu.show(x, y, `Parte ${where}`, [
+    ...PART_LABELS.map((label) => ({ label, run: () => markSelection(label) })),
+    'sep',
+    { field: { placeholder: 'Outra: Ponte (Enter)', label: 'Nome de outra parte', run: (name) => markSelection(name) } },
+  ]);
+}
+
 function cifraMenu(x, y) {
   const sel = cview.sel;
   if (!sel || cifraDone() || !song().cifra) return;
@@ -2710,9 +2719,7 @@ function cifraMenu(x, y) {
     { label: cview.clip ? `Colar (${clipText(cview.clip)})` : 'Colar', key: 'Ctrl+V', run: pasteSelection, disabled: !cview.clip },
     { label: 'Apagar acordes', key: 'Delete', run: clearCifraMeasures },
     'sep',
-    { label: 'Marcar como Intro', run: () => markSelection('Intro') },
-    { label: 'Marcar como Coda', run: () => markSelection('Coda') },
-    { label: 'Marcar outra parte…', run: () => ui.cMarkText.focus() },
+    { label: 'Marcar parte…', run: () => showPartMenu(x, y) },
     'sep',
     { label: has(1) ? 'Tirar a casa 1.' : 'Casa 1.', run: () => toggleEnding(1) },
     { label: has(2) ? 'Tirar a casa 2.' : 'Casa 2.', run: () => toggleEnding(2) },
@@ -2801,13 +2808,6 @@ ui.cPartClear.addEventListener('click', clearCifraSelection);
 ui.cCopy.addEventListener('click', () => copySelection());
 ui.cPaste.addEventListener('click', pasteSelection);
 ui.cClear.addEventListener('click', clearCifraMeasures);
-ui.cMarkOther.addEventListener('click', () => markSelection(ui.cMarkText.value));
-ui.cMarkText.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    markSelection(ui.cMarkText.value);
-  }
-});
 ui.cPartPrev.addEventListener('click', () => moveSelectedPart(-1));
 ui.cPartNext.addEventListener('click', () => moveSelectedPart(1));
 ui.cPartRemove.addEventListener('click', () => removeSelectedPart());
