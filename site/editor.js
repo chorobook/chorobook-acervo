@@ -257,7 +257,7 @@ const ui = {
   cPartClear: byId('c-part-clear'),
   cSelBar: byId('c-sel-bar'),
   cSelTitle: byId('c-sel-title'),
-  cSelChords: byId('c-sel-chords'),
+  cSelText: byId('c-sel-text'),
   cSelClear: byId('c-sel-clear'),
   cCopy: byId('c-copy'),
   cPaste: byId('c-paste'),
@@ -2494,7 +2494,13 @@ function renderCifraSelection(cifra, beatsOf) {
   const single = sel.from === sel.to;
   const chords = cifra.chords.filter((c) => c.measure >= sel.from && c.measure <= sel.to);
   ui.cSelTitle.textContent = single ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
-  ui.cSelChords.textContent = single ? textOfChords(chords, beatsOf[sel.from]) || 'sem acorde' : `${chords.length} acordes`;
+  // A barra de escrever: com um compasso, o que está nele (para corrigir ali); com vários, só quantos.
+  if (document.activeElement !== ui.cSelText) {
+    ui.cSelText.value = single ? textOfChords(chords, beatsOf[sel.from]) : '';
+    ui.cSelText.classList.remove('mfield--bad');
+  }
+  ui.cSelText.disabled = !single;
+  ui.cSelText.placeholder = single ? 'sem acorde: escreva aqui (Enter grava)' : `${chords.length} acordes nos ${sel.to - sel.from + 1} compassos`;
   ui.cPaste.disabled = !cview.clip;
   ui.cPaste.title = cview.clip ? `Colar ${clipText(cview.clip)} a partir do compasso ${sel.from + 1} (Ctrl+V)` : 'Copie compassos primeiro (Ctrl+C)';
   ui.cPaste.setAttribute('aria-label', ui.cPaste.title);
@@ -2803,6 +2809,36 @@ ui.cReimport.addEventListener('click', () => {
 new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', `${ui.dock.offsetHeight}px`)).observe(ui.dock);
 
 // Compassos e partes selecionados
+
+// A barra de escrever (como a de fórmulas do Excel): o teclado de símbolos escreve nela também; Enter
+// ou sair dela grava, Esc desiste.
+// O compasso e o texto de quando o foco chegou: clicar noutro compasso troca a seleção antes do blur.
+let barText = null;
+let barMeasure = null;
+ui.cSelText.addEventListener('focus', () => {
+  barText = ui.cSelText.value;
+  barMeasure = cview.sel?.from ?? null;
+  measureField.pad.attach(ui.cSelText, { anchor: padAnchor() });
+});
+ui.cSelText.addEventListener('input', () => {
+  const problem = textProblem(ui.cSelText.value);
+  ui.cSelText.classList.toggle('mfield--bad', problem !== null);
+  ui.cSelText.title = problem ?? '';
+});
+ui.cSelText.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') ui.cSelText.blur();
+  else if (event.key === 'Escape') {
+    event.stopPropagation();
+    ui.cSelText.value = barText ?? '';
+    ui.cSelText.blur();
+  }
+});
+ui.cSelText.addEventListener('blur', () => {
+  const text = barText;
+  barText = null;
+  if (text !== null && barMeasure !== null && ui.cSelText.value.trim() !== text.trim()) writeMeasure(barMeasure, ui.cSelText.value);
+  else renderCifraBars();
+});
 ui.cSelClear.addEventListener('click', clearCifraSelection);
 ui.cPartClear.addEventListener('click', clearCifraSelection);
 ui.cCopy.addEventListener('click', () => copySelection());

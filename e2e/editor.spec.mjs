@@ -248,6 +248,18 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await draft(page)).songs[0].cifra.parts.some((p) => p.label === 'Ponte' && p.startMeasure === 19)).toBe(true);
   await page.keyboard.press('Control+z');
+  // A barra de escrever (como a de fórmulas do Excel): mostra o compasso; escrever ali e dar Enter grava,
+  // e o teclado de símbolos escreve nela.
+  await page.locator('#c-grid .cby-cell[data-measures="16"]').click();
+  const bar = page.locator('#c-sel-text');
+  await expect(bar).toHaveValue('A7 A7/C#');
+  await bar.fill('');
+  await page.locator('.chordpad__key', { hasText: /^Ee$/ }).click();
+  await page.locator('.chordpad__key', { hasText: /^m7$/ }).click();
+  await expect(bar).toHaveValue('Em7');
+  await bar.press('Enter');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => c.measure === 16).map((c) => c.name).join(' ')).toBe('Em7');
+  await page.keyboard.press('Control+z');
   await page.locator('#c-grid .cby-cell[data-measures="19"]').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('.chordpad')).toBeHidden();

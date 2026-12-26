@@ -387,7 +387,8 @@
                    compassos selecionados -->
               <div id="c-sel-bar" class="chordpad__bar" role="group" aria-label="Compassos selecionados" hidden>
                 <strong id="c-sel-title" class="selbar__title"></strong>
-                <span id="c-sel-chords" class="muted small"></span>
+                <!-- A barra de escrever, como a de fórmulas do Excel: o que está no compasso, para corrigir ali -->
+                <input id="c-sel-text" class="field c-sel-text" type="text" autocomplete="off" spellcheck="false" aria-label="Acordes do compasso selecionado" />
                 <span class="chordpad__actions">
                   <button id="c-copy" class="sq sq--small" type="button" aria-label="Copiar (Ctrl+C)" title="Copiar (Ctrl+C)"><span data-icon="copy" data-size="14"></span></button>
                   <button id="c-paste" class="sq sq--small" type="button" aria-label="Colar (Ctrl+V)"><span data-icon="paste" data-size="14"></span></button>

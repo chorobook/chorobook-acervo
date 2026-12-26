@@ -1857,9 +1857,19 @@ input:focus-visible,
   pointer-events: none;
 }
 
-.mfield.mfield--bad {
+.mfield.mfield--bad,
+.c-sel-text.mfield--bad {
   border-color: var(--off);
   box-shadow: 0 0 0 1px var(--off);
+}
+
+/* A barra de escrever no cabeçalho do teclado (como a de fórmulas do Excel): o compasso selecionado */
+.c-sel-text {
+  flex: 1;
+  min-width: 160px;
+  max-width: 420px;
+  height: 32px;
+  font: 700 15px/1 Georgia, 'Times New Roman', serif;
 }
 
 /* Barra dos compassos selecionados */

@@ -159,11 +159,12 @@ export class ChordPad {
   idle({ anchor, onPress, head = null, rows = [], single = true }) {
     this.idleOptions = { anchor, onPress };
     this.single = single;
-    this.head.replaceChildren(...(head ? [head] : []));
+    // O mesmo cabeçalho fica onde está (recolocá-lo tiraria o foco da barra de escrever).
+    if (this.head.firstChild !== head) this.head.replaceChildren(...(head ? [head] : []));
     this.selRows.replaceChildren(...rows.map(([label, keys]) => this.row(label, keys)));
     if (this.input) return;
     this.refresh();
-    anchor.after(this.root);
+    this.place(anchor);
     this.root.hidden = false;
   }
 
@@ -175,10 +176,18 @@ export class ChordPad {
     if (!this.input) this.root.hidden = true;
   }
 
-  /** Escrevendo num campo, as ações da seleção não valem (ficam à vista, apagadas). */
+  /**
+   * Escrevendo num campo, as ações da seleção não valem (ficam à vista, apagadas); menos o próprio
+   * campo, quando ele mora no cabeçalho (a barra de escrever, como a de fórmulas do Excel).
+   */
   typing(on) {
-    this.head.inert = on;
+    this.head.inert = on && !this.head.contains(this.input);
     this.selRows.inert = on;
+  }
+
+  /** O teclado logo depois de `anchor`; já estando lá, não se move (mover tiraria o foco do campo). */
+  place(anchor) {
+    if (anchor.nextElementSibling !== this.root) anchor.after(this.root);
   }
 
   /** Mostra o teclado para `input`, logo depois de `anchor`. */
@@ -186,7 +195,7 @@ export class ChordPad {
     if (this.input) this.detach();
     this.input = input;
     this.typing(true);
-    anchor.after(this.root);
+    this.place(anchor);
     this.root.hidden = false;
     input.addEventListener('blur', this.onBlur);
     for (const type of ['input', 'keyup', 'mouseup', 'select']) input.addEventListener(type, this.onCaret);
@@ -201,7 +210,7 @@ export class ChordPad {
     this.typing(false);
     this.refresh();
     // Com a seleção ainda lá, o teclado continua à vista.
-    if (this.idleOptions) this.idleOptions.anchor.after(this.root);
+    if (this.idleOptions) this.place(this.idleOptions.anchor);
     else this.root.hidden = true;
   }
 
