@@ -1726,22 +1726,6 @@ input:focus-visible,
   color: var(--accent);
 }
 
-.pickup {
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  border: 2px dotted var(--muted);
-  border-radius: 4px;
-  font-size: 10px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-
-
 .cell--locked {
   background: color-mix(in srgb, var(--ok) 14%, var(--raised));
 }

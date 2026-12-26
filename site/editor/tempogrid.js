@@ -51,6 +51,20 @@ export function pullOf(index) {
 }
 
 /** As bordas da régua: o começo de cada compasso e o fim do último, na cor do compasso que começa ali. */
+/**
+ * Os compassos tracejados (+) antes do primeiro e depois do último, do tamanho de um compasso
+ * típico (a mediana; o último costuma vir cortado no fim da música). O de antes só existe se cabe
+ * no vídeo: numa música que começa em 0:00 não há onde pôr um compasso antes. { from, seconds } ou null.
+ */
+export function edgeAdds(measures) {
+  const real = measures.filter((m) => m.index >= 0);
+  if (real.length === 0) return { start: null, end: null };
+  const lengths = real.map((m) => m.end - m.start).sort((a, b) => a - b);
+  const seconds = lengths[Math.floor(lengths.length / 2)];
+  const from = measures[0].start - seconds;
+  return { start: from >= 0 ? { from, seconds } : null, end: { from: real.at(-1).end, seconds } };
+}
+
 export function bordersOf(measures, statuses) {
   const real = measures.filter((m) => m.index >= 0);
   const tone = (m) => (m.free ? 'free' : statuses[m.index] ?? 'unknown');
@@ -384,14 +398,6 @@ export class TempoGrid {
     return (this.ruler.zoom?.level ?? 1) >= 4 ? 3 : 2;
   }
 
-  /** A duração do primeiro e do último compasso (sem a anacruse): o tamanho dos tracejados. */
-  edgeSeconds(measures) {
-    const real = measures.filter((m) => m.index >= 0);
-    const first = real[0] ?? measures[0];
-    const last = measures.at(-1);
-    return { head: first.end - first.start, tail: last.end - last.start };
-  }
-
   // --- desenho
 
   /**
@@ -423,8 +429,10 @@ export class TempoGrid {
     this.current = -2;
     if (measures.length === 0) return;
     // Destravada, a escala guarda antes do primeiro e depois do último o lugar dos tracejados.
-    const { head, tail } = this.data.locked ? { head: 0, tail: 0 } : this.edgeSeconds(measures);
-    this.span = { from: Math.max(0, measures[0].start - head - MARGIN_SECONDS), to: measures.at(-1).end + tail + MARGIN_SECONDS };
+    const adds = this.data.locked ? { start: null, end: null } : edgeAdds(measures);
+    const from = adds.start?.from ?? measures[0].start;
+    const to = adds.end ? adds.end.from + adds.end.seconds : measures.at(-1).end;
+    this.span = { from: Math.max(0, from - MARGIN_SECONDS), to: to + MARGIN_SECONDS };
     this.drawRuler(measures);
     this.startZoom();
     // Refazer as células tira o campo aberto da página: o fechamento que isso dispara não conta.
@@ -496,13 +504,8 @@ export class TempoGrid {
     for (const measure of measures) {
       if (measure.end < from || measure.start > to) continue;
       const width = (measure.end - measure.start) * px;
-      if (measure.index < 0) {
-        const pickup = node('span', 'pickup', null, width >= 30 ? 'anac.' : '');
-        pickup.title = 'Anacruse: tempos antes do compasso 1';
-        this.place(pickup, measure.start, measure.end);
-        cells.push(pickup);
-        continue;
-      }
+      // A anacruse fica sem célula: a régua mostra onde o compasso 1 começa, e o "Tempo 1" diz quantos tempos ela tem.
+      if (measure.index < 0) continue;
       const status = statuses[measure.index];
       const cell = node('button', `cell cell--${status}`);
       cell.type = 'button';
@@ -533,8 +536,9 @@ export class TempoGrid {
       cells.push(cell);
     }
     if (!locked) {
-      const { head, tail } = this.edgeSeconds(measures);
-      cells.push(this.addCell(measures[0].start - head, head, true), this.addCell(measures.at(-1).end, tail, false));
+      const { start, end } = edgeAdds(measures);
+      if (start) cells.push(this.addCell(start.from, start.seconds, true));
+      if (end) cells.push(this.addCell(end.from, end.seconds, false));
     }
     const editor = this.editor;
     this.cells.replaceChildren(...cells);

@@ -1958,9 +1958,12 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'Escape' && view.sel) {
     event.preventDefault();
     clearSelection();
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && job === null && atEdge(view.sel)) {
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel) {
+    // Sempre responde: apaga, ou diz por que não dá (no meio da música, com travados, ouvindo).
     event.preventDefault();
-    deleteSelection();
+    const blocked = deleteBlock();
+    if (blocked) editSelection({ error: blocked });
+    else deleteSelection();
   } else if (event.key.toLowerCase() === 'l' && view.sel && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
     toggleLock();
@@ -2023,7 +2026,7 @@ function pullBorder({ measure, side, border, time, squeeze, done }) {
   if (done) {
     if (!result) return null;
     const changed = squeeze ? `${measuresText(border - 1, border)} apertados` : `${measuresText(measure, measure)} esticado`;
-    view.sel = { from: measure, to: measure };
+    // A seleção não muda: ela é só dos cliques nas células.
     editSelection(result, `${changed}.`);
     return null;
   }
