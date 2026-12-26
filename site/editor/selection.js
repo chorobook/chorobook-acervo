@@ -23,10 +23,21 @@ const roundTime = (seconds) => Math.round(seconds * 1000) / 1000;
 const error = (text) => ({ error: text });
 /** "compasso 3" ou "compassos 3 a 5", contando de 1. */
 export const measuresText = (from, to) => (from === to ? `compasso ${from + 1}` : `compassos ${from + 1} a ${to + 1}`);
+/** O mesmo, com maiúscula: o título da seleção e o começo de uma frase. */
+export const measuresTitle = (from, to) => measuresText(from, to).replace(/^c/, 'C');
 
 /** Andamento médio da seleção; null se ela tem compasso livre. */
 export function selectionBpm(timing, from, to) {
-  return bpmOfMeasures(from, to, gridOf(timing));
+  const grid = gridOf(timing);
+  const bpm = bpmOfMeasures(from, to, grid);
+  if (bpm !== null || grid.free?.some((m) => m >= from && m <= to)) return bpm;
+  // O último compasso não tem o começo do seguinte: o andamento vem dos tempos que ele tem ou, só com
+  // o tempo 1, do fim da música (o mesmo dos compassos acrescentados no fim).
+  const first = downbeatIndex(from, grid);
+  const last = Math.min(downbeatIndex(to + 1, grid), grid.beats.length - 1);
+  if (last > first) return (60 * (last - first)) / (grid.beats[last] - grid.beats[first]);
+  const gap = edgeGap(timing, grid, true);
+  return gap ? 60 / gap : null;
 }
 
 /** A seleção até o último compasso (ou de volta a um só compasso, se já ia até lá). */
@@ -35,7 +46,6 @@ export function toEnd(timing, { from, to }) {
   return { from, to: to === last ? from : last };
 }
 
-/** Quantos tempos do fim olhar para achar o andamento dos compassos acrescentados. */
 /** Quantos intervalos de uma ponta da música dizem o andamento dela. */
 const EDGE_GAPS = 8;
 

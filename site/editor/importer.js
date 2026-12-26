@@ -4,6 +4,7 @@
 // importado (por partes).
 
 import { nextFreeMeasure, parseSong, songParts } from '../vendor/chorobook.js';
+import { Switcher } from './switcher.js';
 
 /** "A A B A" ou "A B C Final": as partes da cifra na ordem. */
 export const formOf = (song) => song.parts.map((part) => part.label).join(' ');
@@ -75,12 +76,18 @@ export class Importer {
     ui.close.addEventListener('click', () => this.handlers.onClose());
     ui.pick.addEventListener('click', () => ui.file.click());
     ui.file.addEventListener('change', () => this.readFile());
-    ui.modes.addEventListener('click', (event) => {
-      const mode = event.target.closest('button')?.dataset.mode;
-      if (!mode) return;
-      this.mode = mode;
-      this.typed = null;
-      this.render(this.state);
+    this.modes = new Switcher(ui.modes, {
+      label: 'Como importar',
+      options: [
+        { value: 'song', text: 'Inteira', title: 'A cifra toda, na ordem da forma da gravação' },
+        { value: 'part', text: 'Por partes', title: 'Uma parte de cada vez, onde você quiser' },
+      ],
+      value: this.mode,
+      onChange: (mode) => {
+        this.mode = mode;
+        this.typed = null;
+        this.render(this.state);
+      },
     });
     ui.start.addEventListener('input', () => {
       const value = Number.parseInt(ui.start.value, 10);
@@ -150,7 +157,7 @@ export class Importer {
     }
     ui.step.hidden = !this.song;
     if (!this.song) return;
-    for (const button of ui.modes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.mode === this.mode));
+    this.modes.set(this.mode);
     ui.start.max = String(state.count);
     if (document.activeElement !== ui.start || this.typed === null) ui.start.value = String(this.start() + 1);
     ui.startHint.textContent = this.typed === null ? this.suggestion().why : '';

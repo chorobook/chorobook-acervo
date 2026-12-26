@@ -21,7 +21,7 @@ export class ChordStrip {
    * `onSelect(from, to)` ao selecionar compassos; `onPickPart(start)` numa parte; `onEdit(measure,
    * beat)` no duplo clique ou Enter num compasso (beat: o tempo da casa sob o ponteiro, ou null);
    * `onMenu(x, y)` no clique direito; `onPartMenu(start, x, y)` no clique direito na etiqueta de uma
-   * parte; `onSeek(time)` leva a agulha. `editable()` falso: só de ler.
+   * parte; `onSeek(measure)` leva a agulha ao compasso (como a grade). `editable()` falso: só de ler.
    */
   constructor(root, { onSelect, onPickPart, onEdit, onMenu, onPartMenu, onSeek, editable = () => true }) {
     this.callbacks = { onSelect, onPickPart, onEdit, onMenu, onPartMenu, onSeek };
@@ -47,10 +47,8 @@ export class ChordStrip {
         if (!seen || from > seen.to || to < seen.from) this.linear.scrollToMeasure(from);
       },
       onGoTo: (measure) => {
-        this.linear.hold(false);
         this.linear.scrollToMeasure(measure);
-        const bar = this.strip.shown[measure];
-        if (bar) onSeek(bar.start);
+        this.seek(measure);
       },
     });
     this.playing = false;
@@ -60,7 +58,7 @@ export class ChordStrip {
   }
 
   listen() {
-    const { onEdit, onMenu, onSeek } = this.callbacks;
+    const { onEdit, onMenu } = this.callbacks;
     // O tempo da casa sob o ponteiro (null fora de uma casa: na linha do número, por exemplo).
     const beatAt = (event) => {
       const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('.cby-m__slot');
@@ -77,12 +75,7 @@ export class ChordStrip {
       count: () => this.strip.shown.length,
       editable: this.editable,
       onSelect: (from, to) => this.callbacks.onSelect(from, to),
-      // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).
-      onSeek: (index) => {
-        this.linear.hold(false);
-        const bar = this.strip.shown[index];
-        if (bar) onSeek(bar.start);
-      },
+      onSeek: (index) => this.seek(index),
       onMenu: (x, y) => onMenu(x, y),
       onEdit: (index, event) => onEdit(index, event ? beatAt(event) : null),
       partHost: this.partRow,
@@ -104,9 +97,13 @@ export class ChordStrip {
   /** A etiqueta de uma parte (na visão geral ou na linear): escolhe a parte e leva a agulha ao começo dela. */
   pickPart(start) {
     if (this.editable()) this.callbacks.onPickPart(start);
+    this.seek(start);
+  }
+
+  /** Leva a agulha ao compasso e volta a faixa para ela (depois de olhar outro trecho). */
+  seek(measure) {
     this.linear.hold(false);
-    const bar = this.strip.shown[start];
-    if (bar) this.callbacks.onSeek(bar.start);
+    this.callbacks.onSeek(measure);
   }
 
   /**

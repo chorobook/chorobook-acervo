@@ -20,6 +20,7 @@ import { aiChip, icon } from './icons.js';
 import { Stepper } from './stepper.js';
 import { inSelection, markSelection } from './measureselect.js';
 import { MeasureGestures } from './measuregestures.js';
+import { setPressed } from './toggle.js';
 import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
@@ -129,29 +130,42 @@ export class TempoGrid {
     }, { lens: 'above', zoom: true, needleText: (time) => formatClock(time, this.decimals) });
     this.ruler.element.classList.add('cby-reading', 'tgrid__ruler');
     this.buildHead(root, onBeatsToggle);
+    // A visão geral em cima, como nas Cifras.
+    this.buildOverview(root);
     root.append(this.ruler.element);
     this.buildCells(root);
     // A barra de rolagem do zoom vai para baixo dos compassos: rola a régua e eles juntos.
     this.ruler.zoom.bar.classList.add('cby-reading');
     root.append(this.ruler.zoom.bar);
-    this.buildOverview(root);
   }
 
-  /** A visão geral embaixo: a música inteira, só para ver as situações e selecionar. */
+  /**
+   * A visão geral em cima: a música inteira, com a situação de cada compasso. Os mesmos gestos da das
+   * Cifras: arrastar seleciona um trecho; um clique leva a agulha ao compasso (sem selecionar).
+   */
   buildOverview(root) {
     this.overview = new OverviewView(() => {});
     this.overview.element.classList.add('cby-reading', 'tgrid__overview');
     root.append(this.overview.element);
-    const choose = (from, to) => {
-      this.onSelect(from, to);
-      // A régua vai até o começo do trecho, se ele não está à vista.
-      const measure = this.measures.find((m) => m.index === from);
+    // A régua vai até o começo do compasso, se ele não está à vista.
+    const reveal = (index) => {
+      const measure = this.measures.find((m) => m.index === index);
       if (measure) this.ruler.zoom?.reveal(measure.start);
+      return measure;
+    };
+    const goTo = (index) => {
+      const measure = reveal(index);
+      if (measure) this.onSeek(measure.start);
     };
     new OverviewSelect(this.overview, {
       current: () => this.selection,
-      onRange: choose,
-      onGoTo: (index) => choose(index, index),
+      // Só de ler (concluído ou na Leitura), arrastar não seleciona: leva a agulha, como o clique.
+      onRange: (from, to) => {
+        if (this.readOnly) return goTo(from);
+        this.onSelect(from, to);
+        reveal(from);
+      },
+      onGoTo: goTo,
     });
   }
 
@@ -170,15 +184,17 @@ export class TempoGrid {
    */
   buildHead(root, onBeatsToggle) {
     const head = node('div', 'tgrid__top', root);
+    // O que é do editor entra no começo, antes do "Mostrar" (o Editar/Leitura).
+    this.top = head;
     const layers = node('span', 'tgrid__layers', head);
     node('span', 'tgrid__layers-label muted small', layers, 'Mostrar');
-    this.beatsToggle = this.layerToggle(layers, 'metronome', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
-    // O selo diz que quem ouviu foi o modelo (o aviso inteiro fica na dica).
-    this.beatsToggle.append(aiChip());
+    this.beatsToggle = this.layerToggle(layers, 'beats', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
+    // O selo diz que quem ouviu foi o modelo (o aviso inteiro fica na dica), ao lado do botão.
+    this.beatsToggle.after(aiChip());
     this.notHeard = node('span', 'tgrid__not-heard muted small', layers, NOT_HEARD);
     this.notHeard.hidden = true;
     // A onda também se esconde, para ver só as bordas e as batidas (e a régua fica mais baixa).
-    this.waveToggle = this.layerToggle(layers, 'sound', 'Onda', () => {
+    this.waveToggle = this.layerToggle(layers, 'wave', 'Onda', () => {
       this.showWave = !this.showWave;
       localStorage.setItem(WAVE_KEY, this.showWave ? '1' : '0');
       this.drawToggles();
@@ -188,25 +204,21 @@ export class TempoGrid {
     this.drawToggles();
   }
 
-  /** Um botão que liga e desliga uma camada da régua: ícone e nome, aceso quando ligado. */
+  /** Um botão que liga e desliga uma camada da régua: o redondo em pílula, com o ícone e o nome, aceso quando ligado. */
   layerToggle(parent, iconName, text, onClick) {
-    const button = node('button', 'tgrid__toggle', parent);
+    const button = node('button', 'round round--small round--label', parent);
     button.type = 'button';
-    button.append(icon(iconName, 15, 2.2), node('span', '', null, text));
+    button.append(icon(iconName, 16, 2.2), node('span', '', null, text));
     button.addEventListener('click', onClick);
     return button;
   }
 
   /** O estado dos botões das camadas (as batidas vêm do editor; a onda é guardada aqui). */
   drawToggles(showBeats = this.data?.showBeats ?? true) {
-    const set = (button, on, what) => {
-      button.setAttribute('aria-pressed', String(on));
-      button.title = on ? `Esconder ${what}` : `Mostrar ${what}`;
-    };
-    set(this.beatsToggle, showBeats, 'as batidas ouvidas');
+    const title = (on, what) => (on ? `Esconder ${what}` : `Mostrar ${what}`);
     // Na dica, o que são (traço alto: tempo 1) e o aviso de que um modelo ouviu.
-    this.beatsToggle.title += ` (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`;
-    set(this.waveToggle, this.showWave, 'a onda');
+    setPressed(this.beatsToggle, showBeats, `${title(showBeats, 'as batidas ouvidas')} (onde o modelo ouviu batidas; traço alto: tempo 1). ${MODEL_NOTE}`);
+    setPressed(this.waveToggle, this.showWave, title(this.showWave, 'a onda'));
     this.ruler.element.classList.toggle('tgrid__ruler--no-wave', !this.showWave);
   }
 
@@ -232,6 +244,8 @@ export class TempoGrid {
       },
       measureAt: (event) => this.measureAt(event.clientX),
       count: () => this.measures.length,
+      // Só de ler, o clique leva a agulha, sem selecionar.
+      editable: () => !this.readOnly,
       onSelect: (from, to) => this.onSelect(from, to),
       onSeek: (index) => {
         const measure = this.measures.find((m) => m.index === index);
@@ -245,6 +259,11 @@ export class TempoGrid {
       ignore: '.cell-edit, .cell-add',
     });
     this.picker = this.gestures.picker;
+  }
+
+  /** Só de ler: o tempo concluído ou a Leitura (o editor manda `locked`). */
+  get readOnly() {
+    return !!this.data?.locked;
   }
 
   // --- a borda puxada na régua
@@ -397,7 +416,7 @@ export class TempoGrid {
 
   /**
    * `measures` de measuresOf, `statuses` de measureStatus, `pulses` de heardBeats, `waves` a onda da
-   * música (para a régua). `locked`: tempo concluído (o cadeado aparece). `locks`: os compassos
+   * música (para a régua). `locked`: só de ler (o tempo concluído ou a Leitura). `locks`: os compassos
    * travados, com cadeado na célula. `selection`: { from, to } ou null. `key`: a música (ao mudar, a
    * régua volta ao zoom de partida).
    */

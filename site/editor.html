@@ -72,7 +72,7 @@
 
       <div id="work" class="work" hidden>
         <div class="topbar">
-          <button id="wide" class="btn wide-toggle" type="button" aria-pressed="false" aria-label="Largura total" title="Largura total: o editor ocupa a tela toda, para ver mais da trilha do vídeo e dos compassos"><span data-icon="wide" data-size="18"></span></button>
+          <button id="wide" class="round wide-toggle" type="button" aria-pressed="false" aria-label="Largura total" title="Largura total: o editor ocupa a tela toda, para ver mais da trilha do vídeo e dos compassos"><span data-icon="wide" data-size="18"></span></button>
           <div class="state" role="group" aria-label="Situação do vídeo">
             <div class="state__actions">
               <button id="preview" class="btn send" type="button" disabled><span data-icon="video" data-size="16"></span>Prévia no YouTube</button>
@@ -172,44 +172,16 @@
               <button id="reopen" class="btn" type="button">Reabrir o tempo</button>
             </div>
             <div id="grid-area" hidden>
-              <div class="grid-info">
-                <details class="howto small">
-                  <summary>Como ajustar</summary>
-                  <table class="keys">
-                    <tbody>
-                      <tr><th colspan="2">Na régua</th></tr>
-                      <tr><td>Puxar a bolinha</td><td>Move só aquela borda (gruda na batida ouvida)</td></tr>
-                      <tr><td><kbd>Alt</kbd> + puxar</td><td>Estica o compasso e empurra os seguintes</td></tr>
-                      <tr><td><kbd>Ctrl</kbd> + puxar</td><td>Ajuste fino</td></tr>
-                      <tr><td><kbd>Shift</kbd> + puxar</td><td>Sem grudar na batida</td></tr>
-                      <tr><td><kbd>Esc</kbd></td><td>Desiste do arraste</td></tr>
-                      <tr><td>Clique</td><td>Põe a agulha</td></tr>
-                      <tr><td>Arrastar no vazio</td><td>Marca o loop (duplo clique apaga)</td></tr>
-                      <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>Move a agulha de pouquinho (sem compasso selecionado)</td></tr>
-                      <tr><td><kbd>Ctrl</kbd> + roda</td><td>Zoom</td></tr>
-                      <tr><td><kbd>Shift</kbd> + roda</td><td>Anda de lado</td></tr>
-                      <tr><th colspan="2">Nos compassos</th></tr>
-                      <tr><td>Clique, <kbd>Shift</kbd> + clique, arrastar</td><td>Seleciona um ou vários</td></tr>
-                      <tr><td>Digitar um número</td><td>Escreve o andamento do compasso selecionado</td></tr>
-                      <tr><td><kbd>Enter</kbd> ou duplo clique no ♩</td><td>Corrige o andamento</td></tr>
-                      <tr><td><kbd>←</kbd> <kbd>→</kbd> (<kbd>Shift</kbd>: estende)</td><td>Anda de compasso</td></tr>
-                      <tr><td><kbd>L</kbd></td><td>Trava ou destrava</td></tr>
-                      <tr><td><kbd>Delete</kbd></td><td>Apaga</td></tr>
-                      <tr id="undo-hint"><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>Desfaz</td></tr>
-                    </tbody>
-                  </table>
-                  <p class="keys__note">As batidas ouvidas são geradas automaticamente por um modelo que ouve o áudio: podem não ser precisas. Confira de ouvido.</p>
-                </details>
-              </div>
               <div id="tempo-grid" class="tgrid"></div>
+              <p id="t-reading-hint" class="creading__note small" hidden><b>Leitura, só de ler:</b> o clique leva a agulha ao compasso, e arrastar no vazio da régua marca o loop. Para ajustar, volte a <b>Editar</b>.</p>
               <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato, embaixo dos compassos:
                    em cima a régua (o contínuo), embaixo as células e o que se faz com elas (o discreto) -->
               <div id="toolbar" class="selbar selbar--song" role="group" aria-label="Ferramentas da música toda">
-                <div class="selbar__head">
-                  <strong class="selbar__title">Música toda</strong>
+                <div class="selhead">
+                  <strong class="selhead__title">Música toda</strong>
                   <span id="average" class="muted small" title="Andamento médio da música toda"></span>
                   <!-- Depois do cálculo, o Calcular mora aqui (antes, na linha do cálculo) -->
-                  <span id="toolbar-calc" class="toolbar__end"></span>
+                  <span id="toolbar-calc" class="selhead__actions"></span>
                 </div>
                 <div class="selbar__tools">
                   <div class="toolbar__group"><span class="toolbar__label">Andamento</span>
@@ -217,12 +189,12 @@
                     <button id="double" class="sq" type="button" aria-label="Andamento da música toda multiplicado por 2" title="×2 na música toda: quando os cliques saem na metade">×2</button>
                   </div>
                   <span class="toolbar__sep" aria-hidden="true"></span>
-                  <div class="toolbar__group"><span class="toolbar__label">Tempo 1:</span>
+                  <div class="toolbar__group"><span class="toolbar__label">Tempo 1</span>
                     <strong id="pickup-text" class="num"></strong>
                     <button id="pickup-minus" class="sq sq--small" type="button" aria-label="Um tempo a menos de anacruse" title="Um tempo a menos de anacruse: muda qual tempo é o 1">‹</button>
                     <button id="pickup-plus" class="sq sq--small" type="button" aria-label="Um tempo a mais de anacruse" title="Um tempo a mais de anacruse: muda qual tempo é o 1">›</button>
                   </div>
-                  <div class="toolbar__group"><span class="toolbar__label">Início:</span>
+                  <div class="toolbar__group"><span class="toolbar__label">Início</span>
                     <strong id="start-text" class="num"></strong>
                     <button id="earlier" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos antes" title="Início −10 ms: move o trecho sem mudar o andamento">−10 ms</button>
                     <button id="later" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos depois" title="Início +10 ms: move o trecho sem mudar o andamento">+10 ms</button>
@@ -230,7 +202,7 @@
                   </div>
                   <span class="toolbar__sep" aria-hidden="true"></span>
                   <!-- Os compassos em dúvida (vermelhos) da música toda, refeitos a partir do que o modelo já ouviu (sem ouvir de novo) -->
-                  <div id="doubts-group" class="toolbar__group"><span class="toolbar__label">Em dúvida:</span>
+                  <div id="doubts-group" class="toolbar__group"><span class="toolbar__label">Em dúvida</span>
                     <strong id="doubts-text" class="num"></strong>
                     <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo já ouviu (sem ouvir de novo)">Refazer</button>
                   </div>
@@ -238,31 +210,63 @@
                   <!-- Depois do cálculo, a fórmula mora aqui (antes, na linha do cálculo) -->
                   <div id="toolbar-meter" class="toolbar__group"><span class="toolbar__label">Fórmula</span></div>
                 </div>
+                <!-- A ajuda de ajustar, no rodapé do widget como a de escrever nas Cifras: o editor a leva para a
+                     barra à vista (a da música toda ou a da seleção) -->
+                <details id="tempo-help" class="helpbox">
+                    <summary>Como ajustar o tempo</summary>
+                    <table class="keys">
+                      <tbody>
+                        <tr><th colspan="2">Na régua</th></tr>
+                        <tr><td>Puxar a bolinha</td><td>Move só aquela borda (gruda na batida ouvida)</td></tr>
+                        <tr><td><kbd>Alt</kbd> + puxar</td><td>Estica o compasso e empurra os seguintes</td></tr>
+                        <tr><td><kbd>Ctrl</kbd> + puxar</td><td>Ajuste fino</td></tr>
+                        <tr><td><kbd>Shift</kbd> + puxar</td><td>Sem grudar na batida</td></tr>
+                        <tr><td><kbd>Esc</kbd></td><td>Desiste do arraste</td></tr>
+                        <tr><td>Clique</td><td>Põe a agulha</td></tr>
+                        <tr><td>Arrastar no vazio</td><td>Marca o loop (duplo clique apaga)</td></tr>
+                        <tr><td><kbd>Shift</kbd> + <kbd>←</kbd> <kbd>→</kbd></td><td>Move a agulha de pouquinho (sem compasso selecionado)</td></tr>
+                        <tr><td><kbd>Ctrl</kbd> + roda</td><td>Zoom</td></tr>
+                        <tr><td><kbd>Shift</kbd> + roda</td><td>Anda de lado</td></tr>
+                        <tr><th colspan="2">Nos compassos</th></tr>
+                        <tr><td>Clique, <kbd>Shift</kbd> + clique, arrastar</td><td>Seleciona um ou vários</td></tr>
+                        <tr><td>Digitar um número</td><td>Escreve o andamento do compasso selecionado</td></tr>
+                        <tr><td><kbd>Enter</kbd> ou duplo clique no ♩</td><td>Corrige o andamento</td></tr>
+                        <tr><td><kbd>←</kbd> <kbd>→</kbd> (<kbd>Shift</kbd>: estende)</td><td>Anda de compasso</td></tr>
+                        <tr><td><kbd>L</kbd></td><td>Trava ou destrava</td></tr>
+                        <tr><td><kbd>Delete</kbd></td><td>Apaga</td></tr>
+                        <tr id="undo-hint"><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>Desfaz</td></tr>
+                      </tbody>
+                    </table>
+                    <p class="keys__note">As batidas ouvidas são geradas automaticamente por um modelo que ouve o áudio: podem não ser precisas. Confira de ouvido.</p>
+                  </details>
               </div>
               <div id="sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
-                <div class="selbar__head">
-                  <strong id="sel-title" class="selbar__title"></strong>
-                  <span id="sel-now" class="muted small"></span>
-                  <label class="selbar__check small" title="Estende a seleção até o último compasso; desmarque para voltar a um só"><input id="sel-to-end" type="checkbox" /> até o fim</label>
-                  <!-- No mesmo canto do Calcular toda a música, com o mesmo ícone: os dois calculam o tempo -->
-                  <span class="toolbar__end">
-                    <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está"><span data-icon="metronome" data-size="14"></span><span id="sel-recalc-text">Recalcular o trecho</span></button>
+                <!-- O cabeçalho da seleção (.selhead, selhead.js), o mesmo do teclado das Cifras: o título, o campo
+                     do andamento (como a barra de escrever das Cifras) e, no canto, as ações da seleção (o cadeado, a
+                     lixeira e o ×, de selhead.js). Tudo o que o clique direito faz está aqui ou na linha de baixo. -->
+                <div class="selhead">
+                  <strong id="sel-title" class="selhead__title"></strong>
+                  <!-- Um compasso: o valor vale direto. Vários: com o Aplicar (ou Enter), que mexe em todos -->
+                  <span class="toolbar__group">
+                    <label for="sel-bpm" class="toolbar__label">♩ =</label>
+                    <input id="sel-bpm" class="field field--bpm" type="text" inputmode="decimal" autocomplete="off" placeholder="livre" aria-describedby="sel-scope" />
+                    <button id="sel-apply" class="btn btn--small" type="button" title="Os compassos selecionados ficam todos com esse andamento; os seguintes só deslocam (Enter no campo)">Aplicar</button>
                   </span>
-                  <button id="sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
+                  <label class="selbar__check small" title="Estende a seleção até o último compasso; desmarque para voltar a um só"><input id="sel-to-end" type="checkbox" /> até o fim</label>
+                  <span class="selhead__actions">
+                    <!-- No mesmo canto do Calcular toda a música, com o mesmo ícone: os dois calculam o tempo -->
+                    <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está"><span data-icon="metronome" data-size="14"></span><span id="sel-recalc-text">Recalcular o trecho</span><span id="sel-recalc-ai" class="ai-chip" title="Quem ouve de novo é um modelo de IA: pode errar; confira de ouvido"><span data-icon="spark" data-size="10"></span>IA</span></button>
+                  </span>
                 </div>
                 <div class="selbar__tools">
-                  <div class="toolbar__group">
-                    <label for="sel-bpm" class="toolbar__label">♩ =</label>
-                    <input id="sel-bpm" class="field field--bpm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="sel-scope" />
-                    <button id="sel-apply" class="btn btn--small" type="button" title="Os compassos selecionados ficam todos com esse andamento; os seguintes só deslocam (Enter no campo)">Aplicar</button>
-                  </div>
-                  <span class="toolbar__sep" aria-hidden="true"></span>
                   <div class="toolbar__group">
                     <span class="toolbar__label">Fórmula</span>
                     <div id="sel-meters" class="meterpick--small"></div>
                   </div>
                   <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
-                  <button id="sel-lock" class="sq sq--small selbar__lock" type="button" aria-pressed="false" aria-label="Travar (L)" title="Travar (L)"><span data-icon="lock" data-size="14"></span></button>
+                  <!-- Só com a seleção na ponta da música, como no clique direito -->
+                  <button id="sel-add-start" class="btn btn--small" type="button" hidden title="No andamento dos primeiros e na fórmula da música, sem ouvir de novo">+ compasso no início</button>
+                  <button id="sel-add-end" class="btn btn--small" type="button" hidden title="No andamento e na fórmula do último, sem ouvir de novo">+ compasso no fim</button>
                 </div>
               </div>
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
@@ -310,6 +314,25 @@
                     <input id="c-file" type="file" accept=".json,application/json" hidden />
                   </div>
                   <p id="c-file-info" class="small hint--bad" aria-live="polite"></p>
+                  <details class="importer__help small">
+                    <summary>Que arquivo é esse e o que a importação faz?</summary>
+                    <p><b>O arquivo:</b> uma cifra pronta em <code>.json</code>, no formato de cifra do ChoroBook (o mesmo das músicas do caderno do app, convertidas). Ele traz o título, o tom e a fórmula de compasso (os dois opcionais) e as partes na ordem em que são tocadas, cada uma com os compassos e os acordes de cada compasso. Os acordes de um compasso se dividem por igual entre os tempos, e um compasso pode ser a casa 1 ou 2 de uma repetição.</p>
+                    <pre class="importer__example">{
+  "schemaVersion": 1,
+  "title": "Ingênuo",
+  "key": "Dm",
+  "timeSignature": "2/4",
+  "parts": [
+    { "label": "A", "measures": [
+      { "chords": ["Dm"] },
+      { "chords": ["A7", "A7/C#"] },
+      { "chords": ["Dm"], "ending": 1 }
+    ] }
+  ]
+}</pre>
+                    <p><b>O que a importação faz:</b> põe os acordes sobre os compassos que você já marcou no Tempo (os tempos não mudam), a partir do compasso escolhido, e marca as partes. <b>Inteira</b> segue a forma da gravação (por exemplo, <code>A A B A</code>; vazio, a ordem do arquivo); <b>Por partes</b> põe uma parte de cada vez onde você quiser. Os acordes que já estavam dali em diante são trocados (pergunta antes, e o Desfazer volta). Depois, corrija à mão o que a gravação toca diferente.</p>
+                    <p>Sem arquivo? <b>Começar em branco</b> e escreva os acordes na linear ou na grade.</p>
+                  </details>
                 </div>
               </section>
               <section id="c-imp-step2" class="importer__step" aria-label="Etapa 2: como importar" hidden>
@@ -317,10 +340,8 @@
                 <div class="importer__content">
                   <strong>Como importar</strong>
                   <div class="importer__row">
-                    <div id="c-imp-modes" class="choices choices--small" role="group" aria-label="Como importar">
-                      <button type="button" data-mode="song" title="A cifra toda, na ordem da forma da gravação">Inteira</button>
-                      <button type="button" data-mode="part" title="Uma parte de cada vez, onde você quiser">Por partes</button>
-                    </div>
+                    <!-- Inteira ou Por partes (switcher.js) -->
+                    <div id="c-imp-modes"></div>
                     <label class="importer__start"><span class="toolbar__label">Começa no compasso</span><input id="c-imp-start" class="field field--num" type="number" min="1" /></label>
                     <span id="c-imp-start-hint" class="small muted"></span>
                   </div>
@@ -340,13 +361,11 @@
               </div>
               <!-- Editar ou Leitura (um acende, o outro apaga): na Leitura, só de ler; a linear sem seleção e a grade com a forma escrita -->
               <div class="cview">
-                <div id="c-mode" class="switcher" role="group" aria-label="Editar ou ler">
-                  <button type="button" class="switcher__btn" data-mode="edit" title="Editar: selecionar e escrever na linear e na grade, com todos os compassos"><span data-icon="pencil"></span>Editar</button>
-                  <button type="button" class="switcher__btn" data-mode="reading" title="Leitura: só de ler (o clique leva a agulha); a grade mostra a forma escrita, que junta as repetições"><span data-icon="book"></span>Leitura</button>
-                </div>
+                <!-- Editar ou Leitura (switcher.js), o mesmo do Tempo -->
+                <div id="c-mode"></div>
                 <div id="c-view" class="cview__views" role="group" aria-label="Mostrar ou esconder a linear e a grade">
-                  <button type="button" class="round cview__btn" data-view="played" aria-label="Linear" title="Linear: a música numa linha, na ordem do vídeo (clique para mostrar ou esconder)"><span data-icon="linear"></span></button>
-                  <button type="button" class="round cview__btn" data-view="grid" aria-label="Grade" title="Grade: a música linha a linha, como na folha (clique para mostrar ou esconder)"><span data-icon="grid"></span></button>
+                  <button type="button" class="round round--small" data-view="played" aria-label="Linear" title="Linear: a música numa linha, na ordem do vídeo (clique para mostrar ou esconder)"><span data-icon="linear"></span></button>
+                  <button type="button" class="round round--small" data-view="grid" aria-label="Grade" title="Grade: a música linha a linha, como na folha (clique para mostrar ou esconder)"><span data-icon="grid"></span></button>
                 </div>
               </div>
               <div id="chord-strip"></div>
@@ -355,10 +374,11 @@
               <p id="c-reading-hint" class="creading__note small" hidden><b>Leitura, só de ler:</b> o clique leva a agulha. A grade mostra a forma escrita, que compara as repetições de cada parte ("tocada 4 vezes"; uma vez tocada com variação aparece à parte). Para escrever, volte a <b>Editar</b>.</p>
               <div id="c-reading" class="creading" hidden></div>
               <!-- A ajuda de escrever: o teclado de símbolos (chordpad.js) a leva para baixo das teclas -->
-              <details id="chord-help" class="chord-help">
+              <details id="chord-help" class="helpbox">
                 <summary>Como escrever os acordes</summary>
                 <p class="small muted">Cada acorde junto, sem espaço dentro dele; o espaço separa um tempo do outro. Enter grava, Esc desiste, Tab vai ao compasso seguinte; vazio apaga. "." ou "/" segura o acorde: <code>C . . G</code> põe o G no tempo 4; mais acordes que tempos viram colcheias. <code>%</code> repete o compasso anterior, <code>nc</code> é sem acorde (N.C.), <code>brk</code> é o breque.</p>
-                <dl class="chord-help__list">
+                <p class="small muted">Depois vêm as marcas (fermata, segno, coda, Fim), como o breque, e, com a partitura, a duração de cada nota.</p>
+                <dl class="helpbox__list">
                   <dt><code>C7M</code> ou <code>Cmaj7</code></dt><dd>sétima maior</dd>
                   <dt><code>Dm7(b5)</code> ou <code>Dø</code></dt><dd>meio-diminuto</dd>
                   <dt><code>G#°</code> ou <code>G#dim</code></dt><dd>diminuto</dd>
@@ -375,16 +395,12 @@
               </details>
               <!-- O cabeçalho da seleção: o teclado de símbolos (chordpad.js) o leva para dentro dele quando há
                    compassos selecionados -->
-              <div id="c-sel-bar" class="chordpad__bar" role="group" aria-label="Compassos selecionados" hidden>
-                <strong id="c-sel-title" class="selbar__title"></strong>
+              <div id="c-sel-bar" class="selhead" role="group" aria-label="Compassos selecionados" hidden>
+                <strong id="c-sel-title" class="selhead__title"></strong>
                 <!-- A barra de escrever, como a de fórmulas do Excel: o que está no compasso, para corrigir ali -->
                 <input id="c-sel-text" class="field c-sel-text" type="text" autocomplete="off" spellcheck="false" aria-label="Acordes do compasso selecionado" />
-                <span class="chordpad__actions">
-                  <button id="c-copy" class="sq sq--small" type="button" aria-label="Copiar (Ctrl+C)" title="Copiar (Ctrl+C)"><span data-icon="copy" data-size="14"></span></button>
-                  <button id="c-paste" class="sq sq--small" type="button" aria-label="Colar (Ctrl+V)"><span data-icon="paste" data-size="14"></span></button>
-                  <button id="c-clear" class="sq sq--small" type="button" aria-label="Apagar os acordes e as casas (Delete)" title="Apagar os acordes e as casas (Delete)"><span data-icon="trash" data-size="14"></span></button>
-                  <button id="c-sel-clear" class="sq sq--small" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
-                </span>
+                <!-- As ações (copiar, colar, apagar e o ×) vêm de selhead.js -->
+                <span class="selhead__actions"></span>
               </div>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">

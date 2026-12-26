@@ -9,6 +9,7 @@ import { composersOf } from './composers.js';
 import { looksLikeVideoTitle, readVideoTitle } from './videotitle.js';
 import { BREQUE, meterAt, normalizeKey, readingLines as songReadingLines } from '../vendor/chorobook.js';
 import { badChords, measureBeats, partsOf, splitMarks, textOfChords } from './cifras.js';
+import { measuresTitle } from './selection.js';
 import { measuresOf } from './timing.js';
 
 /** Os dados que a revisão pede, com o nome para o aviso do que falta. */
@@ -55,7 +56,6 @@ const median = (values) => {
   return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
 };
 const percentile = (sorted, q) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * (sorted.length - 1)))]);
-const measuresText = (from, to) => (from === to ? `Compasso ${from + 1}` : `Compassos ${from + 1} a ${to + 1}`);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Trechos seguidos com a mesma fórmula: { meter, from, to }. */
@@ -81,7 +81,7 @@ function tempoIssues(measures, statuses, locks) {
   const issues = [];
   const off = measures.filter((m) => statuses[m.index] === 'off').map((m) => m.index);
   for (const [from, to] of spansOf(off)) {
-    issues.push({ text: `${measuresText(from, to)} fora das batidas ouvidas (borda vermelha): confira se o tempo 1 está no lugar.`, where: 'tempo', from, to });
+    issues.push({ text: `${measuresTitle(from, to)} fora das batidas ouvidas (borda vermelha): confira se o tempo 1 está no lugar.`, where: 'tempo', from, to });
   }
   const bpms = measures.map((m) => (m.free ? null : m.rawBpm));
   const irregular = [];
@@ -110,7 +110,7 @@ function cifraIssues(cifra, beatsOf) {
     const empty = [];
     for (let m = part.start; m < part.end; m++) if (!texts[m]) empty.push(m);
     for (const [from, to] of spansOf(empty)) {
-      issues.push({ text: `${measuresText(from, to)} sem acorde dentro da parte ${part.name}: o anterior continua?`, where: 'cifras', from, to });
+      issues.push({ text: `${measuresTitle(from, to)} sem acorde dentro da parte ${part.name}: o anterior continua?`, where: 'cifras', from, to });
     }
   }
   // Repetições de uma parte: compasso a compasso, menos onde há casa (lá a diferença é esperada).

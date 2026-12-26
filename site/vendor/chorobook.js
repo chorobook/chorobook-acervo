@@ -7881,13 +7881,14 @@ var TimeRuler = class {
   }
   /** As marcas e a folga apagada: refeitas só quando mudam. */
   drawLayers() {
-    const { marks = [], dim = null } = this.view;
+    const { marks = [], strongMarks = [], dim = null } = this.view;
     const span = this.scale;
-    const key = JSON.stringify([marks.length, marks[0], marks.at(-1), dim, span]);
+    const key = JSON.stringify([marks.length, marks[0], marks.at(-1), strongMarks.length, dim, span]);
     if (key === this.shownLayers) return;
     this.shownLayers = key;
+    const strong = new Set(strongMarks);
     this.marks.replaceChildren(...marks.filter((t) => t >= span.from && t <= span.to).map((t) => {
-      const node2 = el("span", "cby-ruler__mark");
+      const node2 = el("span", strong.has(t) ? "cby-ruler__mark cby-ruler__mark--strong" : "cby-ruler__mark");
       node2.style.left = `${this.percent(t)}%`;
       return node2;
     }));

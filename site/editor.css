@@ -54,9 +54,17 @@ button {
   cursor: pointer;
 }
 
+/* Apagado, o mesmo em todo botão: bem mais fraco que o aceso, e a borda tracejada nos que têm borda */
 button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
+  cursor: default;
+  opacity: 0.32;
+}
+
+.sq:disabled,
+.btn:disabled,
+.round:disabled,
+.chordpad__key:disabled {
+  border-style: dashed;
 }
 
 button:focus-visible,
@@ -513,6 +521,49 @@ input:focus-visible,
   color: var(--accent);
 }
 
+/* O redondo menor: os botões de ícone de ligar e desligar fora do player (a linear e a grade, as
+   camadas do Tempo, travar, prender o teclado, a largura total); apagado, o ícone cinza */
+.round.round--small {
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.round.round--small[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.round.round--small:hover:not([aria-disabled='true'], :disabled) {
+  border-color: var(--accent);
+}
+
+.round.round--small[aria-disabled='true'] {
+  cursor: default;
+}
+
+.round--small svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* O redondo com nome (as camadas da régua do Tempo): uma pílula com o ícone e o texto */
+.round.round--label {
+  width: auto;
+  gap: 6px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.round.round--label[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.round.round--label[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+
 .round--big {
   width: 56px;
   height: 56px;
@@ -810,41 +861,32 @@ input:focus-visible,
 
 .wide-toggle {
   flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  justify-content: center;
-}
-
-.wide-toggle[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 /* Ajuda para escrever acordes (embaixo do teclado de símbolos): exemplos em duas colunas. */
-.chord-help {
+.helpbox {
   margin-top: 4px;
   font-size: 13px;
 }
 
-.chord-help summary {
+.helpbox summary {
   width: max-content;
   color: var(--accent);
   cursor: pointer;
 }
 
-.chord-help__list {
+.helpbox__list {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 4px 16px;
   margin: 8px 0;
 }
 
-.chord-help__list dt {
+.helpbox__list dt {
   white-space: nowrap;
 }
 
-.chord-help__list dd {
+.helpbox__list dd {
   margin: 0;
   color: var(--soft);
 }
@@ -1403,24 +1445,7 @@ input:focus-visible,
 }
 
 /* Como ajustar a grade: recolhido, abre a lista dos gestos */
-.toolbar__end {
-  margin-left: auto;
-}
-
-.toolbar__end:empty {
-  display: none;
-}
-
-.howto summary {
-  cursor: pointer;
-  color: var(--soft);
-}
-
-.howto summary:hover {
-  color: var(--text);
-}
-
-/* Atalho e o que faz, em duas colunas (o "Como ajustar") */
+/* Atalho e o que faz, em duas colunas (o "Como ajustar o tempo") */
 .keys {
   margin: 8px 0 0;
   border-collapse: collapse;
@@ -1464,32 +1489,6 @@ input:focus-visible,
 .keys__note {
   margin: 8px 0 0;
   color: var(--muted);
-}
-
-.choices {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.choices button {
-  min-height: 40px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--edge);
-  background: var(--raised);
-  font-weight: 600;
-}
-
-.choices button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--ground);
-}
-
-.choices--small button {
-  min-height: 32px;
-  font-size: 13px;
 }
 
 .meterpick {
@@ -1541,16 +1540,6 @@ input:focus-visible,
 }
 
 /* Painel 2: tempo e compassos */
-.grid-info {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: baseline;
-  margin-top: 8px;
-  color: var(--soft);
-}
-
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1573,9 +1562,13 @@ input:focus-visible,
   align-items: center;
 }
 
-.toolbar__label {
-  font-size: 12px;
+/* Os rótulos, os mesmos no Tempo e nas Cifras: em maiúsculas pequenas, apagados */
+.toolbar__label,
+.chordpad__label {
   color: var(--muted);
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -1629,49 +1622,17 @@ input:focus-visible,
   flex-wrap: wrap;
   gap: 6px 12px;
   align-items: center;
-  justify-content: space-between;
   margin-bottom: 6px;
   font-size: 13px;
 }
 
+/* O Editar/Leitura e as camadas à esquerda; o zoom da régua no canto */
 .tgrid__layers {
   display: inline-flex;
+  margin-right: auto;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-}
-
-/* Liga e desliga uma camada da régua: aceso (ligado) ou apagado */
-.tgrid__toggle {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  padding: 4px 10px 4px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.tgrid__toggle:hover {
-  border-color: var(--edge);
-  color: var(--soft);
-}
-
-.tgrid__toggle[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--text);
-}
-
-.tgrid__toggle[aria-pressed='true'] svg {
-  color: var(--accent);
-}
-
-.tgrid__toggle[hidden] {
-  display: none;
 }
 
 .tgrid__layers-label {
@@ -1813,10 +1774,6 @@ input:focus-visible,
   color: var(--ok);
 }
 
-.selbar__lock {
-  gap: 6px;
-}
-
 .selbar__lock[aria-pressed='true'] {
   border-color: var(--ok);
   background: color-mix(in srgb, var(--ok) 22%, var(--raised));
@@ -1872,23 +1829,28 @@ input:focus-visible,
   flex: 1;
   min-width: 160px;
   max-width: 420px;
-  height: 32px;
   font: 700 15px/1 Georgia, 'Times New Roman', serif;
 }
 
 /* Barra dos compassos selecionados */
+/* O painel da seleção, o mesmo nas duas etapas: a barra do Tempo e o teclado das Cifras (que só
+   aparece com compassos selecionados), com a borda azul da seleção (o fundo fica o de sempre) */
+.selbar,
+.chordpad {
+  border: 1px solid var(--info);
+  border-radius: 10px;
+  background: var(--inset);
+}
+
 .selbar {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid var(--info);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--info) 8%, var(--inset));
   font-size: 13px;
 }
 
-.selbar > :not(:first-child) {
+.selbar > :not(:first-child, .helpbox) {
   padding-top: 8px;
   border-top: 1px solid rgb(245 239 230 / 0.14);
 }
@@ -1899,7 +1861,6 @@ input:focus-visible,
   background: var(--inset);
 }
 
-.selbar__head,
 .selbar__tools {
   display: flex;
   flex-wrap: wrap;
@@ -1907,23 +1868,46 @@ input:focus-visible,
   align-items: center;
 }
 
-.selbar__title {
+/* O cabeçalho da seleção, o mesmo no Tempo (a barra da seleção e a da música toda) e nas Cifras (no
+   topo do teclado): o título, o que é da etapa e, no canto, as ações (o × por último) */
+.selhead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.selhead[hidden] {
+  display: none;
+}
+
+.selhead__title {
   font-size: 15px;
+}
+
+/* Os campos do cabeçalho (o ♩ do Tempo, a barra de escrever das Cifras) na altura dos botões */
+.selhead .field {
+  height: 32px;
+  min-height: 32px;
+}
+
+.selhead__actions {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.selhead__actions:empty {
+  display: none;
 }
 
 .selbar__check {
   display: inline-flex;
   gap: 6px;
   align-items: center;
-}
-
-.selbar__close {
-  margin-left: auto;
-}
-
-/* O Recalcular no canto, junto do ×: o × não precisa empurrar */
-.toolbar__end + .selbar__close {
-  margin-left: 0;
 }
 
 #compute,
@@ -2084,9 +2068,23 @@ input:focus-visible,
   min-width: 0;
 }
 
-/* Na largura toda, a régua fica mais alta: a onda do som no meio, as batidas e as partes embaixo */
+/* Na largura toda, a régua fica mais alta: a onda do som no meio (mais baixa, para não brigar com o
+   resto), as batidas e as partes embaixo */
 .p-track .cby-ruler__track {
   height: 52px;
+}
+
+.p-track .cby-ruler__wave {
+  height: calc(100% - 32px);
+}
+
+/* O metrônomo ligado: as batidas em azul; sem som: a onda apagada */
+.p-track--metro {
+  --cby-mark: var(--info);
+}
+
+.p-track--muted .cby-ruler__wave {
+  opacity: 0.35;
 }
 
 
@@ -2283,10 +2281,15 @@ input:focus-visible,
   border: 1px solid var(--line);
 }
 
+/* A visão geral, a mesma no Tempo e nas Cifras: em cima, sem fundo, e o trecho selecionado (arrastar
+   nela seleciona) no azul da seleção */
+.tgrid__overview.cby-ov,
 [data-panel="cifras"] .cby-ov {
   margin: 0 0 6px;
   padding: 0 2px 7px;
   background: transparent;
+  --cby-range: var(--info);
+  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
 }
 
 /* A etiqueta da parte se clica (escolhe a parte; o anel é o cby-part-tag--picked do vendor) */
@@ -2748,11 +2751,6 @@ input:focus-visible,
   flex: 1;
 }
 
-.btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 /* Importar a cifra: duas etapas */
 .importer {
   display: flex;
@@ -2787,6 +2785,32 @@ input:focus-visible,
   font-size: 12px;
   font-weight: 700;
   color: var(--muted);
+}
+
+/* A explicação do arquivo e da importação, recolhida embaixo da escolha */
+.importer__help {
+  margin-top: 6px;
+  color: var(--soft);
+}
+
+.importer__help summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.importer__help p {
+  margin: 6px 0;
+}
+
+.importer__example {
+  margin: 6px 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--inset);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .importer__content {
@@ -3222,16 +3246,6 @@ input:focus-visible,
   margin-top: 10px;
 }
 
-/* As alças da seleção na grade (as da linear): no meio da borda da ponta, em azul; só elas puxam a
-   borda (sem o contorno nem o achatamento da linear: aqui a largura é a duração do compasso) */
-
-
-/* Cifras: a seleção também na visão geral (arrastar nela seleciona), no azul da seleção */
-[data-panel="cifras"] .cby-ov {
-  --cby-range: var(--info);
-  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
-}
-
 /* Importar, com a cifra começada: uma linha que abre o importador no mesmo lugar, no topo das Cifras */
 .disclosure {
   display: flex;
@@ -3271,16 +3285,7 @@ input:focus-visible,
   align-items: flex-start;
 }
 
-/* Tempo: a visão geral embaixo (a música inteira), na cor da situação de cada compasso; a seleção em
-   azul, como nas células */
-.tgrid__overview.cby-ov {
-  margin: 8px 0 0;
-  padding: 6px 2px 7px;
-  background: transparent;
-  --cby-range: var(--info);
-  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
-}
-
+/* Tempo: a visão geral na cor da situação de cada compasso */
 .tgrid__overview .cby-ov__label--none {
   display: none;
 }
@@ -3342,12 +3347,8 @@ input:focus-visible,
   display: none;
 }
 
-/* A estrela do selo na cor do texto dele (o botão pinta os próprios ícones de laranja) */
-.tgrid__toggle .ai-chip svg {
-  color: inherit;
-}
-
-.tgrid__toggle[aria-pressed='false'] .ai-chip {
+/* O selo ao lado do botão das batidas ouvidas: apagado com ele */
+.round[aria-pressed='false'] + .ai-chip {
   background: var(--edge);
   color: var(--soft);
 }
@@ -3401,6 +3402,7 @@ input:focus-visible,
 }
 
 .cview[hidden],
+.switcher[hidden],
 .creading[hidden] {
   display: none;
 }
@@ -3444,34 +3446,10 @@ input:focus-visible,
   height: 15px;
 }
 
-/* A linear e a grade: botões de ícone, acesos como os do player (.round) */
+/* A linear e a grade: botões redondos de ícone (.round--small) */
 .cview__views {
   display: inline-flex;
   gap: 6px;
-}
-
-.round.cview__btn {
-  width: 32px;
-  height: 32px;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.round.cview__btn[aria-pressed='true'] {
-  color: var(--accent);
-}
-
-.round.cview__btn:hover:not([aria-disabled='true']) {
-  border-color: var(--accent);
-}
-
-.round.cview__btn[aria-disabled='true'] {
-  cursor: default;
-}
-
-.cview__btn svg {
-  width: 17px;
-  height: 17px;
 }
 
 /* A linear e a grade juntas: um respiro entre as duas */
@@ -3511,13 +3489,10 @@ input:focus-visible,
   /* As linhas uma ao lado da outra quando cabem: preso embaixo, o teclado toma pouca altura */
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 22px;
+  gap: 8px 22px;
   align-items: center;
   margin: 8px 0;
-  padding: 10px;
-  border: 1px solid var(--edge);
-  border-radius: 10px;
-  background: var(--inset);
+  padding: 10px 12px;
 }
 
 /* O cabeçalho da seleção: o que está selecionado e as ações dele */
@@ -3526,47 +3501,57 @@ input:focus-visible,
   display: none;
 }
 
-.chordpad__top,
-.chordpad > .chord-help {
+/* O cabeçalho e a linha das ações da seleção, separados por uma linha como no widget do Tempo */
+.chordpad__head,
+.chordpad__sel {
+  flex-basis: 100%;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgb(245 239 230 / 0.14);
+}
+
+/* As ações da seleção (as partes, as casas) e as teclas de escrever: as linhas uma ao lado da outra
+   quando cabem (preso embaixo, o teclado toma pouca altura) */
+.chordpad__sel,
+.chordpad__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  align-items: center;
+}
+
+.chordpad__keys {
   flex-basis: 100%;
 }
 
-.chordpad__top {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--edge);
+.chordpad__keys[hidden],
+.helpbox[hidden] {
+  display: none;
 }
 
-.chordpad__head {
+/* Com as teclas recolhidas (vários compassos), o alfinete vai na linha das ações, sem a divisória */
+.chordpad__sel:has(+ .chordpad__keys[hidden]) {
+  flex: 1;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.chordpad__keys[hidden] + .chordpad__foot {
+  flex-basis: auto;
+}
+
+/* O rodapé: a ajuda de escrever e, no canto, o alfinete (o canto de cima é do × da seleção) */
+.chordpad__foot {
+  display: flex;
+  flex-basis: 100%;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.chordpad__foot > .helpbox {
   flex: 1;
 }
 
 .chordpad__pin {
-  margin-left: auto;
-}
-
-.chordpad__pin[aria-pressed='true'] {
-  border-color: var(--accent-dim);
-  color: var(--accent);
-}
-
-.chordpad__sel {
-  display: contents;
-}
-
-.chordpad__bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: center;
-  font-size: 13px;
-}
-
-.chordpad__actions {
-  display: inline-flex;
-  gap: 6px;
   margin-left: auto;
 }
 
@@ -3594,10 +3579,6 @@ input:focus-visible,
 
 .chordpad__label {
   margin-right: 4px;
-  color: var(--muted);
-  font-size: 11.5px;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
 }
 
 .chordpad__key {
@@ -3625,12 +3606,6 @@ input:focus-visible,
 
 .chordpad__key:hover:not(:disabled) {
   border-color: var(--accent);
-}
-
-.chordpad__key:disabled {
-  border-style: dashed;
-  opacity: 0.38;
-  cursor: default;
 }
 
 .chordpad__key--stop {

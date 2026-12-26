@@ -1236,13 +1236,21 @@
   pointer-events: none;
 }
 
-/* Marcas finas (as batidas da grade), embaixo, sobre a faixa das partes */
+/* As batidas da grade, embaixo, sobre a faixa das partes: o tempo 1 de cada compasso (--strong) mais
+   alto e mais claro. --cby-mark troca a cor (o editor do acervo pinta de azul com o metrônomo ligado). */
 .cby-ruler__mark {
   position: absolute;
-  bottom: 5px;
+  bottom: 6px;
   width: 1px;
-  height: 5px;
-  background: color-mix(in srgb, var(--cby-soft) 55%, transparent);
+  height: 6px;
+  background: color-mix(in srgb, var(--cby-mark, var(--cby-soft)) 60%, transparent);
+}
+
+.cby-ruler__mark--strong {
+  width: 2px;
+  height: 11px;
+  margin-left: -0.5px;
+  background: var(--cby-mark, var(--cby-soft));
 }
 
 /* A folga fora da música aberta: apagada */

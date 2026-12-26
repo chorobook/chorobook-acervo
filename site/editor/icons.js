@@ -12,6 +12,9 @@ const PATHS = {
   pin: '<path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V17h14v-1.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V6a2 2 0 0 0 0-4H9a2 2 0 0 0 0 4z"/>',
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   pencil: '<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2 3 21l4.8-.8z"/><path d="m15 5 4 4"/>',
+  // As camadas da régua do Tempo: as batidas ouvidas (o traço alto é o tempo 1) e a onda do som.
+  beats: '<path d="M4 4v16"/><path d="M10 10v10"/><path d="M16 10v10"/><path d="M22 4v16"/>',
+  wave: '<path d="M2 12h2"/><path d="M6 8v8"/><path d="M10 4v16"/><path d="M14 9v6"/><path d="M18 6v12"/><path d="M22 12h-2"/>',
   book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
   // A linear e a grade: os mesmos desenhos dos botões da extensão (src/content/strip.ts).
   linear: '<path d="M2.5 7h13v10h-13z M9 7v10 M18.5 9l3 3-3 3"/>',

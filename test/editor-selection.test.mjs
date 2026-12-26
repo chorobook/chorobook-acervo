@@ -33,6 +33,10 @@ test('seleção: texto, andamento e até o fim', () => {
   assert.equal(measuresText(0, 4), 'compassos 1 a 5');
   assert.equal(Math.round(selectionBpm(timing(), 1, 3)), 120);
   assert.equal(selectionBpm(timing({ freeMeasures: [2] }), 1, 3), null);
+  // O último compasso (sem o começo do seguinte) também tem andamento: o dos tempos dele.
+  assert.equal(Math.round(selectionBpm(timing(), 8, 9)), 120);
+  assert.equal(Math.round(selectionBpm(timing(), 9, 9)), 120);
+  assert.equal(Math.round(selectionBpm(timing({ beats: beatsFrom(10, 19) }), 9, 9)), 120, 'só com o tempo 1: o andamento do fim');
   assert.deepEqual(toEnd(timing(), { from: 3, to: 4 }), { from: 3, to: 9 });
   assert.deepEqual(toEnd(timing(), { from: 3, to: 9 }), { from: 3, to: 3 });
 });
