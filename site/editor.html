@@ -102,9 +102,6 @@
               <span class="vcard__tag">vídeo todo</span>
               <span id="video-summary" class="vcard__summary muted small"></span>
             </button>
-            <span class="vcard__actions">
-              <button id="video-add" class="link" type="button" hidden>+ Outra música</button>
-            </span>
           </div>
           <div id="video-body">
             <p class="intro">Encontre as músicas do vídeo: a extensão ouve o vídeo inteiro e desenha a onda do som, que mostra onde cada música começa e termina. Marque os trechos na régua, dê nome a cada música e confirme: a música confirmada já pode seguir para as etapas dela.</p>
@@ -116,7 +113,8 @@
             </div>
             <div id="song-track-row" class="song-track" hidden>
               <div class="song-track__head">
-                <span id="ruler-hint" class="muted small">Puxe as alças da música aberta (Ctrl: fino; Tab e setas: 0,1 s), arraste num espaço vazio para marcar outra, clique numa música para abri-la, dê clique duplo para mudar o nome e use Delete para apagá-la. Ctrl + roda aproxima.</span>
+                <span id="ruler-hint" class="muted small">Puxe as alças da música aberta (Ctrl: fino; Tab e setas: 0,1 s), clique numa música para abri-la, dê clique duplo para mudar o nome e use Delete para apagá-la. Arrastar na régua marca o loop, como no player; Ctrl + roda aproxima.</span>
+                <button id="video-add" class="btn btn--small song-track__add" type="button" title="Uma música nova onde está a agulha (do ponto da agulha até a música seguinte); depois, ajuste as alças">+ Nova música</button>
                 <span id="song-zoom" class="song-track__zoom"></span>
               </div>
               <div id="song-track" class="cby-reading"></div>
@@ -178,16 +176,17 @@
                 <details class="howto small">
                   <summary>Como ajustar</summary>
                   <ul>
-                    <li>Clique num compasso para selecionar; Shift+clique ou arraste para vários.</li>
+                    <li>Na régua, puxe uma borda (o traço com bolinha) para mover só aquele ponto entre os dois vizinhos: com Alt, estica o compasso de antes e empurra os seguintes; com Ctrl, ajuste fino. A borda gruda na batida ouvida mais perto (Shift solta), e Esc desiste.</li>
+                    <li>Clique na régua para pôr a agulha; Shift+← → move de pouquinho. Ctrl+roda dá zoom, e Shift+roda anda de lado.</li>
+                    <li>Nos compassos embaixo, clique para selecionar; Shift+clique ou arraste para vários.</li>
                     <li>Duplo clique no ♩ muda o andamento.</li>
-                    <li>Puxe as alças da seleção para esticar o compasso da ponta: com Alt, aperta o vizinho; com Ctrl, ajuste fino.</li>
-                    <li>Clique na régua para pôr a agulha; Shift+← → move de pouquinho.</li>
                     <li id="undo-hint">Ctrl+Z desfaz.</li>
                   </ul>
                 </details>
-                <p class="small muted">Agulha em <strong id="needle-text" class="strong"></strong></p>
               </div>
-              <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato -->
+              <div id="tempo-grid" class="tgrid"></div>
+              <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato, embaixo dos compassos:
+                   em cima a régua (o contínuo), embaixo as células e o que se faz com elas (o discreto) -->
               <div id="toolbar" class="selbar selbar--song" role="group" aria-label="Ferramentas da música toda">
                 <div class="selbar__head">
                   <strong class="selbar__title">Música toda</strong>
@@ -244,7 +243,6 @@
                 </div>
               </div>
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
-              <div id="tempo-grid" class="tgrid"></div>
               <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
               <div id="conclude-row" class="conclude">
                 <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo ouviu">Refazer os em dúvida</button>
@@ -280,9 +278,12 @@
                 <span class="importer__n">1</span>
                 <div class="importer__content">
                   <strong>Escolha a cifra</strong>
-                  <span class="small muted">Arquivo <code>.song.json</code> do ChoroBook. As que você já usou ficam aqui.</span>
-                  <div id="c-imp-songs" class="importer__list"></div>
-                  <div><button id="c-imp-pick" class="link importer__pick" type="button"></button><input id="c-file" type="file" accept=".json,application/json" hidden /></div>
+                  <div class="importer__choices">
+                    <button id="c-imp-pick" class="btn btn--small" type="button"></button>
+                    <button id="c-blank" class="btn btn--small" type="button">Começar em branco</button>
+                    <input id="c-file" type="file" accept=".json,application/json" hidden />
+                  </div>
+                  <span id="c-imp-chosen" class="small muted" hidden></span>
                   <p id="c-file-info" class="small hint--bad" aria-live="polite"></p>
                 </div>
               </section>
@@ -305,10 +306,6 @@
                   <div id="c-imp-parts" class="importer__list" hidden></div>
                 </div>
               </section>
-              <div id="c-imp-foot" class="importer__foot">
-                <span class="small muted">Para ir ao acervo, a música precisa das cifras.</span>
-                <button id="c-blank" class="btn btn--small" type="button">Começar em branco</button>
-              </div>
             </div>
             <div id="c-area" hidden>
               <div id="c-frozen" class="frozen" role="status" hidden>

@@ -31,6 +31,7 @@ import {
   withMeasureAtStart as cifraWithMeasureAtStart,
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
+import { NeedleClock } from './editor/needleclock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
 import { listDrafts, loadDraft, removeDraft, saveDraft, stepOf } from './editor/draft.js';
 import { draftsFile, importDrafts, importText } from './editor/draftfile.js';
@@ -194,7 +195,6 @@ const ui = {
   reopen: byId('reopen'),
   gridArea: byId('grid-area'),
   aligned: byId('aligned'),
-  needleText: byId('needle-text'),
   toolbar: byId('toolbar'),
   toolbarMeter: byId('toolbar-meter'),
   toolbarCalc: byId('toolbar-calc'),
@@ -306,8 +306,12 @@ const frameWindow = () => ui.frame.contentWindow;
 const player = new Player(frameWindow, () => onPlayerChange());
 /** Última posição avisada pela ponte (mais precisa que a do player), para interpolar. */
 let bridgeTime = null;
+/** A agulha sem os trancos das posições que chegam (veja needleclock.js). */
+const needleClock = new NeedleClock();
 const bridge = new Bridge(frameWindow, {
   onTime: (data) => {
+    // Antes do pulo pendente chegar, o vídeo ainda está no começo: a agulha fica onde foi pedido.
+    if (player.awaitingSeek(data.time)) return;
     bridgeTime = { ...data, at: performance.now() };
   },
   onReady: () => {
@@ -344,6 +348,7 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onTempo: (text) => applyBpm(text, view.sel),
   onAddEnd: () => addMeasureAtEnd(),
   onAddStart: () => addMeasureAtStart(),
+  onLoop: (loop) => setLoop(loop),
   onLocked: (index) => {
     view.selNote = `O compasso ${index + 1} está travado: tire o cadeado (L) para mudar o andamento.`;
     renderSelection();
@@ -432,7 +437,7 @@ fetch(COMPOSERS_URL)
 const songTrack = new SongTrack(byId('song-track'), byId('song-zoom'), {
   onSeek: (time) => player.seek(time),
   onRange: (range) => setRange(range),
-  onCreate: (range) => addSong(range),
+  onLoop: (loop) => setLoop(loop),
   onSelect: (index) => selectSong(index),
   onRename: (index, title) => updateSong({ title }, '', index),
 });
@@ -1059,8 +1064,10 @@ function renderSong() {
   ui.videoBody.hidden = !open;
   ui.videoFolded.hidden = open || !ready;
   ui.videoToggle.setAttribute('aria-expanded', String(open));
-  ui.videoAdd.hidden = open;
   ui.videoAdd.disabled = job !== null || newSongRange(doc.songs, videoDuration()) === null;
+  ui.videoAdd.title = ui.videoAdd.disabled && job === null
+    ? 'Não há espaço livre no vídeo para outra música: encurte uma delas primeiro.'
+    : 'Uma música nova onde está a agulha (do ponto da agulha até a música seguinte); depois, ajuste as alças';
   ui.videoDone.hidden = !all;
   if (!ui.videoDone.firstChild) ui.videoDone.append(icon('lock', 13, 2.6));
   ui.videoSummary.textContent = !ready ? 'ouça o vídeo' : all ? `${doc.songs.length === 1 ? '1 música confirmada' : `${doc.songs.length} músicas confirmadas`}` : `${count} de ${doc.songs.length} confirmada${doc.songs.length > 1 ? 's' : ''}`;
@@ -1262,7 +1269,7 @@ function renderTempo() {
   ui.repair.textContent = doubts.length > 0 ? `Refazer os em dúvida (${doubts.length})` : 'Refazer os em dúvida';
   ui.undo.disabled = !history.canUndo;
   if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
-  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked, locks, selection: view.sel });
+  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked, locks, selection: view.sel, waves: [playerWave(song())].filter(Boolean), key: `${doc.videoId}:${doc.current}` });
   renderSelection();
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {
@@ -1481,6 +1488,8 @@ function renderPlayer() {
     loopWhat: macro ? 'a música que está tocando' : parts.length ? 'a parte que está tocando' : timing ? `${FALLBACK_MEASURES} compassos a partir daqui` : 'a música',
   });
   tempoGrid.setLoop(loop, view.loopOn);
+  // Em Músicas do vídeo, o loop vale no vídeo todo (não só dentro da escala do player).
+  songTrack.setLoop(view.loop, view.loopOn);
 }
 
 /** As partes da música de agora, em segundos, para a trilha do player (nenhuma sem cifra ou tempo). */
@@ -1581,12 +1590,11 @@ function holdInSong(time, playing) {
 
 function frame() {
   if (doc) {
-    const time = currentTime();
     const playing = isPlaying();
-    songTrack.follow(time);
+    const time = needleClock.read(currentTime(), { playing, rate: bridgeTime?.rate ?? player.rate });
+    songTrack.follow(time, playing);
     tempoGrid.follow(time, playing);
     playerBar.follow({ time, playing, where: whereText(time), badge: panels.current === 'cifras' ? cview.nowChord : null });
-    ui.needleText.textContent = formatClock(time, tempoGrid.decimals);
     holdInSong(time, playing);
     const { timing } = song();
     if (timing) {
@@ -1619,7 +1627,8 @@ function togglePlay() {
 // ---------------------------------------------------------------------------
 // Painel 1: as músicas no vídeo e o cálculo
 
-ui.videoAdd.addEventListener('click', () => addSong());
+// A música nova nasce onde está a agulha (newSongRange): a pessoa põe a agulha no começo dela.
+ui.videoAdd.addEventListener('click', () => addSong(newSongRange(doc.songs, videoDuration(), currentTime())));
 ui.confirmAll.addEventListener('click', () => confirmSongs(doc.songs.map((_, i) => i)));
 ui.rTitle.addEventListener('change', () => updateSong({ title: ui.rTitle.value.trim() }));
 
@@ -1660,6 +1669,7 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
   };
   const progress = (value) => busy.progress(value);
   let parts = [];
+  let stalled = null;
   try {
     tell('Preparando o vídeo…');
     // O clique libera o som; o player precisa ter tocado no trecho para a extensão ouvir.
@@ -1676,11 +1686,24 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
       parts = [...parts, decodeWave(part)];
       busy.wave(parts, span.to);
     };
+    // Ouviu tudo: a barra vira espera e o texto diz o que vem (o modelo leva uns segundos).
+    const processing = () => {
+      progress(null);
+      tell(waveOnly ? 'Ouviu tudo. Desenhando a onda…' : 'Ouviu tudo. Calculando o andamento e os compassos…');
+    };
     const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
-      progress(heard < 1 ? heard : null);
+      clearTimeout(stalled);
+      if (heard >= 1) {
+        processing();
+        return;
+      }
+      progress(heard);
       // O andamento dentro do que se ouve (o trecho da música, não o vídeo todo).
       const step = waveOnly ? 'Ouvindo o vídeo' : 'Procurando as batidas';
-      tell(heard < 1 ? `${step}: ${Math.round(heard * 100)}% (${formatClock(heard * length)} de ${formatClock(length)})` : waveOnly ? 'Desenhando a onda…' : 'Encontrando o andamento e os compassos…');
+      tell(`${step}: ${Math.round(heard * 100)}% (${formatClock(heard * length)} de ${formatClock(length)})`);
+      // Perto do fim, avisos que param querem dizer que a escuta acabou e a extensão já calcula (a
+      // extensão de antes do protocolo novo não manda o 100%): sem isso, os números ficam parados.
+      if (heard >= STALL_FROM) stalled = setTimeout(processing, STALL_MS);
     }, { waveOnly, onWavePart });
     job = { id, index, selection, waveOnly };
     progress(0);
@@ -1691,11 +1714,16 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
     say(error instanceof BridgeError ? error.message : String(error));
     return null;
   } finally {
+    clearTimeout(stalled);
     job = null;
     busy.hide();
     render();
   }
 }
+
+/** A partir de quanto da escuta (0 a 1), avisos parados por STALL_MS ms querem dizer que ela acabou. */
+const STALL_FROM = 0.85;
+const STALL_MS = 1500;
 
 /** Onde fica guardado que a pessoa já leu o aviso sobre o som (a loja pede o aviso na própria tela). */
 const SOUND_KEY = 'chorobook-editor:aviso-do-som';
@@ -1955,9 +1983,12 @@ document.addEventListener('keydown', (event) => {
   } else if (event.key === 'Escape' && view.sel) {
     event.preventDefault();
     clearSelection();
-  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel && job === null && atEdge(view.sel)) {
+  } else if ((event.key === 'Delete' || event.key === 'Backspace') && view.sel) {
+    // Sempre responde: apaga, ou diz por que não dá (no meio da música, com travados, ouvindo).
     event.preventDefault();
-    deleteSelection();
+    const blocked = deleteBlock();
+    if (blocked) editSelection({ error: blocked });
+    else deleteSelection();
   } else if (event.key.toLowerCase() === 'l' && view.sel && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
     toggleLock();
@@ -2012,15 +2043,19 @@ function applyBpm(text, target) {
 function pullBorder({ measure, side, border, time, squeeze, done }) {
   const { timing, locks } = song();
   if (!timing || tempoDone()) return null;
-  const before = measuresOf(timing).find((m) => m.index === measure);
+  const all = measuresOf(timing);
+  const before = all.find((m) => m.index === measure);
   if (!before) return null;
+  // A primeira e a última borda não têm os dois vizinhos: sempre esticam.
+  const count = all.filter((m) => m.index >= 0).length;
+  squeeze = squeeze && border > 0 && border < count;
   const result = squeeze
     ? moveBorder(timing, border, time, locks)
     : stretchMeasure(timing, measure, side === 'end' ? time - before.start : before.end - time, side, locks);
   if (done) {
     if (!result) return null;
     const changed = squeeze ? `${measuresText(border - 1, border)} apertados` : `${measuresText(measure, measure)} esticado`;
-    view.sel = { from: measure, to: measure };
+    // A seleção não muda: ela é só dos cliques nas células.
     editSelection(result, `${changed}.`);
     return null;
   }
@@ -2191,7 +2226,7 @@ for (const [control, scope] of [
 ui.conclude.addEventListener('click', () => {
   history.clear();
   clearSelection();
-  panels.advance('tempo', 'cifras');
+  // Concluir só marca a etapa: a pessoa abre a próxima quando quiser.
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
 });
 
@@ -2631,7 +2666,6 @@ ui.cPartRemove.addEventListener('click', () => {
 ui.cConclude.addEventListener('click', () => {
   resetCifraView();
   cview.note = `Cifras de ${nameOf(doc.current)} concluídas. Ficam neste computador até você enviar.`;
-  panels.advance('cifras', 'revisao');
   updateSong({ completed: [...new Set([...song().completed, 'chart'])] });
 });
 ui.cReopen.addEventListener('click', () => {
@@ -2697,6 +2731,7 @@ function renderReview() {
   if (!timing) {
     ui.rHint.textContent = '';
     panels.set('revisao', { done: false, summary: 'depois de calcular o tempo' });
+    for (const name of ['tempo', 'cifras', 'revisao']) panels.issues(name, 0);
     return;
   }
   const doubts = doubtful(timing, model);
@@ -2705,8 +2740,12 @@ function renderReview() {
   renderIssues(issues);
   ui.rHint.classList.toggle('hint--bad', rview.tried && missing.length > 0);
   ui.rHint.textContent = reviewHint(missing, issues);
-  const open = issues.length ? `${issues.length} ${issues.length === 1 ? 'ponto' : 'pontos'} a conferir` : 'nada a conferir';
-  panels.set('revisao', { done, summary: open });
+  // Cada etapa mostra os pontos dela; a Revisão, os dos dados (a lista dela tem todos).
+  const count = (where) => issues.filter((issue) => issue.where === where).length;
+  panels.issues('tempo', count('tempo'));
+  panels.issues('cifras', count('cifras'));
+  panels.issues('revisao', count('dados'));
+  panels.set('revisao', { done, summary: issues.length ? 'confira e envie ao acervo' : 'nada a conferir' });
 }
 
 /** O que falta para concluir a revisão, na ordem em que a pessoa resolve. */

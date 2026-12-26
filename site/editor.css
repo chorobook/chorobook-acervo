@@ -698,13 +698,6 @@ input:focus-visible,
   justify-content: center;
 }
 
-.vcard__actions {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
 .vcard__folded {
   display: flex;
   flex-wrap: wrap;
@@ -1032,33 +1025,65 @@ input:focus-visible,
 .steps-bar {
   margin-bottom: -12px;
   display: flex;
-  gap: 10px;
-  align-items: center;
-  padding: 10px 16px;
+  gap: 6px;
+  align-items: stretch;
+  padding: 8px;
   border-radius: 12px;
   background: var(--panel);
 }
 
+/* Cada etapa é uma aba: cartão com borda, mãozinha e destaque ao passar; a aberta fica preenchida. */
 .step {
+  position: relative;
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   gap: 10px;
   align-items: center;
-  padding: 4px 6px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--raised);
   color: var(--text);
   text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
 }
 
 .step:hover {
-  background: var(--raised);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--edge));
+  background: color-mix(in srgb, var(--accent) 6%, var(--raised));
+}
+
+.step:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.step[aria-current='step'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--raised));
+  cursor: default;
+}
+
+/* A aba aberta: uma barra de destaque embaixo, como numa pasta. */
+.step[aria-current='step']::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  bottom: -1px;
+  left: 10px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
 }
 
 .step--ahead {
-  opacity: 0.45;
+  opacity: 0.6;
+}
+
+.step--ahead:hover {
+  opacity: 0.85;
 }
 
 .step__dot {
@@ -1066,8 +1091,8 @@ input:focus-visible,
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border: 2px solid var(--edge);
   border-radius: 50%;
   color: var(--soft);
@@ -1104,16 +1129,37 @@ input:focus-visible,
 
 .step__summary {
   overflow: hidden;
-  max-width: 240px;
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+/* Os pontos a conferir da etapa: um número no canto do cartão */
+.step__issues {
+  flex: none;
+  min-width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--off) 22%, transparent);
+  color: var(--off);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
+.step__issues[hidden] {
+  display: none;
+}
+
+/* Entre as abas, só um traço curto (verde quando a anterior está concluída). */
 .steps-bar__link {
-  flex: 1 1 24px;
-  min-width: 12px;
+  flex: none;
+  align-self: center;
+  width: 10px;
   height: 2px;
   background: var(--edge);
 }
@@ -1159,6 +1205,26 @@ input:focus-visible,
   font-size: 14px;
 }
 
+/* O Ouvir o vídeo cheio e maior: é o primeiro passo num vídeo novo */
+.vwave-row--lead #listen-wave {
+  min-height: 40px;
+  padding: 0 18px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.vwave-row--lead #listen-wave:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.vwave-row--lead #listen-wave:disabled {
+  box-shadow: none;
+}
+
 .cby-zoom__button {
   width: 32px;
   height: 30px;
@@ -1167,16 +1233,6 @@ input:focus-visible,
   font-size: 16px;
 }
 
-.tgrid__head {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--text);
-  opacity: 0.9;
-  pointer-events: none;
-  z-index: 1;
-}
 
 .songs {
   display: flex;
@@ -1288,6 +1344,11 @@ input:focus-visible,
   gap: 6px 12px;
   align-items: center;
   justify-content: space-between;
+}
+
+.song-track__add {
+  flex: none;
+  margin-left: auto;
 }
 
 .song-track__zoom {
@@ -1508,160 +1569,85 @@ input:focus-visible,
   color: var(--text);
 }
 
-/* Grade: coluna de rótulos à esquerda, faixas que rolam à direita */
+/* Grade de Tempo: a régua comum (com as bordas dos compassos) e, embaixo, a linha compacta dos
+   compassos na mesma escala; em cima, as batidas ouvidas (com o olho) e o zoom à direita */
 .tgrid {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  align-items: flex-start;
-}
-
-.tgrid__labels {
-  flex: 0 0 168px;
-  display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 
-.tgrid__box {
-  border-radius: 6px;
-  background: var(--ground);
-}
-
-.tgrid__row {
+.tgrid__top {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   align-items: center;
-  padding: 0 8px 0 10px;
+  justify-content: space-between;
+  margin-bottom: 6px;
   font-size: 13px;
 }
 
-.tgrid__row--ruler {
-  height: 40px;
-}
-
-.tgrid__row--beats {
-  height: 32px;
-  border-top: 1px solid var(--line);
-}
-
-.tgrid__row--grid {
-  height: 88px;
-}
-
-.tgrid__row > :nth-child(2) {
-  margin-left: auto;
-}
-
-.tgrid__zoom {
-  min-width: 28px;
-  text-align: center;
-  font-weight: 600;
-}
-
-.eye {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  display: flex;
+.tgrid__layers {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
   align-items: center;
-  justify-content: center;
 }
 
-.eye[aria-pressed='false'] {
+/* Liga e desliga uma camada da régua: aceso (ligado) ou apagado */
+.tgrid__toggle {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
   color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
 }
 
-.tgrid__scroll {
-  position: relative;
-  flex: 999 1 400px;
-  min-width: 0;
-  overflow-x: auto;
-  padding-bottom: 6px;
+.tgrid__toggle:hover {
+  border-color: var(--edge);
+  color: var(--soft);
 }
 
-.tgrid__inner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.tgrid__toggle[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
 }
 
-/* O loop na régua de Tempo: uma linha fina em cima */
-.tgrid__loop {
-  position: absolute;
-  top: 0;
-  z-index: 2;
-  height: 3px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--text) 35%, transparent);
-  pointer-events: none;
+.tgrid__toggle[aria-pressed='true'] svg {
+  color: var(--accent);
 }
 
-.tgrid__loop--on {
-  background: var(--text);
-}
-
-.tgrid__loop[hidden] {
+.tgrid__toggle[hidden] {
   display: none;
 }
 
-.tgrid__scrub {
-  position: relative;
-  border-radius: 6px;
-  background: var(--ground);
-  cursor: ew-resize;
-  touch-action: none;
-  user-select: none;
+.tgrid__info-wrap {
+  display: inline-flex;
+  margin-right: 6px;
 }
 
-.tgrid__marks {
-  position: relative;
-  height: 40px;
+/* Sem a onda, a régua fica baixa: só as marcas, as bordas e as batidas */
+.tgrid__ruler.tgrid__ruler--no-wave .cby-ruler__track {
+  height: 64px;
 }
 
-.tgrid__mark {
-  position: absolute;
-  top: 0;
-  width: 1px;
-  background: #8a7d6d;
+.tgrid__not-heard {
+  font-weight: 400;
 }
 
-.tgrid__label {
-  position: absolute;
-  top: 16px;
-  font-size: 11px;
-  color: var(--muted);
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
-.tgrid__pulses {
-  position: relative;
-  height: 32px;
-  border-top: 1px solid var(--line);
-}
-
-/* Sem batidas ouvidas (tempos do acervo): o aviso fica em cima da linha delas, preso à esquerda
-   da parte visível enquanto a grade rola. */
-.tgrid__pulses-note {
-  position: sticky;
-  left: 10px;
-  display: block;
-  width: max-content;
-  height: 32px;
-  margin-top: -32px;
-  line-height: 32px;
-  font-size: 12px;
-  color: var(--muted);
-  pointer-events: none;
-}
-
-.tgrid__pulses-note[hidden] {
+.tgrid__not-heard[hidden] {
   display: none;
+}
+
+.tgrid__ruler .cby-ruler__track {
+  height: 132px;
+  border-radius: 8px 8px 0 0;
 }
 
 .tgrid__beats-label {
@@ -1675,91 +1661,33 @@ input:focus-visible,
   cursor: help;
 }
 
-.tgrid__pulse {
-  position: absolute;
-  bottom: 3px;
-  width: 2px;
-  height: 12px;
-  background: var(--info);
-  opacity: 0.8;
-}
-
-.tgrid__pulse--down {
-  height: 24px;
-  opacity: 1;
-}
-
 .tgrid__cells {
   position: relative;
-  height: 88px;
+  height: 60px;
+  overflow: hidden;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 8px 8px;
+  background: var(--ground);
   user-select: none;
-}
-
-/* A borda de um compasso pega para puxar (stretch.js): o cursor avisa; puxando, a dica mostra o
-   andamento que vai ficar, ou por que não dá. */
-.tgrid__cells--edge,
-.tgrid__cells--edge .cell,
-.tgrid__cells--pulling,
-.tgrid__cells--pulling .cell {
-  cursor: col-resize;
-}
-
-.tgrid__tip {
-  position: absolute;
-  top: 4px;
-  z-index: 5;
-  padding: 3px 8px;
-  border-radius: 5px;
-  background: #f1f1f1;
-  box-shadow: 0 3px 10px rgb(0 0 0 / 0.4);
-  color: #111;
-  font: 600 12px/1.4 Inter, system-ui, sans-serif;
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translateX(8px);
-}
-
-.tgrid__tip--left {
-  transform: translateX(calc(-100% - 8px));
-}
-
-/* A linha da borda puxada, da régua até o fim da grade */
-.tgrid__guide {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 5;
-  width: 1px;
-  margin-left: -0.5px;
-  background: #f1f1f1;
-  pointer-events: none;
-}
-
-.tgrid__guide[hidden] {
-  display: none;
-}
-
-.tgrid__tip--error {
-  background: var(--off);
-}
-
-.tgrid__tip[hidden] {
-  display: none;
 }
 
 .cell {
   position: absolute;
-  top: 0;
-  height: 88px;
-  padding: 6px 0 0;
-  border: 2px solid var(--off);
-  border-radius: 4px;
+  top: 4px;
+  bottom: 4px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid var(--off);
+  border-radius: 5px;
   background: var(--raised);
+  color: var(--text);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   overflow: hidden;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
 
 .cell--ok {
@@ -1786,9 +1714,9 @@ input:focus-visible,
 
 .cell__meter {
   position: absolute;
-  top: 4px;
-  left: 6px;
-  font: 700 13px/1 Georgia, 'Times New Roman', serif;
+  top: 3px;
+  left: 4px;
+  font: 700 11px/1 Georgia, 'Times New Roman', serif;
   color: var(--accent);
 }
 
@@ -1803,20 +1731,22 @@ input:focus-visible,
 
 .cell__num {
   font-size: 11px;
+  line-height: 1.1;
   opacity: 0.8;
 }
 
 .cell__bpm {
-  font-size: 13px;
-  font-weight: 600;
-  padding: 4px 3px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 0 3px;
   cursor: text;
 }
 
 .cell-add {
   position: absolute;
-  top: 0;
-  height: 88px;
+  top: 4px;
+  bottom: 4px;
   padding: 0;
   border: 2px dashed var(--edge);
   border-radius: 4px;
@@ -1832,34 +1762,6 @@ input:focus-visible,
 .cell-add:focus-visible {
   border-color: var(--accent);
   color: var(--accent);
-}
-
-.pickup {
-  position: absolute;
-  top: 20px;
-  height: 48px;
-  border: 2px dotted var(--muted);
-  border-radius: 4px;
-  font-size: 10px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.tgrid__head {
-  opacity: 0.55;
-}
-
-.tgrid__knob {
-  position: absolute;
-  top: 0;
-  margin-left: -7px;
-  border: 7px solid transparent;
-  border-top: 10px solid var(--accent);
-  pointer-events: none;
-  z-index: 1;
 }
 
 .cell--locked {
@@ -2267,9 +2169,6 @@ input:focus-visible,
     align-items: flex-start;
   }
 
-  .tgrid__labels {
-    display: none;
-  }
 }
 
 /* Painel 3: cifras */
@@ -2850,8 +2749,7 @@ input:focus-visible,
   border-radius: 10px;
 }
 
-.importer__head,
-.importer__foot {
+.importer__head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2925,10 +2823,10 @@ input:focus-visible,
   letter-spacing: 0.04em;
 }
 
-.importer__pick {
-  padding: 0;
-  color: var(--accent);
-  font-size: 13px;
+.importer__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .importer__row {
@@ -3176,7 +3074,7 @@ input:focus-visible,
 /* O andamento escrito na própria célula (clique duplo) */
 .cell-edit {
   position: absolute;
-  top: 30px;
+  top: 16px;
   z-index: 2;
   display: flex;
   justify-content: center;
@@ -3268,57 +3166,17 @@ input:focus-visible,
 
 /* Painel Tempo: a visão geral (sem partes) em cima da grade, na cor do alinhamento; a seleção em
    azul, como na grade, com os compassos dela no tom cheio */
-.tgrid__overview.cby-ov {
-  margin: 0 0 8px;
-  padding: 6px 2px 7px;
-  background: transparent;
-  --cby-range: var(--info);
-  --cby-range-soft: color-mix(in srgb, var(--info) 55%, transparent);
-}
 
-.tgrid__overview .cby-ov__label--none {
-  display: none;
-}
 
-.tgrid__overview .cby-ov__m {
-  cursor: pointer;
-}
 
-.tgrid__overview .cby-ov__m[data-tone='ok'] {
-  --cby-part: var(--ok);
-}
 
-.tgrid__overview .cby-ov__m[data-tone='near'] {
-  --cby-part: var(--accent);
-}
 
-.tgrid__overview .cby-ov__m[data-tone='checked'] {
-  --cby-part: var(--ok);
-}
 
-.tgrid__overview .cby-ov__m[data-tone='off'] {
-  --cby-part: var(--off);
-}
 
-.tgrid__overview .cby-ov__m[data-tone='unknown'] {
-  --cby-part: var(--muted);
-}
 
-.tgrid__overview .cby-ov__m[data-tone] {
-  background: color-mix(in srgb, var(--cby-part) 50%, transparent);
-}
 
-.tgrid__overview.cby-ov--range .cby-ov__m:not(.cby-ov__m--range) {
-  opacity: 0.7;
-}
 
-.tgrid__overview .cby-ov__m[data-tone='free'] {
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 2px, transparent 2px 4px);
-}
 
-.tgrid__overview .cby-ov__m--range:not([data-tone='free']) {
-  background: var(--info);
-}
 
 /* Importar a primeira cifra: a faixa só com os compassos, para clicar onde começa */
 #c-area.carea--preview > :not(#chord-strip):not(.cby-ov) {
@@ -3331,16 +3189,7 @@ input:focus-visible,
 
 /* As alças da seleção na grade (as da linear): no meio da borda da ponta, em azul; só elas puxam a
    borda (sem o contorno nem o achatamento da linear: aqui a largura é a duração do compasso) */
-.tgrid__cells {
-  --cby-range: var(--info);
-  --cby-ground: var(--ground);
-}
 
-.tgrid__cells .cby-handle {
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 4;
-}
 
 /* Cifras: a seleção também na visão geral (arrastar nela seleciona), no azul da seleção */
 [data-panel="cifras"] .cby-ov {

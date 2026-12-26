@@ -10,6 +10,8 @@ const NOT_STARTED = new Set([-1, 5]);
 
 /** Folga de cue: o aviso de posição do player chega com atraso. */
 const CUE_SLACK_SECONDS = 0.5;
+/** Até quanto tempo depois de o vídeo começar a agulha espera o pulo pendente chegar (ms). */
+const PENDING_SEEK_MS = 3000;
 
 export function embedUrl(videoId, pageOrigin) {
   const params = new URLSearchParams({ enablejsapi: '1', playsinline: '1', rel: '0', origin: pageOrigin });
@@ -39,6 +41,9 @@ export class Player {
     this.timeAt = null;
     /** Pulo pedido antes do primeiro play, para refazer quando o vídeo começar (veja `goTo`). */
     this.pendingSeek = null;
+    /** Já refeito (uma vez só), e desde quando o vídeo toca esperando por ele. */
+    this.seekResent = false;
+    this.pendingSince = null;
     this.duration = null;
     this.author = '';
     this.title = '';
@@ -82,19 +87,53 @@ export class Player {
    */
   goTo(seconds, { optimistic = true } = {}) {
     this.command('seekTo', [seconds, true]);
-    if (NOT_STARTED.has(this.state)) this.pendingSeek = seconds;
+    // Todo pulo fica pendente até o player avisar que chegou: avisos de antes (do player ou da ponte)
+    // levariam a agulha de volta ao ponto antigo. Só antes do primeiro play o pulo é refeito, e a
+    // espera conta a partir de quando o vídeo começa.
+    const started = !NOT_STARTED.has(this.state);
+    this.pendingSeek = seconds;
+    this.seekResent = started;
+    this.pendingSince = started ? performance.now() : null;
     if (!optimistic) return;
     this.time = seconds;
     this.timeAt = performance.now();
   }
 
-  /** O vídeo começou a tocar: refaz o pulo pedido antes, se o player o esqueceu. */
-  resumePendingSeek() {
-    if (this.pendingSeek === null || this.state !== PLAYING) return;
-    const target = this.pendingSeek;
-    this.pendingSeek = null;
-    // A posição fica a do aviso: quem espera o player chegar (`cue`) confere pelo próximo.
-    if (Math.abs(this.time - target) > CUE_SLACK_SECONDS) this.command('seekTo', [target, true]);
+  /** Se `time` (um aviso do player ou da ponte) é de antes do pulo pendente chegar. */
+  awaitingSeek(time, now = performance.now()) {
+    if (this.pendingSeek === null) return false;
+    if (this.pendingSince !== null && now - this.pendingSince > PENDING_SEEK_MS) return false;
+    return Math.abs(time - this.pendingSeek) > CUE_SLACK_SECONDS;
+  }
+
+  /**
+   * O vídeo tocando com um pulo pendente: se o player o esqueceu (começou do 0:00), refaz uma vez; o
+   * pulo deixa de estar pendente quando o player chega lá (ou depois de PENDING_SEEK_MS, para a
+   * agulha não ficar presa se ele nunca chegar).
+   */
+  resumePendingSeek(reported) {
+    if (this.pendingSeek === null) return;
+    const now = performance.now();
+    if (reported !== null && Math.abs(reported - this.pendingSeek) <= CUE_SLACK_SECONDS) {
+      this.pendingSeek = null;
+      return;
+    }
+    if (this.pendingSince === null) {
+      if (this.state !== PLAYING) return;
+      this.pendingSince = now;
+    }
+    if (now - this.pendingSince > PENDING_SEEK_MS) {
+      this.pendingSeek = null;
+      if (reported !== null) {
+        this.time = reported;
+        this.timeAt = now;
+      }
+      return;
+    }
+    if (!this.seekResent && this.state === PLAYING) {
+      this.seekResent = true;
+      this.command('seekTo', [this.pendingSeek, true]);
+    }
   }
 
   setRate(rate) {
@@ -132,11 +171,15 @@ export class Player {
       return false;
     }
     if (data?.event === 'onReady') this.ready = true;
+    let reported = null;
     const info = data?.info;
     if ((data?.event === 'infoDelivery' || data?.event === 'initialDelivery') && info && typeof info === 'object') {
       this.ready = true;
-      if (typeof info.currentTime === 'number') {
-        this.time = info.currentTime;
+      // Com um pulo pendente (o player começou do 0:00 e ainda vai ser levado para lá), a agulha fica
+      // no lugar pedido: seguir o aviso a faria voltar ao começo e pular de novo para frente.
+      reported = typeof info.currentTime === 'number' ? info.currentTime : null;
+      if (reported !== null && !this.awaitingSeek(reported)) {
+        this.time = reported;
         this.timeAt = performance.now();
       }
       if (typeof info.duration === 'number' && info.duration > 0) this.duration = info.duration;
@@ -153,7 +196,7 @@ export class Player {
     } else if (data?.event !== 'onReady') {
       return true;
     }
-    this.resumePendingSeek();
+    this.resumePendingSeek(reported);
     this.onChange(this);
     return true;
   }

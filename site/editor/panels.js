@@ -44,11 +44,15 @@ export class Panels {
       const summary = document.createElement('span');
       summary.className = 'step__summary';
       text.append(label, summary);
-      step.append(dot, text);
+      // Os pontos a conferir da etapa (a Revisão lista todos; cada etapa mostra os seus).
+      const issues = document.createElement('span');
+      issues.className = 'step__issues';
+      issues.hidden = true;
+      step.append(dot, text, issues);
       step.addEventListener('click', () => this.open(section.dataset.panel, true));
       if (index > 0) this.bar.append(Object.assign(document.createElement('span'), { className: 'steps-bar__link' }));
       this.bar.append(step);
-      this.panels.set(section.dataset.panel, { section, head, body, step, label, dot, summary, number: String(index + 1), done: false });
+      this.panels.set(section.dataset.panel, { section, head, body, step, label, dot, summary, issues, number: String(index + 1), done: false });
     });
   }
 
@@ -65,13 +69,6 @@ export class Panels {
     this.render();
   }
 
-  /** Etapa concluída: mostra a `next` e traz a barra para a vista, se ela saiu da tela. */
-  advance(done, next) {
-    this.open(next, true);
-    const top = this.bar.getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight * 0.6) this.bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
   /** Resumo da etapa e se ela está concluída. */
   set(name, { summary, done }) {
     const panel = this.panels.get(name);
@@ -84,6 +81,15 @@ export class Panels {
       panel.dot.replaceChildren(done ? icon('check', 14, 3) : panel.number);
     }
     this.render();
+  }
+
+  /** Quantos pontos a conferir a etapa tem (0: nenhum, sem o número). */
+  issues(name, count) {
+    const panel = this.panels.get(name);
+    if (!panel) return;
+    panel.issues.hidden = count === 0;
+    panel.issues.textContent = String(count);
+    panel.issues.title = `${count} ${count === 1 ? 'ponto' : 'pontos'} a conferir`;
   }
 
   render() {

@@ -146,18 +146,9 @@ test('cifras: importar uma parte de cada vez', () => {
   assert.ok(placeSongPart(emptyCifra(), song, 0, 7, beatsOf).error);
 });
 
-test('cifras usadas antes ficam no navegador', async () => {
-  const { formOf, recentSongs, rememberSong } = await import('../site/editor/songlib.js');
-  const items = new Map();
-  const storage = { getItem: (k) => items.get(k) ?? null, setItem: (k, v) => items.set(k, v) };
-  assert.deepEqual(recentSongs(storage), []);
-  rememberSong(storage, song);
-  rememberSong(storage, { ...song, title: 'Outra' });
-  rememberSong(storage, song);
-  assert.deepEqual(recentSongs(storage).map((s) => s.title), ['Teste', 'Outra'], 'a mais recente primeiro, sem repetir');
+test('cifras: a forma da cifra, para o campo da importação', async () => {
+  const { formOf } = await import('../site/editor/importer.js');
   assert.equal(formOf(song), 'A B');
-  items.set('chorobook-editor:cifras', '[{"title":1}]');
-  assert.deepEqual(recentSongs(storage), [], 'cifra que não valida sai');
 });
 
 test('cifras: compassos que saem da grade levam os acordes, e os seguintes recuam', () => {

@@ -20,10 +20,21 @@ export function gapsOf(songs, duration) {
   return gaps;
 }
 
-/** Trecho para uma música nova: o espaço depois da última, se couber; senão, o maior. Null se nenhum cabe. */
-export function newSongRange(songs, duration) {
+/**
+ * Trecho para uma música nova (o botão "+ Nova música"). Com a agulha em `at`: num espaço livre, de
+ * onde ela está até a música seguinte (a agulha marca o começo; perto demais do fim, o espaço todo);
+ * dentro de uma música, o primeiro espaço depois dela. Sem `at`, ou sem espaço depois: o espaço
+ * depois da última, se couber; senão, o maior. Null se nenhum cabe.
+ */
+export function newSongRange(songs, duration, at = null) {
   const gaps = gapsOf(songs, duration).filter((gap) => gap.to - gap.from >= MIN_SONG_SECONDS);
   if (gaps.length === 0) return null;
+  if (at !== null) {
+    const here = gaps.find((gap) => at >= gap.from && at < gap.to);
+    if (here) return here.to - at >= MIN_SONG_SECONDS ? { from: at, to: here.to } : here;
+    const after = gaps.find((gap) => gap.from >= at);
+    if (after) return after;
+  }
   const last = gaps.at(-1);
   if (last.to === duration) return last;
   return gaps.reduce((best, gap) => (gap.to - gap.from > best.to - best.from ? gap : best));
