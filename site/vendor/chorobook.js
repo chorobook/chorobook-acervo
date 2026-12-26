@@ -1712,6 +1712,7 @@ var ReadingStrip = class {
       cell.dataset.part = partKey(bar.part);
       cell.style.left = `${k * this.width}px`;
       if (bar.partStart) cell.classList.add("cby-m--part-start");
+      else if (k === 0) cell.classList.add("cby-m--first");
       if (bar.barline) cell.classList.add(`cby-m--${bar.barline}`);
       if (bar.ending) cell.classList.add("cby-m--ending");
       const head = el("span", "cby-m__head", void 0, cell);

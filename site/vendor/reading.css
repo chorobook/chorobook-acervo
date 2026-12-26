@@ -559,6 +559,11 @@
   border-left: 3px solid var(--cby-part);
 }
 
+/* O primeiro compasso sem parte (as linhas entre compassos ficam à direita de cada um): a que abre */
+.cby-m--first {
+  border-left: 1px solid var(--cby-rule);
+}
+
 .cby-m--ending {
   border-top: 3px solid var(--cby-text);
 }
