@@ -106,6 +106,18 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
   await expect(page.locator('#toolbar')).toBeHidden();
   await page.click('#tempo-grid .switcher [data-value="edit"]');
   await expect(page.locator('#toolbar')).toBeVisible();
+  // O widget da seleção: o ♩ no cabeçalho; com vários compassos, o Aplicar grava em todos; a lixeira só
+  // na ponta da música; o + compasso no fim só com o último selecionado.
+  await page.locator('#grid-area .cell[data-index="2"]').click();
+  await expect(page.locator('#sel-apply')).toBeHidden();
+  await page.locator('#grid-area .cell[data-index="3"]').click({ modifiers: ['Shift'] });
+  await page.fill('#sel-bpm', '60');
+  await page.click('#sel-apply');
+  await expect(page.locator('#grid-area .cell[data-index="3"] .cell__bpm')).toHaveText('♩60');
+  await expect(page.locator('#sel-bar .selhead__actions [aria-label^="Só no começo"]')).toBeDisabled();
+  await expect(page.locator('#sel-add-end')).toBeHidden();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Escape');
   // A seleção: clique escolhe, Shift+clique e arrastar estendem, as setas andam (Shift estende).
   const sel = page.locator('#sel-title');
   await page.locator('#grid-area .cell[data-index="3"]').click();

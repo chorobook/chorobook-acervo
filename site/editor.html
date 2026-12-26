@@ -241,11 +241,17 @@
                 </div>
               </div>
               <div id="sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
-                <!-- O cabeçalho da seleção (.selhead, selhead.js), o mesmo do teclado das Cifras: o título, o que é
-                     da etapa e, no canto, as ações da seleção (o cadeado e o ×, de selhead.js) -->
+                <!-- O cabeçalho da seleção (.selhead, selhead.js), o mesmo do teclado das Cifras: o título, o campo
+                     do andamento (como a barra de escrever das Cifras) e, no canto, as ações da seleção (o cadeado, a
+                     lixeira e o ×, de selhead.js). Tudo o que o clique direito faz está aqui ou na linha de baixo. -->
                 <div class="selhead">
                   <strong id="sel-title" class="selhead__title"></strong>
-                  <span id="sel-now" class="muted small"></span>
+                  <!-- Um compasso: o valor vale direto. Vários: com o Aplicar (ou Enter), que mexe em todos -->
+                  <span class="toolbar__group">
+                    <label for="sel-bpm" class="toolbar__label">♩ =</label>
+                    <input id="sel-bpm" class="field field--bpm" type="text" inputmode="decimal" autocomplete="off" placeholder="livre" aria-describedby="sel-scope" />
+                    <button id="sel-apply" class="btn btn--small" type="button" title="Os compassos selecionados ficam todos com esse andamento; os seguintes só deslocam (Enter no campo)">Aplicar</button>
+                  </span>
                   <label class="selbar__check small" title="Estende a seleção até o último compasso; desmarque para voltar a um só"><input id="sel-to-end" type="checkbox" /> até o fim</label>
                   <span class="selhead__actions">
                     <!-- No mesmo canto do Calcular toda a música, com o mesmo ícone: os dois calculam o tempo -->
@@ -254,16 +260,13 @@
                 </div>
                 <div class="selbar__tools">
                   <div class="toolbar__group">
-                    <label for="sel-bpm" class="toolbar__label">♩ =</label>
-                    <input id="sel-bpm" class="field field--bpm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="sel-scope" />
-                    <button id="sel-apply" class="btn btn--small" type="button" title="Os compassos selecionados ficam todos com esse andamento; os seguintes só deslocam (Enter no campo)">Aplicar</button>
-                  </div>
-                  <span class="toolbar__sep" aria-hidden="true"></span>
-                  <div class="toolbar__group">
                     <span class="toolbar__label">Fórmula</span>
                     <div id="sel-meters" class="meterpick--small"></div>
                   </div>
                   <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
+                  <!-- Só com a seleção na ponta da música, como no clique direito -->
+                  <button id="sel-add-start" class="btn btn--small" type="button" hidden title="No andamento dos primeiros e na fórmula da música, sem ouvir de novo">+ compasso no início</button>
+                  <button id="sel-add-end" class="btn btn--small" type="button" hidden title="No andamento e na fórmula do último, sem ouvir de novo">+ compasso no fim</button>
                 </div>
               </div>
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>

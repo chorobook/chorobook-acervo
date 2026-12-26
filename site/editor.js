@@ -206,10 +206,11 @@ const ui = {
   concludeRow: byId('conclude-row'),
   conclude: byId('conclude'),
   selBar: byId('sel-bar'),
-  selNow: byId('sel-now'),
   selToEnd: byId('sel-to-end'),
   selBpm: byId('sel-bpm'),
   selApply: byId('sel-apply'),
+  selAddStart: byId('sel-add-start'),
+  selAddEnd: byId('sel-add-end'),
   selRecalc: byId('sel-recalc'),
   selRecalcText: byId('sel-recalc-text'),
   selMeters: byId('sel-meters'),
@@ -266,6 +267,7 @@ const ui = {
 const selHead = new SelectionHead(ui.selBar.querySelector('.selhead'), { onClose: () => clearSelection() });
 ui.selLock = selHead.toggle({ icon: 'lock', label: 'Travar', key: 'L', run: () => toggleLock() });
 ui.selLock.classList.add('selbar__lock');
+const selTrash = selHead.action({ icon: 'trash', label: 'Apagar os compassos', key: 'Delete', run: () => deleteSelection() });
 
 /** Quanto esperar a extensão responder antes de avisar que ela não está lá. */
 const BRIDGE_TIMEOUT_MS = 4000;
@@ -1333,12 +1335,10 @@ function renderSelection(scope = null) {
   const recalculating = job?.selection !== undefined;
   const free = sel.from <= sel.to && Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => timing.freeMeasures.includes(m));
   selHead.setRange(sel.from, sel.to);
-  ui.selNow.textContent = bpm ? `agora ♩ ${Math.round(bpm)}` : 'livre';
   ui.selToEnd.checked = sel.to === last && sel.from < last;
   ui.selToEnd.disabled = sel.from === last || listening;
   // Um compasso: o valor vale direto. Vários: só com Aplicar (ou Enter), que mexe em todos.
-  const single = sel.from === sel.to;
-  ui.selApply.hidden = single;
+  ui.selApply.hidden = sel.from === sel.to;
   // O número escrito para estes mesmos compassos fica até ser aplicado; outra seleção mostra o dela.
   const sameTarget = view.bpmFor?.from === sel.from && view.bpmFor?.to === sel.to;
   if (document.activeElement !== ui.selBpm && !(sameTarget && selStepper.dirty) && selStepper.set(bpm ? String(Math.round(bpm)) : '')) {
@@ -1351,8 +1351,15 @@ function renderSelection(scope = null) {
   const pinned = lockedIn(locks, sel.from, sel.to) !== null;
   const allPinned = locks.includes(sel.from) && lockedIn(toggleLocks(locks, sel.from, sel.to), sel.from, sel.to) === null;
   selStepper.disabled = listening || pinned;
-  for (const control of [ui.selApply, ui.selFree, selMeter]) control.disabled = listening || pinned;
+  for (const control of [ui.selFree, selMeter]) control.disabled = listening || pinned;
   ui.selApply.disabled = listening || pinned || bpm === null;
+  // A lixeira, só quando dá para apagar (a dica diz por que não); os + compasso, só na ponta.
+  const blocked = deleteBlock();
+  selTrash.disabled = blocked !== null;
+  SelectionHead.tip(selTrash, blocked ?? `Apagar ${measuresText(sel.from, sel.to)}: tira os tempos deles da grade`, blocked ? null : 'Delete');
+  ui.selAddStart.hidden = sel.from !== 0;
+  ui.selAddEnd.hidden = sel.to !== last;
+  for (const button of [ui.selAddStart, ui.selAddEnd]) button.disabled = listening;
   ui.selRecalcText.textContent = recalculating ? 'Cancelar' : 'Recalcular o trecho';
   ui.selRecalc.disabled = !recalculating && (listening || pinned || !bridge.connected);
   setPressed(ui.selLock, allPinned, allPinned ? 'Travado: tirar o cadeado (L)' : 'Travar (L)');
@@ -2246,6 +2253,8 @@ async function recalcSelection() {
 
 ui.selToEnd.addEventListener('change', () => select(toEnd(song().timing, view.sel)));
 ui.selApply.addEventListener('click', () => selStepper.commit());
+ui.selAddStart.addEventListener('click', () => addMeasureAtStart());
+ui.selAddEnd.addEventListener('click', () => addMeasureAtEnd());
 ui.selRecalc.addEventListener('click', recalcSelection);
 
 ui.selFree.addEventListener('click', () => {
