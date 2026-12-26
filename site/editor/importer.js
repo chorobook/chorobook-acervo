@@ -138,11 +138,16 @@ export class Importer {
     if (!visible) return;
     ui.title.textContent = state.cifra ? `Importar para ${state.title}` : `Importar a cifra de ${state.title}`;
     ui.close.hidden = !state.cifra;
-    // Em branco só enquanto não há cifra; depois, importar é para trocar ou completar.
-    ui.blank.hidden = !!state.cifra;
-    ui.pick.textContent = this.song ? 'Trocar a cifra…' : 'Do computador…';
+    // Em branco só enquanto não há cifra nem uma escolhida; depois, importar é para trocar ou completar.
+    ui.blank.hidden = !!state.cifra || !!this.song;
+    // Escolhida, ela fica em destaque (o cartão) e o Trocar, discreto.
+    ui.pick.textContent = this.song ? 'Trocar…' : 'Do computador…';
+    ui.pick.classList.toggle('btn--quiet', !!this.song);
     ui.chosen.hidden = !this.song;
-    ui.chosen.textContent = this.song ? `${songTitle(this.song)} · ${formOf(this.song)}` : '';
+    if (this.song) {
+      ui.chosen.querySelector('[data-chosen=title]').textContent = songTitle(this.song);
+      ui.chosen.querySelector('[data-chosen=form]').textContent = `Forma ${formOf(this.song)}`;
+    }
     ui.step.hidden = !this.song;
     if (!this.song) return;
     for (const button of ui.modes.querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.mode === this.mode));

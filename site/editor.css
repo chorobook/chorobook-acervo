@@ -2859,7 +2859,36 @@ input:focus-visible,
 .importer__choices {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+/* A cifra escolhida: em destaque, com o título e a forma */
+.importer__chosen {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 14px 7px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.importer__chosen[hidden] {
+  display: none;
+}
+
+/* Um botão que não disputa atenção (o Trocar, ao lado da cifra escolhida) */
+.btn.btn--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.btn.btn--quiet:hover {
+  color: var(--text);
 }
 
 .importer__row {

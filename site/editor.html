@@ -298,12 +298,13 @@
                 <span class="importer__n">1</span>
                 <div class="importer__content">
                   <strong>Escolha a cifra</strong>
+                  <!-- Escolhida, a cifra fica em destaque e o Trocar vira um botão discreto ao lado -->
                   <div class="importer__choices">
+                    <div id="c-imp-chosen" class="importer__chosen" hidden><strong data-chosen="title"></strong><span class="small muted" data-chosen="form"></span></div>
                     <button id="c-imp-pick" class="btn btn--small" type="button"></button>
                     <button id="c-blank" class="btn btn--small" type="button">Começar em branco</button>
                     <input id="c-file" type="file" accept=".json,application/json" hidden />
                   </div>
-                  <span id="c-imp-chosen" class="small muted" hidden></span>
                   <p id="c-file-info" class="small hint--bad" aria-live="polite"></p>
                 </div>
               </section>
