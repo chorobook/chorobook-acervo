@@ -1824,8 +1824,8 @@ input:focus-visible,
 
 /* A seleção de compassos, a mesma em todo o editor (measureselect.js, markSelection): as células do
    Tempo, a linear e a grade das Cifras. Um retângulo só em volta de cada trecho seguido (as bordas de
-   cima e de baixo em todos, a esquerda no primeiro e a direita no último). O compasso da agulha na
-   grade fica com o laranja dele. */
+   cima e de baixo em todos, a esquerda no primeiro e a direita no último). O compasso que está tocando
+   fica com o laranja dele, na grade e na linear. */
 .msel {
   --sel-left: 0 0 0 0 transparent;
   --sel-right: 0 0 0 0 transparent;
@@ -1840,7 +1840,7 @@ input:focus-visible,
   --sel-right: inset -2px 0 0 var(--info);
 }
 
-.msel:not(.cby-cell--current) {
+.msel:not(.cby-cell--current, .cby-m--current) {
   background: color-mix(in srgb, var(--info) 22%, transparent);
 }
 

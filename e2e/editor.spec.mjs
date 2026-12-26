@@ -189,6 +189,19 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   expect(await page.evaluate(() => localStorage.getItem('chorobook-editor:pad-pinned'))).toBe('false');
   await page.locator('.chordpad__pin').click();
   await expect(page.locator('.chordpad')).toHaveClass(/chordpad--pinned/);
+  // Tocando, o compasso de agora fica laranja mesmo selecionado, na linear e na grade (a seleção não o cobre).
+  const lit = await page.evaluate(() => {
+    const strip = document.querySelector('#chord-strip .cby-m[data-index="19"]');
+    const cell = document.querySelector('#c-grid .cby-cell[data-measures="19"]');
+    strip.classList.add('cby-m--current');
+    cell.classList.add('cby-cell--current');
+    const colors = [strip, cell].map((node) => getComputedStyle(node).backgroundColor);
+    strip.classList.remove('cby-m--current');
+    cell.classList.remove('cby-cell--current');
+    return colors;
+  });
+  expect(lit[0]).toBe(lit[1]);
+  expect(lit[0]).not.toContain('0.22');
   // As qualidades e as alterações só valem depois de uma nota: sem o campo aberto, ficam apagadas.
   await expect(page.locator('.chordpad__key', { hasText: 'sus4' })).toBeDisabled();
   await page.locator('.chordpad__key', { hasText: /^Gg$/ }).click();
