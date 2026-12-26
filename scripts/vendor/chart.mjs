@@ -10,6 +10,8 @@ function isObject(value) {
 // src/schema/chart.ts
 var CHART_SCHEMA_VERSION = 3;
 var STAGES = ["tempo", "chart", "review"];
+var NO_CHORD = "N.C.";
+var MARK_TYPES = ["breque"];
 var TRACK_INSTRUMENTS = { guitar_7: 7, guitar_6: 6, cavaquinho: 4 };
 function meterAt(song, measure) {
   let meter = song.timeSignature;
@@ -155,6 +157,7 @@ function parseSong(data, where) {
     }
     return { measure: c.measure, beat: c.beat, name: c.name };
   });
+  const marks = parseMarks(data.marks ?? [], fail);
   const endingsData = data.endings ?? [];
   if (!Array.isArray(endingsData)) return fail('"endings" deve ser uma lista.');
   const endings = endingsData.map((e, i) => {
@@ -184,10 +187,26 @@ function parseSong(data, where) {
     pickupBeats,
     parts,
     chords,
+    marks,
     endings,
     tracks,
     completed
   };
+}
+function parseMarks(data, fail) {
+  if (!Array.isArray(data)) return fail('"marks" deve ser uma lista.');
+  const marks = data.map((m, i) => {
+    const where = `Marca ${i + 1} inválida: `;
+    if (!isObject(m) || !isNonNegativeInteger(m.measure) || !isHalfBeat(m.beat)) return fail(`${where}precisa de "measure" e "beat".`);
+    if (!MARK_TYPES.includes(m.type)) return fail(`${where}"type" deve ser um de ${MARK_TYPES.join(", ")}.`);
+    if (!isHalfBeat(m.beats) || m.beats === 0) return fail(`${where}"beats" deve ser um número de tempos maior que 0.`);
+    return { measure: m.measure, beat: m.beat, type: m.type, beats: m.beats };
+  });
+  marks.sort((a, b) => a.measure - b.measure || a.beat - b.beat);
+  for (let i = 1; i < marks.length; i++) {
+    if (marks[i].measure === marks[i - 1].measure && marks[i].beat === marks[i - 1].beat) fail("Duas marcas no mesmo tempo.");
+  }
+  return marks;
 }
 function parseTracks(data, fail) {
   if (!Array.isArray(data)) return fail('"tracks" deve ser uma lista.');
@@ -266,6 +285,7 @@ function measureCount(grid) {
 }
 export {
   CHART_SCHEMA_VERSION,
+  NO_CHORD,
   beatsPerMeasure,
   creditText,
   gridOf,

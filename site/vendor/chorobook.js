@@ -331,6 +331,8 @@ function isObject(value) {
 var CHART_SCHEMA_VERSION = 3;
 var STAGES = ["tempo", "chart", "review"];
 var TIME_SIGNATURES = ["2/4", "3/4", "4/4"];
+var NO_CHORD = "N.C.";
+var MARK_TYPES = ["breque"];
 var TRACK_INSTRUMENTS = { guitar_7: 7, guitar_6: 6, cavaquinho: 4 };
 function emptySong(title = "", timeSignature = "2/4") {
   return {
@@ -349,6 +351,7 @@ function emptySong(title = "", timeSignature = "2/4") {
     pickupBeats: 0,
     parts: [],
     chords: [],
+    marks: [],
     endings: [],
     tracks: [],
     completed: []
@@ -544,6 +547,7 @@ function parseSong2(data, where) {
     }
     return { measure: c.measure, beat: c.beat, name: c.name };
   });
+  const marks = parseMarks(data.marks ?? [], fail);
   const endingsData = data.endings ?? [];
   if (!Array.isArray(endingsData)) return fail('"endings" deve ser uma lista.');
   const endings = endingsData.map((e, i) => {
@@ -573,10 +577,26 @@ function parseSong2(data, where) {
     pickupBeats,
     parts,
     chords,
+    marks,
     endings,
     tracks,
     completed
   };
+}
+function parseMarks(data, fail) {
+  if (!Array.isArray(data)) return fail('"marks" deve ser uma lista.');
+  const marks = data.map((m, i) => {
+    const where = `Marca ${i + 1} inválida: `;
+    if (!isObject(m) || !isNonNegativeInteger(m.measure) || !isHalfBeat(m.beat)) return fail(`${where}precisa de "measure" e "beat".`);
+    if (!MARK_TYPES.includes(m.type)) return fail(`${where}"type" deve ser um de ${MARK_TYPES.join(", ")}.`);
+    if (!isHalfBeat(m.beats) || m.beats === 0) return fail(`${where}"beats" deve ser um número de tempos maior que 0.`);
+    return { measure: m.measure, beat: m.beat, type: m.type, beats: m.beats };
+  });
+  marks.sort((a, b) => a.measure - b.measure || a.beat - b.beat);
+  for (let i = 1; i < marks.length; i++) {
+    if (marks[i].measure === marks[i - 1].measure && marks[i].beat === marks[i - 1].beat) fail("Duas marcas no mesmo tempo.");
+  }
+  return marks;
 }
 function parseTracks(data, fail) {
   if (!Array.isArray(data)) return fail('"tracks" deve ser uma lista.');
@@ -887,6 +907,8 @@ function spanName(span) {
 }
 
 // src/reading/lines.ts
+var BREQUE = "breque";
+var silentAt = (bar, beat) => bar.silent.some(({ from, to }) => beat >= from && beat < to);
 var sameMarks = (a, b) => a.length === b.length && a.every((x, k) => x.beat === b[k].beat && x.name === b[k].name);
 function readingLines(song, { byPart = true } = {}) {
   const grid = gridOf(song);
@@ -896,7 +918,25 @@ function readingLines(song, { byPart = true } = {}) {
   const free = new Set(song.freeMeasures);
   const changes = new Set(song.meterChanges.map((c) => c.measure));
   const endingAt = (m) => song.endings.find((e) => e.measure === m)?.number ?? 0;
-  const marksOf = (m) => song.chords.filter((c) => c.measure === m).sort((a, b) => a.beat - b.beat).map(({ beat, name }) => ({ beat, name }));
+  const breques = (song.marks ?? []).filter((mark) => mark.type === "breque");
+  const marksOf = (m) => {
+    const stops = breques.filter((mark) => mark.measure === m).map(({ beat }) => ({ beat, name: BREQUE }));
+    const chords = song.chords.filter((c) => c.measure === m && !stops.some((stop) => stop.beat === c.beat)).map(({ beat, name }) => ({ beat, name }));
+    return [...chords, ...stops].sort((a, b) => a.beat - b.beat);
+  };
+  const silentOf = /* @__PURE__ */ new Map();
+  for (const mark of breques) {
+    let measure = mark.measure;
+    let from = mark.beat;
+    let left = mark.beats;
+    while (left > 0 && measure < count) {
+      const to = Math.min(beatsInMeasure(measure, grid), from + left);
+      if (to > from) silentOf.set(measure, [...silentOf.get(measure) ?? [], { from, to }]);
+      left -= to - from;
+      measure++;
+      from = 0;
+    }
+  }
   const lineOf = (m) => {
     if (!byPart) {
       const meter = meterAt(song, m);
@@ -929,7 +969,8 @@ function readingLines(song, { byPart = true } = {}) {
       beats,
       marks: here,
       barline: m === count - 1 ? "final" : changesAfter(m) ? "double" : null,
-      repeat: !first && here.length > 0 && beats === beatsInMeasure(m - 1, grid) && sameMarks(here, marksOf(m - 1))
+      repeat: !first && here.length > 0 && beats === beatsInMeasure(m - 1, grid) && sameMarks(here, marksOf(m - 1)),
+      silent: silentOf.get(m) ?? []
     });
   }
   return lines.map(({ key: _key, ...line }) => line);
@@ -1050,6 +1091,16 @@ function chordNode(name, className = "") {
   const parts = chordParts(name);
   const node2 = el("span", `cby-chord ${className}`.trim());
   node2.setAttribute("aria-label", name);
+  if (name === BREQUE) {
+    node2.classList.add("cby-chord--rest");
+    node2.textContent = "𝄽";
+    return node2;
+  }
+  if (name === NO_CHORD) {
+    node2.classList.add("cby-chord--nc");
+    node2.textContent = NO_CHORD;
+    return node2;
+  }
   if (!parts) {
     node2.classList.add("cby-chord--text");
     node2.textContent = name;
@@ -1170,7 +1221,11 @@ function barNode(bar) {
     chords.textContent = "%";
   } else {
     const slots = bar.chords ? slotsOf(bar.beats, bar.marks) : [];
-    for (const { name } of slots) chords.append(name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", ""));
+    for (const { name, beat } of slots) {
+      const node2 = name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
+      if (silentAt(bar, beat)) node2.classList.add("cby-cell__chord--silent");
+      chords.append(node2);
+    }
     const named = slots.filter((slot) => slot.name).length;
     if (named > 1) chords.classList.add("cby-cell__chords--many");
     if (named > 2 && slots.length >= 4) {
@@ -1353,6 +1408,7 @@ var ReadingStrip = class {
         bar.slots.map((slot) => {
           const node2 = slotNode(slot, slot.name && slot.name !== previous ? drawings.get(slot.name)?.node : void 0);
           if (slot.name) previous = slot.name;
+          if (silentAt(bar, slot.beat)) node2.classList.add("cby-m__slot--silent");
           row.append(node2);
           return node2;
         })
@@ -7849,12 +7905,15 @@ var TimeRuler = class {
   }
 };
 export {
+  BREQUE,
   CHART_SCHEMA_VERSION,
   FINE_FACTOR,
   INSTRUMENTS,
   LENS_SECONDS,
   LIGHT_PER_SECOND,
   LinearView,
+  MARK_TYPES,
+  NO_CHORD,
   NeedleFollow,
   OverviewBrowse,
   OverviewSelect,
@@ -7924,6 +7983,7 @@ export {
   repairRange,
   setEnding,
   shiftAnalysis,
+  silentAt,
   slotsOf,
   songAt,
   songParts,

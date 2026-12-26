@@ -81,9 +81,28 @@
   font-size: 0.62em;
 }
 
-/* Texto que não é cifra (N.C., anotação): como veio. */
+/* Texto que não é cifra (anotação): como veio. */
 .cby-chord--text {
   font-size: 0.8em;
+}
+
+/* N.C.: a harmonia para, a melodia segue. Discreto, em texto. */
+.cby-reading .cby-chord.cby-chord--nc {
+  color: var(--cby-muted);
+  font: 600 0.85em/1 system-ui, sans-serif;
+  letter-spacing: 0.04em;
+}
+
+/* Breque: a pausa (todos param); ocupa só o lugar de um sinal. */
+.cby-reading .cby-chord.cby-chord--rest {
+  font: 400 1.6em/1 'Segoe UI Symbol', 'Noto Music', 'Noto Sans Symbols 2', serif;
+}
+
+/* Os tempos em silêncio pelo breque, riscados na faixa e na grade. */
+.cby-m__slot--silent,
+.cby-cell__chord--silent {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--cby-text) 9%, transparent) 0 4px, transparent 4px 9px);
+  border-radius: 3px;
 }
 
 /* A cor de cada parte */
