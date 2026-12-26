@@ -7600,7 +7600,10 @@ var TimeRuler = class {
   loop = el("div", "cby-ruler__loop", void 0, this.track);
   needle = el("div", "cby-ruler__needle", void 0, this.track);
   badge = el("span", "cby-ruler__badge", void 0, this.track);
-  view = { span: { from: 0, to: 0 }, parts: [], loop: null, loopOn: false, editable: false };
+  view = { span: { from: 0, to: 0 }, parts: [], editable: false };
+  /** O loop marcado (s), ou null, e se está repetindo: guardados aqui, como o tempo da agulha. */
+  loopRange = null;
+  loopOn = false;
   drag = null;
   shownTicks = "";
   shownParts = "";
@@ -7615,6 +7618,16 @@ var TimeRuler = class {
   /** Onde a agulha estava no quadro anterior (parada, a janela só pula quando ela muda). */
   keptTime = null;
   needleText;
+  /**
+   * O loop (s) e se está repetindo. A régua o guarda e redesenha só ele (quem usa não precisa
+   * redesenhar a régua nem comparar se mudou); durante um arraste, a prévia continua.
+   */
+  setLoop(loop, on) {
+    if (this.loopRange?.from === loop?.from && this.loopRange?.to === loop?.to && this.loopOn === on) return;
+    this.loopRange = loop;
+    this.loopOn = on;
+    if (!this.drag?.moved) this.drawLoop(loop);
+  }
   render(view) {
     this.view = view;
     this.zoom?.setSpan(view.span);
@@ -7631,7 +7644,7 @@ var TimeRuler = class {
     this.drawParts();
     this.drawLayers();
     this.drawWave();
-    this.drawLoop(this.drag?.moved ? this.drag.range : this.view.loop);
+    this.drawLoop(this.drag?.moved ? this.drag.range : this.loopRange);
     if (!this.songs.dragging) this.songs.place();
     this.borders.place();
     this.follow(this.time, this.badge.hidden ? null : this.badge.textContent);
@@ -7749,7 +7762,7 @@ var TimeRuler = class {
     this.loop.style.width = `${this.percent(range.to) - this.percent(range.from)}%`;
     this.loop.classList.toggle("cby-ruler__loop--cut-from", range.from < this.scale.from);
     this.loop.classList.toggle("cby-ruler__loop--cut-to", range.to > this.scale.to);
-    this.loop.classList.toggle("cby-ruler__loop--on", this.view.loopOn || this.dragging);
+    this.loop.classList.toggle("cby-ruler__loop--on", this.loopOn || this.dragging);
     this.loop.classList.toggle("cby-ruler__loop--drag", this.dragging);
     this.loop.title = this.view.editable ? `${clockText(range.from)}–${clockText(range.to)}: duplo clique na régua apaga` : "";
   }
@@ -7783,8 +7796,8 @@ var TimeRuler = class {
       this.track.setPointerCapture(event.pointerId);
       return;
     }
-    const edge = this.view.editable && this.view.loop ? handleEdge(event.target) : null;
-    const loop = this.view.loop;
+    const edge = this.view.editable && this.loopRange ? handleEdge(event.target) : null;
+    const loop = this.loopRange;
     const time = edge && loop ? loop[edge] : this.timeAt(event.clientX);
     const anchor = edge && loop ? loop[edge === "from" ? "to" : "from"] : time;
     this.drag = { anchor, time, x: event.clientX, startX: event.clientX, moved: edge !== null, edge, range: edge ? loop : null };
@@ -7826,12 +7839,12 @@ var TimeRuler = class {
       return;
     }
     this.handlers.onPreview?.(null);
-    this.drawLoop(this.view.loop);
+    this.drawLoop(this.loopRange);
     if (apply && drag.range) this.handlers.onLoop?.(drag.range);
   }
   dblclick(event) {
     if (this.songs.active && this.songs.rename(event)) return;
-    if (!this.view.editable || !this.view.loop || handleEdge(event.target)) return;
+    if (!this.view.editable || !this.loopRange || handleEdge(event.target)) return;
     this.handlers.onLoop?.(null);
   }
 };

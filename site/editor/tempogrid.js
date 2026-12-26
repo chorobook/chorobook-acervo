@@ -111,8 +111,6 @@ export class TempoGrid {
     this.measures = [];
     this.shown = [];
     this.current = -2;
-    this.loop = null;
-    this.loopOn = false;
     this.span = { from: 0, to: 0 };
     /** A música da régua (o zoom de partida vale ao abrir cada uma) e se ele ainda falta. */
     this.zoomKey = null;
@@ -446,8 +444,6 @@ export class TempoGrid {
     this.ruler.render({
       span: this.span,
       parts: [],
-      loop: this.loop,
-      loopOn: this.loopOn,
       // O loop se marca aqui como no player (arrastar no vazio; perto de uma borda, a borda ganha).
       editable: true,
       waves: this.showWave ? waves : [],
@@ -459,12 +455,9 @@ export class TempoGrid {
     });
   }
 
-  /** O loop ({ from, to } em segundos, ou null) na régua; `on`: repetindo. */
+  /** O loop ({ from, to } em segundos, ou null) na régua; `on`: repetindo. A régua o guarda e redesenha. */
   setLoop(loop, on) {
-    if (this.loop?.from === loop?.from && this.loop?.to === loop?.to && this.loopOn === on) return;
-    this.loop = loop;
-    this.loopOn = on;
-    if (this.data && !this.pulling) this.drawRuler(this.measures);
+    this.ruler.setLoop(loop, on);
   }
 
   /** Um compasso tracejado de `seconds`, a partir de `from` (s): um clique acrescenta um compasso ali. */
