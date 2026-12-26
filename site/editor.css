@@ -1844,17 +1844,21 @@ input:focus-visible,
   background: color-mix(in srgb, var(--info) 22%, transparent);
 }
 
-/* O que não é acorde (uma qualidade sem nota): a faixa vermelha embaixo do compasso, como os compassos
-   fora no Tempo, na linear, na grade e na Leitura (editor.js, markBadChords); e o campo vermelho */
-.cell-bad::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 3px;
+/* O que não é acorde (uma qualidade sem nota): o compasso pintado de vermelho e os acordes em
+   vermelho, na linear, na grade e na Leitura (editor.js, markBadChords); e o campo vermelho.
+   Selecionado, o vermelho continua (a borda azul da seleção fica por cima). */
+.cell-bad,
+.cell-bad.msel:not(.cby-cell--current, .cby-m--current) {
+  background: color-mix(in srgb, var(--off) 24%, transparent);
+}
+
+.cell-bad .cby-chord {
+  color: var(--off);
+}
+
+/* Na visão geral das Cifras, a barrinha do compasso com o acorde errado. */
+#c-area .cby-ov__m[data-tone='bad'] {
   background: var(--off);
-  pointer-events: none;
 }
 
 .mfield.mfield--bad,
@@ -3434,37 +3438,34 @@ input:focus-visible,
   display: none;
 }
 
-/* Tocada e Leitura: cada botão mostra ou esconde a sua visão (o olho aberto: à vista) */
-.cview__toggles {
+/* A Leitura (o livro), a linear e a grade: botões de ícone, acesos como os do player (.round) */
+.cview__views {
   display: inline-flex;
-  gap: 4px;
+  gap: 6px;
 }
 
-.cview__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--edge);
-  border-radius: 6px;
-  background: transparent;
+.round.cview__btn {
+  width: 32px;
+  height: 32px;
   color: var(--muted);
-  font: inherit;
-  font-size: 13px;
   cursor: pointer;
 }
 
-.cview__toggle[aria-pressed='true'] {
-  border-color: var(--accent-dim);
-  color: var(--text);
+.round.cview__btn[aria-pressed='true'] {
+  color: var(--accent);
 }
 
-.cview__toggle:hover:not([aria-disabled='true']) {
+.round.cview__btn:hover:not([aria-disabled='true']) {
   border-color: var(--accent);
 }
 
-.cview__toggle[aria-disabled='true'] {
+.round.cview__btn[aria-disabled='true'] {
   cursor: default;
+}
+
+.cview__btn svg {
+  width: 17px;
+  height: 17px;
 }
 
 /* A linear e a grade juntas: um respiro entre as duas */
@@ -3474,10 +3475,6 @@ input:focus-visible,
 
 .cview {
   gap: 12px;
-}
-
-.cview__toggles[hidden] {
-  display: none;
 }
 
 /* O aviso da leitura: só de ler */

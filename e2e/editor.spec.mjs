@@ -113,14 +113,23 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
 test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A repetido e é só de ler', async ({ page }) => {
   await withTempoAndCifra(page);
   await step(page, 'Cifras');
-  // A Leitura: o A da 2ª vez junta com o da 1ª ("como o A acima"), e o duplo clique não abre campo.
-  await page.click('#c-mode [data-mode="reading"]');
-  await expect(page.locator('#c-reading-hint')).toContainText('Só para ler');
+  // A Leitura (o livro aceso): a grade com a forma escrita, o A da 2ª vez junto com o da 1ª ("como o A acima").
+  await page.click('#c-read');
+  await expect(page.locator('#c-read')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#c-reading-hint')).toContainText('só de ler');
   await expect(page.locator('#c-reading .cby-row').filter({ hasText: 'como o A acima' })).toHaveCount(1);
-  await page.locator('#c-reading .cby-cell[data-measures]').nth(2).dblclick();
-  await expect(page.locator('#c-reading input')).toHaveCount(0);
-  await expect(page.locator('#chord-strip')).toBeHidden();
-  await page.click('#c-mode [data-mode="edit"]');
+  // Só de ler: o clique leva a agulha sem selecionar (nem na grade, nem na linear, que continua à vista), e o duplo clique não abre campo.
+  await expect(page.locator('#chord-strip')).toBeVisible();
+  const formCell = page.locator('#c-reading .cby-cell[data-measures]').nth(2);
+  await formCell.click();
+  await expect(page.locator('#p-where')).toContainText('compasso 3');
+  await page.locator('#chord-strip .cby-m[data-index="3"]').click();
+  await expect(page.locator('#p-where')).toContainText('compasso 4');
+  await page.waitForTimeout(400);
+  await expect(page.locator('#c-area .msel')).toHaveCount(0);
+  await formCell.dblclick();
+  await expect(page.locator('#c-area input.mfield, #c-reading input')).toHaveCount(0);
+  await page.click('#c-read');
   // Clicar na grade seleciona o compasso também na linear.
   const cell = page.locator('#c-grid .cby-cell[data-measures="1"]');
   await cell.click();
@@ -218,15 +227,18 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   });
   expect(lit[0]).toBe(lit[1]);
   expect(lit[0]).not.toContain('0.22');
-  // Uma qualidade sem nota não é acorde: o campo fica vermelho e, gravado, o compasso também (linear e grade).
+  // Uma qualidade sem nota não é acorde: o campo fica vermelho e, gravado, o compasso também (linear, grade e visão geral).
   await page.locator('#c-grid .cby-cell[data-measures="17"]').dblclick();
   await page.locator('.mfield').fill('m7');
   await expect(page.locator('.mfield')).toHaveClass(/mfield--bad/);
   await page.keyboard.press('Enter');
   await expect(page.locator('#c-grid .cby-cell[data-measures="17"]')).toHaveClass(/cell-bad/);
   await expect(page.locator('#chord-strip .cby-m[data-index="17"]')).toHaveClass(/cell-bad/);
+  // Na visão geral, a barrinha dele fica vermelha.
+  await expect(page.locator('#c-area .cby-ov__m[data-tone="bad"]')).toHaveCount(1);
   await page.keyboard.press('Control+z');
   await expect(page.locator('#c-grid .cby-cell[data-measures="17"]')).not.toHaveClass(/cell-bad/);
+  await expect(page.locator('#c-area .cby-ov__m[data-tone="bad"]')).toHaveCount(0);
   // Com vários compassos selecionados, o teclado só deixa o que vale para todos: nada de escrever.
   await page.locator('#c-grid .cby-cell[data-measures="16"]').click();
   await page.locator('#c-grid .cby-cell[data-measures="18"]').click({ modifiers: ['Shift'] });

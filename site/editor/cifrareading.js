@@ -2,8 +2,8 @@
 // tocada (`compact: false`, a grade de editar, ao lado da faixa), ou a forma escrita (compacta, a
 // Leitura), onde cada compasso escrito junta todas as vezes em que é tocado igual. O componente
 // desenha e segue a agulha. Com todos os compassos, a seleção é a do resto do editor (MeasureSelect:
-// clique, Shift+clique, arrastar, clique direito, avisando onSelect e onMenu); na forma, o clique
-// escolhe um compasso escrito (todas as vezes dele, onPick). Com `onEdit`, avisa o duplo clique (ou
+// clique, Shift+clique, arrastar, clique direito, avisando onSelect e onMenu); na forma (a Leitura),
+// o clique só leva a agulha, sem selecionar. Com `onEdit`, avisa o duplo clique (ou
 // Enter) para o editor abrir o campo de escrever sobre a célula (MeasureField); sem ele, é só de ler.
 
 import { compactLines, ReadingSheet } from '../vendor/chorobook.js';
@@ -15,19 +15,19 @@ const CELLS = '.cby-cell[data-measures]';
 export class CifraReading {
   /**
    * @param {HTMLElement} host a área da grade
-   * @param {{ compact?: boolean, onSeek: (measure: number) => void, onPick?: (measures: number[]) => void,
+   * @param {{ compact?: boolean, onSeek: (measure: number) => void,
    *   onSelect?: (from: number | null, to: number | null) => void, onMenu?: (x: number, y: number) => void,
    *   onPickPart?: (start: number) => void, onPartMenu?: (start: number, x: number, y: number) => void,
    *   onEdit?: (measures: number[], at: number | null) => void, editable: () => boolean }} options
-   *   `compact`: a forma escrita (padrão, com onPick) ou todos os compassos (com onSelect e onMenu, e
+   *   `compact`: a forma escrita (padrão, só de ler) ou todos os compassos (com onSelect e onMenu, e
    *   o rótulo da linha que começa uma parte como a etiqueta da linear: onPickPart e onPartMenu);
    *   `onEdit(vezes, onde)`: o duplo clique (onde: a fração dos acordes da célula, de 0 a 1) ou o
    *   Enter (null).
    */
-  constructor(host, { compact = true, onSeek, onPick, onSelect, onMenu, onPickPart, onPartMenu, onEdit, editable }) {
+  constructor(host, { compact = true, onSeek, onSelect, onMenu, onPickPart, onPartMenu, onEdit, editable = () => false }) {
     this.host = host;
     this.sheet = new ReadingSheet(onSeek, host);
-    Object.assign(this, { compact, onPick, onEdit, editable });
+    Object.assign(this, { compact, onEdit, editable });
     /** As vezes de cada compasso escrito, pela primeira (readingPlays), da última leitura desenhada. */
     this.plays = new Map();
     /** As vezes do compasso escrito selecionado, ou null. */
@@ -36,12 +36,8 @@ export class CifraReading {
       const cell = target?.closest?.(CELLS);
       return cell ? this.playsOf(cell)[0] : null;
     };
-    if (compact) {
-      host.addEventListener('click', (event) => {
-        const cell = event.target.closest(CELLS);
-        if (cell) this.pick(this.playsOf(cell));
-      });
-    } else {
+    // Na forma, o clique numa célula já leva a agulha (a ReadingSheet); aqui, só a seleção de todos os compassos.
+    if (!compact) {
       // Com o ponteiro capturado ao arrastar, o compasso sob ele vem pela posição (várias linhas).
       this.picker = new MeasureSelect(host, {
         indexOf: (event) => (editable() ? measureOf(event.target) : null),
@@ -103,14 +99,6 @@ export class CifraReading {
     return this.plays.get(shown[0]) ?? shown;
   }
 
-  /** Seleciona todas as vezes de um compasso escrito (avisa onPick); null tira a seleção. */
-  pick(measures) {
-    if (measures && !this.editable()) return;
-    this.selected = measures;
-    this.paint();
-    if (measures) this.onPick(measures);
-  }
-
   paint() {
     const on = new Set(this.selected ?? []);
     markSelection([...this.host.querySelectorAll(CELLS)], (cell) => on.has(this.playsOf(cell)[0]));
@@ -159,7 +147,6 @@ export class CifraReading {
   edit(cell, target = null) {
     if (!cell || !this.onEdit || !this.editable()) return;
     const measures = this.playsOf(cell);
-    if (this.compact) this.pick(measures);
     const chords = [...cell.querySelectorAll('.cby-cell__chord')];
     const at = target ? chords.indexOf(target.closest('.cby-cell__chord')) : -1;
     this.onEdit(measures, at < 0 ? null : at / chords.length);
