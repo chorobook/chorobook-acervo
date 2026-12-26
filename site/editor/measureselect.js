@@ -4,10 +4,20 @@
 // direito num compasso de fora escolhe ele e abre o menu; Enter pelo teclado (um click sem ponteiro)
 // escolhe o compasso em foco.
 //
-// Só os gestos: quem usa desenha a seleção (`select`) e decide o que escolher um compasso faz (levar
-// a agulha, rolar a faixa). As teclas das ações ficam em selectionkeys.js.
+// Os gestos e a marca: quem usa desenha a seleção com markSelected (a mesma cara em todo o editor: as
+// células do Tempo, a linear e a grade das Cifras) e decide o que escolher um compasso faz (levar a
+// agulha, rolar a faixa). As teclas das ações ficam em selectionkeys.js.
 
 import { Reclick } from './reclick.js';
+
+/** Se o compasso `index` está em `selection` ({ from, to } ou null). */
+export const inSelection = (selection, index) => selection !== null && index >= selection.from && index <= selection.to;
+
+/** Marca (ou desmarca) um compasso como selecionado: a classe msel do CSS e o aria-pressed. */
+export function markSelected(element, on) {
+  element.classList.toggle('msel', on);
+  if (element.tagName === 'BUTTON') element.setAttribute('aria-pressed', String(on));
+}
 
 export class MeasureSelect {
   /**

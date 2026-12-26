@@ -7,6 +7,8 @@
   --cby-inset: #16130f;
   --cby-raised: #3a332a;
   --cby-edge: #4a4136;
+  /* A linha leve entre os compassos, a mesma na linear, na grade e nas células do editor */
+  --cby-rule: rgb(245 239 230 / 0.18);
   --cby-text: #f5efe6;
   --cby-soft: #d9cfc0;
   --cby-muted: #a59c8f;
@@ -193,7 +195,7 @@
   height: 62px;
   padding: 0;
   border: 0;
-  border-right: 1px solid var(--cby-edge);
+  border-right: 1px solid var(--cby-rule);
   background: transparent;
   color: var(--cby-text);
   display: flex;
@@ -487,19 +489,22 @@
   font-size: 14px;
 }
 
+/* O compasso: fundo escuro e uma linha leve à direita, como na grade; a cor da parte fica na linha da
+   parte em cima e na barra do começo da parte */
 .cby-m {
   position: absolute;
   top: 0;
-  width: calc(var(--cby-m-width) - 2px);
+  width: var(--cby-m-width);
   height: 88px;
   margin: 0;
   color: var(--cby-text);
   font: inherit;
   text-align: left;
   padding: 4px 0 0;
-  border: 1px solid var(--cby-edge);
-  border-radius: 4px;
-  background: var(--cby-raised);
+  border: 0;
+  border-right: 1px solid var(--cby-rule);
+  border-radius: 0;
+  background: transparent;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -512,15 +517,11 @@
 }
 
 .cby-m:hover {
-  filter: brightness(1.15);
-}
-
-.cby-m--in-part {
-  border-color: var(--cby-part);
+  background: rgb(245 239 230 / 0.05);
 }
 
 .cby-m--part-start {
-  border-left: 5px solid var(--cby-part);
+  border-left: 3px solid var(--cby-part);
 }
 
 .cby-m--ending {
@@ -528,7 +529,7 @@
 }
 
 .cby-m--current {
-  background: var(--cby-edge);
+  background: rgb(245 239 230 / 0.06);
 }
 
 /* Barra dupla onde a parte muda e final no último compasso */

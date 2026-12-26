@@ -18,7 +18,7 @@
 import { OverviewSelect, OverviewView, TimeRuler } from '../vendor/chorobook.js';
 import { aiChip, icon } from './icons.js';
 import { Stepper } from './stepper.js';
-import { MeasureSelect } from './measureselect.js';
+import { inSelection, markSelected, MeasureSelect } from './measureselect.js';
 import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
@@ -349,12 +349,7 @@ export class TempoGrid {
     this.selection = selection;
     this.picker.select(selection);
     this.overview.setRange(selection, false);
-    for (const cell of this.cells.querySelectorAll('.cell')) {
-      const index = Number(cell.dataset.index);
-      const chosen = selection !== null && index >= selection.from && index <= selection.to;
-      cell.classList.toggle('cell--sel', chosen);
-      cell.setAttribute('aria-pressed', String(chosen));
-    }
+    for (const cell of this.cells.querySelectorAll('.cell')) markSelected(cell, inSelection(selection, Number(cell.dataset.index)));
   }
 
   // --- escala
@@ -516,9 +511,7 @@ export class TempoGrid {
       const meter = measure.meter ? `, ${measure.index === firstMeter ? 'em' : 'passa a'} ${measure.meter}` : '';
       cell.title = `Compasso ${measure.index + 1} · ${tempo} · ${STATUS_TEXT[status]}${pinned ? ' · travado' : ''}`;
       cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}${pinned ? ', travado' : ''}`);
-      const chosen = this.selection !== null && measure.index >= this.selection.from && measure.index <= this.selection.to;
-      cell.classList.toggle('cell--sel', chosen);
-      cell.setAttribute('aria-pressed', String(chosen));
+      markSelected(cell, inSelection(this.selection, measure.index));
       cells.push(cell);
     }
     if (!locked) {

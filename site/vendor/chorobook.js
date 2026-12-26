@@ -1393,7 +1393,6 @@ var ReadingStrip = class {
       cell.dataset.index = String(bar.index);
       cell.dataset.part = partKey(bar.part);
       cell.style.left = `${k * this.width}px`;
-      if (bar.part !== null) cell.classList.add("cby-m--in-part");
       if (bar.partStart) cell.classList.add("cby-m--part-start");
       if (bar.barline) cell.classList.add(`cby-m--${bar.barline}`);
       if (bar.ending) cell.classList.add("cby-m--ending");

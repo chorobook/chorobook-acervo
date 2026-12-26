@@ -7,6 +7,7 @@
 
 import { compactLines, ReadingSheet } from '../vendor/chorobook.js';
 import { readingPlays } from './cifras.js';
+import { markSelected } from './measureselect.js';
 
 const CELLS = '.cby-cell[data-measures]';
 
@@ -71,7 +72,7 @@ export class CifraReading {
 
   paint() {
     const on = new Set(this.selected ?? []);
-    for (const cell of this.host.querySelectorAll(CELLS)) cell.classList.toggle('cby-cell--sel', on.has(this.playsOf(cell)[0]));
+    for (const cell of this.host.querySelectorAll(CELLS)) markSelected(cell, on.has(this.playsOf(cell)[0]));
   }
 
   /** Marca a seleção que veio de fora (a da faixa: os compassos `measures`), sem avisar onPick. */
