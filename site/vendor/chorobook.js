@@ -1032,8 +1032,9 @@ var MIN_MEASURE_PX = 88;
 var MAX_MEASURE_PX = 220;
 var CHAR_PX = 10;
 var SLOT_PADDING_PX = 14;
-function beatLineBefore(slot, index, columns) {
-  return index % columns !== 0 && Number.isInteger(slot.beat);
+function beatLineBefore(slots, index, columns) {
+  if (slots.filter((slot) => slot.name).length < 2) return false;
+  return index % columns !== 0 && Number.isInteger(slots[index].beat);
 }
 function slotsOf(beats, chords) {
   const step = chords.some((c) => !Number.isInteger(c.beat)) ? 0.5 : 1;
@@ -1249,7 +1250,7 @@ function barNode(bar) {
       const { name, beat } = slot;
       const node2 = name ? chordNode(name, "cby-cell__chord") : el("span", "cby-cell__chord", "");
       if (silentAt(bar, beat)) node2.classList.add("cby-cell__chord--silent");
-      if (beatLineBefore(slot, k, columns)) node2.classList.add("cby-cell__chord--beat");
+      if (beatLineBefore(slots, k, columns)) node2.classList.add("cby-cell__chord--beat");
       chords.append(node2);
     });
     if (named > 1) chords.classList.add("cby-cell__chords--many");
@@ -1360,7 +1361,8 @@ var ReadingStrip = class {
   /** Tocando, a faixa vai atrás da agulha sem pulos (veja NeedleFollow). */
   follower = new NeedleFollow();
   offset = null;
-  lit = { measure: null, slot: null };
+  /** O compasso aceso (só tocando). */
+  lit = null;
   /** Os compassos desenhados, na ordem (o índice é o do compasso). */
   get shown() {
     return this.bars;
@@ -1392,7 +1394,7 @@ var ReadingStrip = class {
     this.shiftBy(0);
     this.layout();
     this.offset = null;
-    this.lit = { measure: null, slot: null };
+    this.lit = null;
     return drawings.size > 0;
   }
   band({ label, part, bars }) {
@@ -1428,12 +1430,19 @@ var ReadingStrip = class {
       if (bar.meter) signature(bar.meter, "cby-m__sig", body);
       const row = el("span", "cby-m__slots", void 0, body);
       if (bar.bpm) el("span", "cby-m__bpm", `♩ ${bar.bpm}`, row);
+      if (bar.repeat) {
+        const node2 = el("span", "cby-m__slot cby-m__slot--repeat", "%", row);
+        node2.title = `O compasso anterior de novo: ${bar.chords}`;
+        this.slotNodes.push([node2]);
+        cell.setAttribute("aria-label", `Compasso ${bar.index + 1}${bar.ending ? `, casa ${bar.ending}` : ""}: o anterior de novo (${bar.chords})`);
+        return cell;
+      }
       this.slotNodes.push(
         bar.slots.map((slot, k2) => {
           const node2 = slotNode(slot, slot.name && slot.name !== previous ? drawings.get(slot.name)?.node : void 0);
           if (slot.name) previous = slot.name;
           if (silentAt(bar, slot.beat)) node2.classList.add("cby-m__slot--silent");
-          if (beatLineBefore(slot, k2, bar.slots.length)) node2.classList.add("cby-m__slot--beat");
+          if (beatLineBefore(bar.slots, k2, bar.slots.length)) node2.classList.add("cby-m__slot--beat");
           row.append(node2);
           return node2;
         })
@@ -1508,7 +1517,7 @@ var ReadingStrip = class {
     const outside = measure === null || measure < 0;
     if (this.needle.hidden !== outside) this.needle.hidden = outside;
     if (outside) {
-      this.light(null, null);
+      this.light(null);
       return;
     }
     const x = this.lead + offset * this.width;
@@ -1526,9 +1535,7 @@ var ReadingStrip = class {
       if (this.shift !== 0) this.scrollTo(Math.round(this.scroll + this.shift));
       if (moved && (x < this.scroll || x > this.scroll + view)) this.scrollTo(Math.round(target));
     }
-    const slots = this.slotNodes[measure];
-    if (!playing) this.light(null, null);
-    else this.light(measure, Math.min(slots.length - 1, Math.max(0, Math.floor((offset - measure) * slots.length))));
+    this.light(playing ? measure : null);
   }
   /** Rola de verdade (sem deslocamento), só quando muda de pixel. */
   scrollTo(left) {
@@ -1543,17 +1550,11 @@ var ReadingStrip = class {
     this.shift = shift;
     this.track.style.transform = shift === 0 ? "" : `translateX(${-shift}px)`;
   }
-  light(measure, slot) {
-    if (measure === this.lit.measure && slot === this.lit.slot) return;
-    this.toggleLit(false);
-    this.lit = { measure, slot };
-    this.toggleLit(true);
-  }
-  toggleLit(on) {
-    const { measure, slot } = this.lit;
-    if (measure === null) return;
-    this.cells[measure]?.classList.toggle("cby-m--current", on);
-    if (slot !== null) this.slotNodes[measure]?.[slot]?.classList.toggle("cby-m__slot--now", on);
+  light(measure) {
+    if (measure === this.lit) return;
+    if (this.lit !== null) this.cells[this.lit]?.classList.remove("cby-m--current");
+    if (measure !== null) this.cells[measure]?.classList.add("cby-m--current");
+    this.lit = measure;
   }
 };
 function slotNode({ beat, name }, drawing) {

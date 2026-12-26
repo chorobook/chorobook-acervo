@@ -97,7 +97,7 @@
 
 /* Sobre o laranja (o compasso e o tempo de agora), o N.C. fica na cor do texto de lá: o cinza sumia. */
 .cby-reading .cby-cell--current .cby-chord.cby-chord--nc,
-.cby-reading .cby-m__slot--now .cby-chord.cby-chord--nc {
+.cby-reading .cby-m--current .cby-chord.cby-chord--nc {
   color: inherit;
 }
 
@@ -563,8 +563,23 @@
   border-top: 3px solid var(--cby-text);
 }
 
-.cby-m--current {
-  background: rgb(245 239 230 / 0.06);
+/* Tocando, o compasso de agora acende inteiro, como na grade (strip.ts) */
+.cby-m--current,
+.cby-m--current:hover {
+  background: var(--cby-accent);
+  color: var(--cby-ground);
+}
+
+.cby-m--current .cby-m__num,
+.cby-m--current .cby-m__bpm,
+.cby-m--current .cby-m__slot--empty .cby-m__chord {
+  color: var(--cby-ground);
+}
+
+/* O compasso igual ao anterior: "%" no meio, como na grade */
+.cby-m__slot--repeat {
+  font: 700 20px/1 Georgia, 'Times New Roman', serif;
+  opacity: 0.85;
 }
 
 /* Barra dupla onde a parte muda e final no último compasso */
@@ -695,15 +710,6 @@
   font-weight: 400;
 }
 
-.cby-m__slot--now {
-  background: var(--cby-accent);
-  color: var(--cby-ground);
-}
-
-/* O andamento fica por cima da primeira casa: escurece junto quando ela acende */
-.cby-m__bpm:has(+ .cby-m__slot--now) {
-  color: var(--cby-ground);
-}
 
 /* Desenhos dos acordes, embaixo do nome na visão linear */
 .cby-diagram {
@@ -747,19 +753,19 @@
 }
 
 
-/* Na casa acesa (fundo âmbar), o desenho troca de cor para continuar legível. */
-.cby-m__slot--now .cby-diagram__line,
-.cby-m__slot--now .cby-diagram__nut,
-.cby-m__slot--now .cby-diagram__open {
+/* No compasso aceso (fundo âmbar), o desenho troca de cor para continuar legível. */
+.cby-m--current .cby-diagram__line,
+.cby-m--current .cby-diagram__nut,
+.cby-m--current .cby-diagram__open {
   stroke: var(--cby-ground);
 }
 
-.cby-m__slot--now .cby-diagram text,
-.cby-m__slot--now .cby-diagram__dot {
+.cby-m--current .cby-diagram text,
+.cby-m--current .cby-diagram__dot {
   fill: var(--cby-ground);
 }
 
-.cby-m__slot--now .cby-diagram .cby-diagram__finger {
+.cby-m--current .cby-diagram .cby-diagram__finger {
   fill: var(--cby-accent);
 }
 
