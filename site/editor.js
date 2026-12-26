@@ -211,6 +211,9 @@ const ui = {
   later: byId('later'),
   startHere: byId('start-here'),
   repair: byId('repair'),
+  doubtsGroup: byId('doubts-group'),
+  doubtsSep: byId('doubts-sep'),
+  doubtsText: byId('doubts-text'),
   undo: byId('undo'),
   undoHint: byId('undo-hint'),
   concludeRow: byId('conclude-row'),
@@ -1266,8 +1269,11 @@ function renderTempo() {
   ui.double.disabled = noModel || pinned;
   for (const button of [ui.pickupMinus, ui.pickupPlus, ui.earlier, ui.later, ui.startHere]) button.disabled = pinned;
   ui.toolbar.title = pinned ? 'Há compassos travados: tire os cadeados para mudar a música toda.' : '';
+  // Sem o que o modelo ouviu (tempos do acervo), não há dúvida a medir: o grupo sai.
+  ui.doubtsGroup.hidden = noModel;
+  ui.doubtsSep.hidden = noModel;
+  ui.doubtsText.textContent = doubts.length > 0 ? `${doubts.length} ${doubts.length === 1 ? 'compasso' : 'compassos'}` : 'nenhum';
   ui.repair.disabled = doubts.length === 0 || pinned;
-  ui.repair.textContent = doubts.length > 0 ? `Refazer os em dúvida (${doubts.length})` : 'Refazer os em dúvida';
   ui.undo.disabled = !history.canUndo;
   if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
   tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked, locks, selection: view.sel, waves: [playerWave(song())].filter(Boolean), key: `${doc.videoId}:${doc.current}` });

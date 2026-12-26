@@ -1583,6 +1583,11 @@ input:focus-visible,
   background: var(--edge);
 }
 
+.toolbar__group[hidden],
+.toolbar__sep[hidden] {
+  display: none;
+}
+
 .frozen {
   display: flex;
   flex-wrap: wrap;

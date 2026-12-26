@@ -227,6 +227,12 @@
                     <button id="start-here" class="sq" type="button" aria-label="O compasso 1 começa na agulha" title="Começa na agulha: o 1º compasso passa a começar onde está a agulha, sem mudar o andamento"><span data-icon="needle" data-size="16"></span></button>
                   </div>
                   <span class="toolbar__sep" aria-hidden="true"></span>
+                  <!-- Os compassos em dúvida (vermelhos) da música toda, refeitos a partir do que o modelo já ouviu (sem ouvir de novo) -->
+                  <div id="doubts-group" class="toolbar__group"><span class="toolbar__label">Em dúvida:</span>
+                    <strong id="doubts-text" class="num"></strong>
+                    <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo já ouviu (sem ouvir de novo)">Refazer</button>
+                  </div>
+                  <span id="doubts-sep" class="toolbar__sep" aria-hidden="true"></span>
                   <!-- Depois do cálculo, a fórmula mora aqui (antes, na linha do cálculo) -->
                   <div id="toolbar-meter" class="toolbar__group"><span class="toolbar__label">Fórmula</span></div>
                 </div>
@@ -260,7 +266,6 @@
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
               <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
               <div id="conclude-row" class="conclude">
-                <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo ouviu">Refazer os em dúvida</button>
                 <button id="undo" class="btn btn--small" type="button" title="Desfazer (Ctrl+Z)"><span data-icon="undo" data-size="16"></span>Desfazer</button>
                 <span class="conclude__note muted small">Fica neste computador. Só vai para o acervo quando você enviar.</span>
                 <button id="conclude" class="btn btn--primary" type="button" title="Trava o tempo e guarda neste computador. Nada vai para o acervo ainda.">Concluir o tempo</button>
