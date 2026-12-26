@@ -6,16 +6,15 @@
 // roda de lado). Aqui fica a edição por cima:
 //
 // Clique seleciona um compasso (Shift+clique ou arrastar estende; de novo no único selecionado, tira
-// a seleção). A seleção tem o contorno da extensão (RangeOutline), na cor da seleção, com uma alça em
-// cada ponta: puxar uma alça muda aquela ponta. Duplo clique (ou Enter) escreve o compasso (onEdit,
-// com o tempo da casa sob o ponteiro, para o cursor cair no acorde dele). Clique direito abre as ações dos compassos. Clique numa parte (a etiqueta
-// na faixa ou na visão geral) seleciona a parte; clique num compasso da visão geral rola a faixa até
-// ele.
+// a seleção). A seleção tem a cara da do Tempo: o fundo e a borda azuis em cada compasso. Duplo
+// clique (ou Enter) escreve o compasso (onEdit, com o tempo da casa sob o ponteiro, para o cursor cair
+// no acorde dele). Clique direito abre as ações dos compassos. Clique numa parte (a etiqueta na faixa
+// ou na visão geral) seleciona a parte; clique num compasso da visão geral rola a faixa até ele.
 
-import { handleEdge, LinearView, OverviewBrowse, OverviewSelect, OverviewView, RangeOutline } from '../vendor/chorobook.js';
+import { LinearView, OverviewBrowse, OverviewSelect, OverviewView } from '../vendor/chorobook.js';
 import { MeasureSelect } from './measureselect.js';
 
-/** O nome da marca da seleção nos compassos (LinearView.markRange). */
+/** A marca dos compassos selecionados. */
 const SELECTED = 'cby-m--sel';
 
 export class ChordStrip {
@@ -36,7 +35,6 @@ export class ChordStrip {
     this.strip = this.linear.strip;
     this.partRow = this.strip.parts;
     this.measureRow = this.strip.measures;
-    this.outline = new RangeOutline('cby-outline--sel', 3);
     new OverviewBrowse(this.linear, this.overview);
     // Visão geral: arrastar seleciona vários compassos (como no Tempo), Shift+clique estende, as
     // alças mudam as pontas; um clique leva a agulha ao compasso (como no Tempo) e a faixa até ele.
@@ -75,7 +73,6 @@ export class ChordStrip {
     this.picker = new MeasureSelect(this.measureRow, {
       indexOf,
       indexAt: (clientX) => this.strip.indexAtX(clientX),
-      edge: (event) => handleEdge(event.target),
       onSelect: (from, to) => this.callbacks.onSelect(from, to),
       onPick: (index) => {
         // Escolher um compasso volta a faixa para a agulha (depois de olhar outro trecho).
@@ -143,10 +140,12 @@ export class ChordStrip {
   select(selection) {
     this.selection = selection;
     this.picker.select(selection);
-    const box = this.linear.markRange(selection, SELECTED);
-    if (box) this.outline.show(this.measureRow, [box], false);
-    else this.outline.hide();
-    for (const bar of this.measureRow.querySelectorAll('.cby-m')) bar.setAttribute('aria-pressed', String(bar.classList.contains(SELECTED)));
+    for (const bar of this.measureRow.querySelectorAll('.cby-m[data-index]')) {
+      const index = Number(bar.dataset.index);
+      const on = selection !== null && index >= selection.from && index <= selection.to;
+      bar.classList.toggle(SELECTED, on);
+      bar.setAttribute('aria-pressed', String(on));
+    }
     this.overview.setRange(selection, false);
   }
 

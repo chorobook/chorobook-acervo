@@ -2273,14 +2273,13 @@ input:focus-visible,
   box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
 }
 
-/* A seleção: o contorno da extensão (RangeOutline) com as alças, na cor da seleção do editor (o
-   branco fica para o loop) */
-#chord-strip .cby-m--sel:not(.cby-m--current) {
-  background: color-mix(in srgb, var(--info) 16%, var(--raised));
+/* A seleção: a mesma dos compassos do Tempo (.cell--sel), o fundo e a borda azuis */
+#chord-strip .cby-m--sel {
+  box-shadow: inset 0 0 0 2px var(--info);
 }
 
-#chord-strip .cby-outline--sel {
-  --cby-range: var(--info);
+#chord-strip .cby-m--sel:not(.cby-m--current) {
+  background: color-mix(in srgb, var(--info) 22%, var(--raised));
 }
 
 /* O campo de escrever o compasso (measurefield.js), sobre a célula, na linear e na grade */
@@ -3537,14 +3536,14 @@ input:focus-visible,
   --cby-sheet-height: 560px;
 }
 
-/* Selecionado: contorno azul; o fundo só fora do compasso aceso (a agulha), que fica laranja */
+/* Selecionado: a mesma seleção dos compassos do Tempo (.cell--sel); o fundo só fora do compasso
+   aceso (a agulha), que fica laranja */
 .creading .cby-cell--sel {
-  outline: 2px solid var(--info);
-  outline-offset: -2px;
+  box-shadow: inset 0 0 0 2px var(--info);
 }
 
 .creading .cby-cell--sel:not(.cby-cell--current) {
-  background: color-mix(in srgb, var(--info) 18%, transparent);
+  background: color-mix(in srgb, var(--info) 22%, var(--raised));
 }
 
 /* A grade de editar: as células com a cara das da linear (o cartão, a borda na cor da parte) e a
@@ -3562,6 +3561,10 @@ input:focus-visible,
 .cgrid .cby-cell {
   border: 1px solid var(--cby-part, var(--edge));
   border-radius: 4px;
+}
+
+/* O compasso da agulha fica com o laranja da leitura, e o selecionado com o azul */
+.cgrid .cby-cell:not(.cby-cell--current, .cby-cell--sel) {
   background: var(--raised);
 }
 
@@ -3569,7 +3572,3 @@ input:focus-visible,
   filter: brightness(1.15);
 }
 
-.cgrid .cby-cell--sel:not(.cby-cell--current) {
-  border-color: var(--info);
-  background: color-mix(in srgb, var(--info) 16%, var(--raised));
-}

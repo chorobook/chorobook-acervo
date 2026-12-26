@@ -56,14 +56,6 @@ test('seleção de compassos: clique direito fora da seleção escolhe e abre o 
   assert.equal(calls.menu, 2);
 });
 
-test('seleção de compassos: uma alça arrasta aquela ponta a partir da outra', () => {
-  const { row, picker, calls } = make({ edge: (event) => event.edge ?? null });
-  picker.select({ from: 2, to: 5 });
-  row.fire('pointerdown', { edge: 'to' });
-  row.fire('pointermove', { clientX: 85 });
-  assert.deepEqual(calls.selected.at(-1), [2, 8]);
-});
-
 test('teclas da seleção: cada etapa com as ações dela, e as que faltam não valem', () => {
   const done = [];
   const key = (k, extra = {}) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault() {}, ...extra });
