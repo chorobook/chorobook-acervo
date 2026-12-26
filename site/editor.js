@@ -409,7 +409,7 @@ const chordStrip = new ChordStrip(byId('chord-strip'), {
   onEdit: (measure, beat) => startEditing(measure, beat, 'played'),
   onMenu: (x, y) => cifraMenu(x, y),
   onPartMenu: (start, x, y) => partMenu(start, x, y),
-  onSeek: (time) => player.seek(time),
+  onSeek: (measure) => seekMeasure(measure),
   editable: () => cview.view.mode === 'edit',
 });
 const menu = new ContextMenu();
@@ -2524,14 +2524,21 @@ function selectionRows() {
   ];
 }
 
+/**
+ * As visões das Cifras que seguem a agulha: a linear (sempre: a visão geral dela fica à vista) e a
+ * grade à vista (a de editar ou, na Leitura, a forma escrita). Todas com follow(offset, playing).
+ */
+function cifraViews() {
+  if (!cview.view.grid) return [chordStrip];
+  return [chordStrip, cview.view.mode === 'reading' ? reading : measureGrid];
+}
+
 /** A cada quadro: agulha da faixa e os acordes de agora e do próximo. */
 function followCifra(time, playing, grid) {
   const { cifra } = song();
   const position = positionInGrid(time, grid);
-  const at = position && position.measure >= 0 ? position.measure : null;
-  const offset = at === null ? null : position.offset;
-  if (cview.view.grid) (cview.view.mode === 'reading' ? reading : measureGrid).follow(offset, playing);
-  chordStrip.follow(position && position.measure >= 0 ? position.offset : null, playing);
+  const offset = position && position.measure >= 0 ? position.offset : null;
+  for (const view of cifraViews()) view.follow(offset, playing);
   // O tempo contínuo dentro do compasso (os acordes podem cair no contratempo).
   const beat = position && position.measure >= 0 ? (position.offset - position.measure) * cview.beatsOf[position.measure] : 0;
   const { now } = position ? chordsAround(cifra, position.measure, beat) : { now: null };
