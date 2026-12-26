@@ -1853,12 +1853,12 @@ input:focus-visible,
 
 /* Barra dos compassos selecionados */
 /* O painel da seleção, o mesmo nas duas etapas: a barra do Tempo e o teclado das Cifras (que só
-   aparece com compassos selecionados), com a borda e o fundo azuis da seleção */
+   aparece com compassos selecionados), com a borda azul da seleção (o fundo fica o de sempre) */
 .selbar,
 .chordpad {
   border: 1px solid var(--info);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--info) 8%, var(--inset));
+  background: var(--inset);
 }
 
 .selbar {
