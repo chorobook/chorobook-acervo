@@ -143,17 +143,23 @@
 
 .cby-row__label {
   flex: 0 0 56px;
-  padding-top: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: flex-start;
+  gap: 2px 4px;
+  min-width: 0;
+  padding: 6px 4px 0 0;
+  font-size: 12px;
   font-weight: 700;
-  color: var(--cby-part, #6f665a);
+  color: var(--cby-muted);
 }
 
-.cby-row[data-part='other'] .cby-row__label {
-  color: var(--cby-muted);
+/* A vez da parte ("2ª"), pequena ao lado da etiqueta */
+.cby-row__nth {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--cby-part, var(--cby-muted));
 }
 
 .cby-row__bars {
@@ -784,19 +790,30 @@
   min-width: 0;
 }
 
-/* A etiqueta de uma parte: a mesma na visão geral e na linha das partes da linear (sempre cheia).
-   Na visão geral, só a linha nas partes que vêm, cheia nas que já tocaram, e na que está tocando
-   enche da esquerda para a direita com a agulha (--cby-fill, de dom.ts/fillTag) */
+/* A etiqueta de uma parte: a mesma em todo lugar (a visão geral, a linear, a grade e, no acervo, o
+   player). Na linear e na grade, sempre cheia (--on); onde há o andamento (a visão geral, o player),
+   só a linha nas partes que vêm, cheia nas que já tocaram, e na que está tocando enche da esquerda
+   para a direita com a agulha (--cby-fill, de dom.ts/fillTag). Escolhida (--picked): o anel. */
 .cby-part-tag {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 22px;
+  height: 18px;
   padding: 0 7px;
   overflow: hidden;
   border: 1px solid var(--cby-part, var(--cby-muted));
   border-radius: 999px;
   background: transparent;
   color: var(--cby-part, var(--cby-muted));
-  font: 700 11px/1.5 Roboto, Arial, sans-serif;
-  text-overflow: clip;
+  font: 700 11px/16px Roboto, Arial, sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cby-part-tag--picked {
+  box-shadow: 0 0 0 2px var(--cby-ground), 0 0 0 4px var(--cby-text);
 }
 
 .cby-part-tag--on,
@@ -818,6 +835,7 @@
 }
 
 .cby-ov__label--none {
+  height: 18px;
   visibility: hidden;
 }
 
@@ -1105,7 +1123,6 @@
   position: absolute;
   bottom: 0;
   z-index: 2;
-  line-height: 15px;
 }
 
 /* O desenho do acorde na linear (linear.ts): numa casa estreita, encolhe para caber (a altura vem

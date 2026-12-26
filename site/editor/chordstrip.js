@@ -157,7 +157,10 @@ export class ChordStrip {
 
   /** Marca a parte selecionada (pelo compasso onde começa), sem redesenhar. */
   selectPart(start) {
-    for (const tag of this.partRow.querySelectorAll('.cby-lin__tag')) tag.classList.toggle('cby-lin__tag--picked', Number(tag.dataset.start) === start);
+    // O mesmo anel na linear e na visão geral (cby-part-tag--picked, como na grade).
+    for (const tag of [...this.partRow.querySelectorAll('.cby-lin__tag'), ...this.overview.element.querySelectorAll('.cby-ov__label[data-start]')]) {
+      tag.classList.toggle('cby-part-tag--picked', Number(tag.dataset.start) === start);
+    }
     // Escolhida agora (na visão geral, por exemplo): a faixa rola até o começo dela.
     if (start !== null && start !== this.pickedPart) this.linear.scrollToMeasure(start);
     this.pickedPart = start;

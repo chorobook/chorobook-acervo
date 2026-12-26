@@ -186,9 +186,9 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await expect(page.locator('#c-sel-title')).toHaveText('Compasso 13');
   await expect(page.locator('.cmenu')).toBeVisible();
   await page.keyboard.press('Escape');
-  await page.locator('#c-grid .cby-row__label', { hasText: /^B$/ }).click();
+  await page.locator('#c-grid .cby-row__label .cby-part-tag', { hasText: /^B$/ }).click();
   // Escolher a parte seleciona os compassos dela, e o teclado traz Remover a parte e o mover do começo.
-  await expect(page.locator('#c-grid .cby-row__label--picked')).toHaveText('B');
+  await expect(page.locator('#c-grid .cby-part-tag--picked')).toHaveText('B');
   await expect(page.locator('#c-sel-title')).toHaveText('Compassos 11 a 15');
   await expect(page.locator('.chordpad__key', { hasText: 'Remover a parte' })).toBeEnabled();
   // Com tudo preenchido, só dá para mover levando as seguintes junto.

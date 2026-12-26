@@ -1194,7 +1194,7 @@ var ReadingSheet = class {
   barRow(line) {
     const row = el("div", "cby-row");
     row.dataset.part = partKey(line.part);
-    el("span", "cby-row__label", line.label, row).title = line.label;
+    rowLabel(line, row);
     const bars = el("div", "cby-row__bars", void 0, row);
     for (const bar of line.bars) {
       const cell = barNode(bar);
@@ -1208,7 +1208,7 @@ var ReadingSheet = class {
     const ref = line.ref;
     const row = el("div", "cby-row cby-row--ref");
     row.dataset.part = partKey(line.part);
-    el("span", "cby-row__label", line.label, row);
+    rowLabel(line, row);
     const first = ref.bars[0];
     const until = ref.partial ? `, até o compasso ${ref.of.at(-1) + 1}` : "";
     const link = el("button", "cby-row__ref", `como o ${ref.label} acima${until} · compassos ${first + 1}–${ref.bars.at(-1) + 1}`, row);
@@ -1300,6 +1300,17 @@ function barNode(bar) {
   cell.title = bar.chords ? `${what}: ${bar.chords}` : what;
   cell.setAttribute("aria-label", `${cell.title}. Ir para este compasso.`);
   return cell;
+}
+function rowLabel(line, row) {
+  const box = el("span", "cby-row__label", void 0, row);
+  box.title = line.label;
+  if (line.part === null) {
+    box.textContent = line.label;
+    return;
+  }
+  el("span", "cby-part-tag cby-part-tag--on", line.part, box);
+  const nth = line.label.slice(line.part.length).trim().replace(/^\((.*)\)$/, "$1");
+  if (nth) el("span", "cby-row__nth", nth, box);
 }
 
 // src/chart/follow.ts
@@ -8018,6 +8029,7 @@ export {
   encodeWave,
   exportFileName,
   exportedContent,
+  fillTag,
   fitMeter,
   fitRange,
   foldRepeat,
@@ -8044,6 +8056,7 @@ export {
   parseChart,
   parseForm,
   parseSong,
+  partKey,
   partLoop,
   partSpans,
   partsFromSong,

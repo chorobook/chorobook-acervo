@@ -2063,28 +2063,9 @@ input:focus-visible,
 
 .p-tag {
   position: absolute;
-  top: 2px;
-  min-width: 26px;
-  height: 20px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--part);
-  color: var(--ground);
-  font-size: 11px;
-  font-weight: 700;
-  opacity: 0.55;
+  top: 3px;
+  cursor: pointer;
   transform: translateX(-50%);
-}
-
-.p-tag:hover,
-.p-tag:focus-visible,
-.p-tag--now {
-  opacity: 1;
-}
-
-.p-tag--now {
-  box-shadow: 0 0 0 2px var(--text);
 }
 
 .p-clock {
@@ -2295,16 +2276,6 @@ input:focus-visible,
   width: 220px;
 }
 
-/* As cores das partes: cada lugar usa --part como quiser (faixa, etiquetas, player, marcar). */
-.part-A { --part: #e0a458; }
-.part-B { --part: #6fb3d2; }
-.part-C { --part: #9ccf7a; }
-.part-D { --part: #c9a0e8; }
-.part-E { --part: #e57a6e; }
-.part-Intro { --part: #bfae8a; }
-.part-Coda { --part: #d98fb0; }
-.part-other { --part: #d9cfc0; }
-
 /* Faixa das cifras: o desenho vem do vendor (reading.css), o mesmo da extensão, com a visão geral em
    cima; aqui, a edição. Parado, dá para rolar à mão. */
 #chord-strip {
@@ -2318,13 +2289,9 @@ input:focus-visible,
   background: transparent;
 }
 
-/* A parte selecionada: a etiqueta com um anel */
+/* A etiqueta da parte se clica (escolhe a parte; o anel é o cby-part-tag--picked do vendor) */
 #chord-strip .cby-lin__tag {
   cursor: pointer;
-}
-
-#chord-strip .cby-lin__tag--picked {
-  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
 }
 
 /* O campo de escrever o compasso (measurefield.js), sobre a célula, na linear e na grade */
@@ -3690,15 +3657,8 @@ input:focus-visible,
   user-select: none;
 }
 
-/* O rótulo da parte na grade faz o que a etiqueta da linear faz: escolhe a parte (anel) */
-.cgrid .cby-row__label:not(:empty) {
+/* A etiqueta da parte na grade faz o que a da linear faz: escolhe a parte (o mesmo anel) */
+.cgrid .cby-row__label .cby-part-tag {
   cursor: pointer;
-}
-
-.cgrid .cby-row__label--picked {
-  align-self: flex-start;
-  border-radius: 999px;
-  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--text);
-  text-align: center;
 }
 

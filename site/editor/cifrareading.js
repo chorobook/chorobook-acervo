@@ -49,8 +49,9 @@ export class CifraReading {
       });
       // O rótulo da parte (só na primeira linha dela): o compasso onde a parte começa.
       const partAt = (event) => {
+        // Só a linha de uma parte tem a etiqueta (as de fórmula ou "—" têm só o texto).
         const label = event.target.closest('.cby-row__label');
-        if (!label?.textContent.trim() || !editable()) return null;
+        if (!label?.querySelector('.cby-part-tag') || !editable()) return null;
         return measureOf(label.closest('.cby-row')?.querySelector(CELLS));
       };
       host.addEventListener('click', (event) => {
@@ -104,8 +105,8 @@ export class CifraReading {
     markSelection([...this.host.querySelectorAll(CELLS)], (cell) => on.has(this.playsOf(cell)[0]));
     for (const row of this.host.querySelectorAll('.cby-row')) {
       const first = row.querySelector(CELLS);
-      const label = row.querySelector('.cby-row__label');
-      label?.classList.toggle('cby-row__label--picked', this.part !== null && this.part !== undefined && !!first && label.textContent.trim() !== '' && this.playsOf(first)[0] === this.part);
+      const tag = row.querySelector('.cby-row__label .cby-part-tag');
+      tag?.classList.toggle('cby-part-tag--picked', this.part !== null && this.part !== undefined && !!first && this.playsOf(first)[0] === this.part);
     }
   }
 

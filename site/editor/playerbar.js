@@ -10,8 +10,7 @@
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
-import { partClass } from './partcolor.js';
-import { clockText, TimeRuler } from '../vendor/chorobook.js';
+import { clockText, fillTag, partKey, TimeRuler } from '../vendor/chorobook.js';
 
 export const SPEEDS = [0.5, 0.75, 1];
 /** Quanto as setas andam na régua (segundos). */
@@ -174,7 +173,6 @@ export class PlayerBar {
     ui.speed.classList.toggle('p-speed--changed', rate !== 1);
     for (const { rate: value, button } of this.speedButtons) button.setAttribute('aria-pressed', String(value === rate));
     this.parts = parts;
-    this.partNow = null;
     this.ruler.render({
       span,
       parts: this.parts.map(({ label, from, to }) => ({ label, from, to })),
@@ -218,7 +216,10 @@ export class PlayerBar {
     const width = this.span.to - this.span.from;
     const tag = document.createElement('button');
     tag.type = 'button';
-    tag.className = `p-tag ${partClass(label)}`;
+    // A etiqueta da parte, a mesma da visão geral (vendor): só a linha nas que vêm, cheia nas que já
+    // tocaram, e a de agora enche com a agulha (follow).
+    tag.className = 'cby-part-tag p-tag';
+    tag.dataset.part = partKey(label);
     tag.style.left = `${width > 0 ? ((from + to) / 2 - this.span.from) / width * 100 : 0}%`;
     tag.textContent = label;
     tag.title = `Ir para ${name} (${formatClock(from)})`;
@@ -231,12 +232,10 @@ export class PlayerBar {
     const { ui } = this;
     this.time = time;
     this.ruler.follow(time, badge);
-    const now = this.parts?.findIndex((p) => p.from <= time && time < p.to) ?? -1;
-    if (now !== this.partNow) {
-      ui.tags.children[this.partNow]?.classList.remove('p-tag--now');
-      if (now >= 0) ui.tags.children[now]?.classList.add('p-tag--now');
-      this.partNow = now;
-    }
+    (this.parts ?? []).forEach(({ from, to }, k) => {
+      const tag = ui.tags.children[k];
+      if (tag) fillTag(tag, to > from ? Math.min(1, Math.max(0, (time - from) / (to - from))) : 0);
+    });
     ui.track.setAttribute('aria-valuenow', String(Math.round(time)));
     ui.track.setAttribute('aria-valuetext', formatClock(time));
     ui.where.textContent = where;
