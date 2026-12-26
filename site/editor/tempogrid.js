@@ -18,7 +18,8 @@
 import { OverviewSelect, OverviewView, TimeRuler } from '../vendor/chorobook.js';
 import { aiChip, icon } from './icons.js';
 import { Stepper } from './stepper.js';
-import { inSelection, markSelection, MeasureSelect } from './measureselect.js';
+import { inSelection, markSelection } from './measureselect.js';
+import { MeasureGestures } from './measuregestures.js';
 import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
@@ -221,31 +222,29 @@ export class TempoGrid {
     this.cells = node('div', 'tgrid__cells', root);
     // Ctrl+roda (zoom) e Shift+roda (de lado) valem também sobre as células, como na régua.
     this.ruler.zoom.attach(this.cells, (clientX) => this.timeAt(clientX));
-    // A seleção: os mesmos gestos da faixa das Cifras (measureselect.js).
-    const cellIndex = (event) => {
-      const index = Number(event.target.closest('.cell')?.dataset.index);
-      return Number.isInteger(index) ? index : null;
-    };
-    this.picker = new MeasureSelect(this.cells, {
-      indexOf: cellIndex,
-      indexAt: (event) => this.measureAt(event.clientX),
+    // Os gestos: os mesmos da linear e da grade das Cifras (measuregestures.js). O duplo clique no
+    // andamento (♩ 112) abre o campo; o ponteiro fica preso na faixa ao clicar: o compasso sai da
+    // posição, não do alvo. O Enter fica com as teclas da seleção (selectionkeys.js).
+    this.gestures = new MeasureGestures(this.cells, {
+      measureOf: (target) => {
+        const index = Number(target?.closest?.('.cell')?.dataset.index);
+        return Number.isInteger(index) ? index : null;
+      },
+      measureAt: (event) => this.measureAt(event.clientX),
       count: () => this.measures.length,
       onSelect: (from, to) => this.onSelect(from, to),
-      onPick: (index) => {
+      onSeek: (index) => {
         const measure = this.measures.find((m) => m.index === index);
         if (measure) this.onSeek(measure.start);
       },
       onMenu: (x, y) => this.onMenu(x, y),
+      onEdit: (index, event) => {
+        if (event && this.onTempoText(index, event)) this.startEdit(index);
+      },
+      enter: false,
+      ignore: '.cell-edit, .cell-add',
     });
-    // Clique duplo no andamento (♩ 112) abre o campo. O ponteiro fica preso na faixa ao clicar: o
-    // compasso e o número saem da posição, não do alvo.
-    this.cells.addEventListener('dblclick', (event) => {
-      if (event.target.closest('.cell-edit, .cell-add')) return;
-      const index = this.measureAt(event.clientX);
-      if (index === null || !this.onTempoText(index, event)) return;
-      this.picker.reclick.cancel();
-      this.startEdit(index);
-    });
+    this.picker = this.gestures.picker;
   }
 
   // --- a borda puxada na régua

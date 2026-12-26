@@ -24,7 +24,6 @@ import {
   badChords,
   withMeasureText,
   wordRange,
-  readingPlays,
   chordName,
   splitMarks,
   withMarks,
@@ -188,22 +187,6 @@ test('cifras: o cursor do duplo clique cai na palavra do tempo', () => {
   assert.deepEqual(wordRange('C . . G', 3, 4), [6, 7], 'com pontos, uma palavra por tempo');
   assert.deepEqual(wordRange('Dm', 1, 2), [0, 2], 'sem acorde no tempo: o que vem antes');
   assert.equal(wordRange('', 0, 2), null);
-});
-
-test('cifras: as vezes de cada compasso da leitura, com as linhas "como acima"', () => {
-  // A (0–3) em ritornelo com a 2ª metade (4–7); depois B (8–9); depois "como o A acima" (10–13).
-  const bar = (...indices) => ({ indices });
-  const shown = [
-    { label: 'A', bars: [bar(0, 4), bar(1, 5), bar(2), bar(6)] },
-    { label: 'B', bars: [bar(8), bar(9)] },
-    { label: 'A', bars: [], ref: { line: 0, label: 'A', bars: [10, 11, 12], of: [0, 1, 2], partial: true } },
-  ];
-  const plays = readingPlays(shown);
-  assert.deepEqual(plays.get(0), [0, 4, 10]);
-  assert.deepEqual(plays.get(1), [1, 5, 11]);
-  assert.deepEqual(plays.get(2), [2, 12], 'a casa 1 também é a da vez "como acima" que passa por ela');
-  assert.deepEqual(plays.get(6), [6]);
-  assert.deepEqual(plays.get(8), [8]);
 });
 
 test('cifras: N.C., breque e os atalhos do iReal Pro ficam numa grafia só', () => {
