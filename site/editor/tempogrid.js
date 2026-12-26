@@ -1,9 +1,10 @@
 // A grade de tempo (painel 1, Tempo), sobre a régua comum (TimeRuler, da extensão) e com uma linha
 // compacta de compassos embaixo, na mesma escala (protótipo em docs/prototipos/regua-de-tempo, no
 // repositório da extensão).
-//   - Na régua: a onda, as batidas que o modelo ouviu (o olho mostra e esconde), as bordas dos
-//     compassos na cor da situação de cada um, a seleção projetada e o loop só como linha fina.
-//     Puxar uma borda estica o compasso de antes e empurra os seguintes; com Alt, aperta o vizinho
+//   - Na régua: a onda, as batidas que o modelo ouviu (o botão liga e desliga), as bordas dos
+//     compassos na cor da situação de cada um e o loop. A seleção fica só nas células (azuis).
+//     Puxar uma borda move só aquele ponto (um vizinho aperta, o outro alarga); com Alt, estica o
+//     compasso de antes e empurra os seguintes; a primeira e a última borda sempre esticam
 //     (stretch.js); a lupa aparece, o Ctrl desacelera e a borda gruda nas batidas ouvidas (Shift
 //     solta); Esc desiste. Um clique leva a agulha; Ctrl+roda dá zoom, Shift+roda anda de lado.
 //   - Nos compassos: clique seleciona (e põe a agulha), Shift+clique ou arrastar estende; clique duplo
@@ -44,7 +45,8 @@ export const NOT_HEARD = 'Sem batidas ouvidas: estes tempos vieram do acervo. Ca
 
 /**
  * A borda `index` da régua como o editor conta (`pullBorder`): a do compasso 1 estica ele para trás
- * (o fim fica); as outras esticam o compasso de antes para frente (com Alt, apertam a divisa).
+ * (o fim fica); nas outras, só a divisa anda (com Alt, o compasso de antes estica para frente e
+ * empurra os seguintes).
  */
 export function pullOf(index) {
   return index === 0 ? { measure: 0, side: 'start', border: 0 } : { measure: index - 1, side: 'end', border: index };
@@ -349,7 +351,7 @@ export class TempoGrid {
     return (real.findLast((m) => m.start <= time) ?? real[0]).index;
   }
 
-  /** Marca a seleção nos compassos já desenhados e na régua. */
+  /** Marca a seleção nos compassos já desenhados (só nas células). */
   select(selection) {
     this.selection = selection;
     if (!selection) this.anchor = null;
@@ -360,7 +362,6 @@ export class TempoGrid {
       cell.classList.toggle('cell--sel', chosen);
       cell.setAttribute('aria-pressed', String(chosen));
     }
-    if (this.data) this.drawRuler(this.pulling ? this.shown : this.measures);
   }
 
   // --- escala
@@ -447,9 +448,6 @@ export class TempoGrid {
   /** A régua com as bordas de `measures` (as de agora, ou as da prévia de uma borda puxada). */
   drawRuler(measures) {
     const { statuses, pulses, showBeats, locked, waves } = this.data;
-    const sel = this.selection;
-    const first = sel && measures.find((m) => m.index === sel.from);
-    const last = sel && measures.find((m) => m.index === sel.to);
     this.ruler.render({
       span: this.span,
       parts: [],
@@ -460,7 +458,6 @@ export class TempoGrid {
       borders: {
         borders: bordersOf(measures, statuses),
         pulses: showBeats ? pulses : [],
-        selection: first && last ? { from: first.start, to: last.end } : null,
         editable: !locked && this.editing === null,
       },
     });

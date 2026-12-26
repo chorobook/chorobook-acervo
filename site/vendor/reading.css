@@ -1623,15 +1623,6 @@
 }
 
 /* A seleção de compassos projetada na régua (só mostra) */
-.cby-ruler__sel {
-  position: absolute;
-  top: 17px;
-  bottom: 0;
-  border-top: 3px solid var(--cby-info, #7fb3d5);
-  background: color-mix(in srgb, var(--cby-info, #7fb3d5) 16%, transparent);
-  pointer-events: none;
-}
-
 /* O andamento que vai ficar, junto da borda puxada */
 .cby-ruler__border-tip {
   position: absolute;

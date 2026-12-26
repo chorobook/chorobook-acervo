@@ -2018,8 +2018,12 @@ function applyBpm(text, target) {
 function pullBorder({ measure, side, border, time, squeeze, done }) {
   const { timing, locks } = song();
   if (!timing || tempoDone()) return null;
-  const before = measuresOf(timing).find((m) => m.index === measure);
+  const all = measuresOf(timing);
+  const before = all.find((m) => m.index === measure);
   if (!before) return null;
+  // A primeira e a última borda não têm os dois vizinhos: sempre esticam.
+  const count = all.filter((m) => m.index >= 0).length;
+  squeeze = squeeze && border > 0 && border < count;
   const result = squeeze
     ? moveBorder(timing, border, time, locks)
     : stretchMeasure(timing, measure, side === 'end' ? time - before.start : before.end - time, side, locks);

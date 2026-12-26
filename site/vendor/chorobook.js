@@ -6958,13 +6958,11 @@ var RulerBorders = class {
   constructor(track, host, handlers) {
     this.host = host;
     this.handlers = handlers;
-    track.append(this.pulsesLayer, this.sel, this.layer, this.tip);
-    this.sel.hidden = true;
+    track.append(this.pulsesLayer, this.layer, this.tip);
     this.tip.hidden = true;
   }
   layer = el("div", "cby-ruler__borders");
   pulsesLayer = el("div", "cby-ruler__pulses");
-  sel = el("div", "cby-ruler__sel");
   tip = el("span", "cby-ruler__border-tip");
   view = null;
   pull = null;
@@ -6984,19 +6982,18 @@ var RulerBorders = class {
     this.view = view;
     for (const node2 of [this.layer, this.pulsesLayer]) node2.hidden = !view;
     if (!view) {
-      this.sel.hidden = true;
       this.tip.hidden = true;
       this.shown = "";
     }
   }
-  /** Redesenha o que mudou (a escala, as bordas, as batidas, a seleção). */
+  /** Redesenha o que mudou (a escala, as bordas, as batidas). */
   place() {
     const view = this.view;
     if (!view) return;
     const span = this.host.visible();
     const width = this.host.width();
-    const { borders, pulses, selection } = view;
-    const key = JSON.stringify([span, width, borders.map((b) => [b.time, b.tone, b.label]), pulses.length, pulses[0]?.time, selection, this.pull?.index ?? null]);
+    const { borders, pulses } = view;
+    const key = JSON.stringify([span, width, borders.map((b) => [b.time, b.tone, b.label]), pulses.length, pulses[0]?.time, this.pull?.index ?? null]);
     if (key === this.shown) return;
     this.shown = key;
     const length = span.to - span.from;
@@ -7022,13 +7019,6 @@ var RulerBorders = class {
       node2.style.left = `${this.host.percent(pulse.time)}%`;
       return node2;
     }));
-    const showSel = !!selection && selection.to > span.from && selection.from < span.to;
-    this.sel.hidden = !showSel;
-    if (showSel) {
-      const a = this.host.percent(selection.from);
-      this.sel.style.left = `${a}%`;
-      this.sel.style.width = `${this.host.percent(selection.to) - a}%`;
-    }
   }
   /** As bordas em px na régua, para achar a que o ponteiro pega. */
   borderAt(clientX, box) {
@@ -7086,13 +7076,13 @@ var RulerBorders = class {
       const span = this.host.visible();
       time = snapTime(time, view.pulses, SNAP_PX2 / (this.host.width() || 1) * (span.to - span.from));
     }
-    this.handlers.onBorder?.({ index: pull.index, time, squeeze: event.altKey, done: true });
+    this.handlers.onBorder?.({ index: pull.index, time, squeeze: !event.altKey, done: true });
     this.place();
     return true;
   }
   send(event, time, done) {
     const pull = this.pull;
-    const answer = this.handlers.onBorder?.({ index: pull.index, time, squeeze: event.altKey, done }) ?? null;
+    const answer = this.handlers.onBorder?.({ index: pull.index, time, squeeze: !event.altKey, done }) ?? null;
     this.shown = "";
     this.place();
     const text2 = answer?.error ?? answer?.tip ?? "";
