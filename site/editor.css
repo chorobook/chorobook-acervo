@@ -1852,14 +1852,20 @@ input:focus-visible,
 }
 
 /* Barra dos compassos selecionados */
+/* O painel da seleção, o mesmo nas duas etapas: a barra do Tempo e o teclado das Cifras (que só
+   aparece com compassos selecionados), com a borda e o fundo azuis da seleção */
+.selbar,
+.chordpad {
+  border: 1px solid var(--info);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--info) 8%, var(--inset));
+}
+
 .selbar {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px;
-  border: 1px solid var(--info);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--info) 8%, var(--inset));
   font-size: 13px;
 }
 
@@ -3502,9 +3508,6 @@ input:focus-visible,
   align-items: center;
   margin: 8px 0;
   padding: 10px;
-  border: 1px solid var(--edge);
-  border-radius: 10px;
-  background: var(--inset);
 }
 
 /* O cabeçalho da seleção: o que está selecionado e as ações dele */
@@ -3523,7 +3526,7 @@ input:focus-visible,
   gap: 8px;
   align-items: center;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid rgb(245 239 230 / 0.14);
 }
 
 .chordpad__head {
