@@ -25,14 +25,16 @@ const NC = /^(n\.?\s?c\.?|pausa)$/i;
 const BRK = /^(breque|brk|𝄽)$/i;
 const ROOT = '([A-G][#b♯♭]?)';
 /**
- * O nome padronizado de uma palavra escrita: N.C. (de nc, NC, pausa), breque (de brk) e os atalhos do
- * iReal Pro logo depois da nota: - é menor (D-7 → Dm7), o é diminuto (Bo → B°), h ou ø é
- * meio-diminuto (Eh → Em7(b5)) e ^ é maior com sétima (C^ → C7M).
+ * O nome padronizado de uma palavra escrita: N.C. (de nc, NC, pausa), breque (de brk), a nota em
+ * maiúscula, também a do baixo (dm → Dm, bb7 → Bb7, a7/c# → A7/C#) e os atalhos do iReal Pro logo depois da nota: - é menor
+ * (D-7 → Dm7), o é diminuto (Bo → B°), h ou ø é meio-diminuto (Eh → Em7(b5)) e ^ é maior com
+ * sétima (C^ → C7M).
  */
 export function chordName(token) {
   if (NC.test(token)) return NO_CHORD;
   if (BRK.test(token)) return BREQUE;
   return token
+    .replace(/^[a-g]|\/[a-g]/g, (note) => note.toUpperCase())
     .replace(new RegExp(`^${ROOT}-`), '$1m')
     .replace(new RegExp(`^${ROOT}o`), '$1°')
     .replace(new RegExp(`^${ROOT}[hø]7?`), '$1m7(b5)')

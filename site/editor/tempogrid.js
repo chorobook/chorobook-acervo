@@ -18,7 +18,7 @@
 import { OverviewSelect, OverviewView, TimeRuler } from '../vendor/chorobook.js';
 import { aiChip, icon } from './icons.js';
 import { Stepper } from './stepper.js';
-import { inSelection, markSelected, MeasureSelect } from './measureselect.js';
+import { inSelection, markSelection, MeasureSelect } from './measureselect.js';
 import { formatClock } from './clock.js';
 
 /** Margem antes do primeiro e depois do último compasso (segundos). */
@@ -349,7 +349,7 @@ export class TempoGrid {
     this.selection = selection;
     this.picker.select(selection);
     this.overview.setRange(selection, false);
-    for (const cell of this.cells.querySelectorAll('.cell')) markSelected(cell, inSelection(selection, Number(cell.dataset.index)));
+    markSelection([...this.cells.querySelectorAll('.cell')], (cell) => inSelection(selection, Number(cell.dataset.index)));
   }
 
   // --- escala
@@ -467,11 +467,11 @@ export class TempoGrid {
     return add;
   }
 
-  /** Põe `element` de `from` a `to` (s) na linha dos compassos, com 1 px de vão. */
+  /** Põe `element` de `from` a `to` (s) na linha dos compassos (a linha leve da célula separa um do outro). */
   place(element, from, to) {
     const left = this.percent(from);
-    element.style.left = `calc(${left}% + 1px)`;
-    element.style.width = `calc(${this.percent(to) - left}% - 2px)`;
+    element.style.left = `${left}%`;
+    element.style.width = `${this.percent(to) - left}%`;
   }
 
   /** A linha dos compassos à vista (os de fora da janela não entram na página). */
@@ -511,9 +511,9 @@ export class TempoGrid {
       const meter = measure.meter ? `, ${measure.index === firstMeter ? 'em' : 'passa a'} ${measure.meter}` : '';
       cell.title = `Compasso ${measure.index + 1} · ${tempo} · ${STATUS_TEXT[status]}${pinned ? ' · travado' : ''}`;
       cell.setAttribute('aria-label', `Compasso ${measure.index + 1}${meter}, ${tempo}, ${STATUS_TEXT[status]}${pinned ? ', travado' : ''}`);
-      markSelected(cell, inSelection(this.selection, measure.index));
       cells.push(cell);
     }
+    markSelection(cells, (cell) => inSelection(this.selection, Number(cell.dataset.index)));
     if (!locked) {
       const { start, end } = edgeAdds(measures);
       if (start) cells.push(this.addCell(start.from, start.seconds, true));

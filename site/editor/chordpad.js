@@ -47,12 +47,6 @@ export class ChordPad {
     if (help) this.root.append(help);
     // Nada no teclado tira o foco do campo (nem abrir a ajuda): o campo fecharia.
     this.root.addEventListener('mousedown', (event) => event.preventDefault());
-    // A nota no começo de um acorde sai maiúscula (c d e… escrevem C D E…): o b minúsculo depois dela é o bemol.
-    this.onKey = (event) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || !/^[a-g]$/.test(event.key) || !this.atWordStart()) return;
-      event.preventDefault();
-      this.type(event.key.toUpperCase());
-    };
     this.onBlur = () => this.detach();
   }
 
@@ -88,13 +82,11 @@ export class ChordPad {
     this.input = input;
     anchor.after(this.root);
     this.root.hidden = false;
-    input.addEventListener('keydown', this.onKey);
     input.addEventListener('blur', this.onBlur);
   }
 
   detach() {
     if (!this.input) return;
-    this.input.removeEventListener('keydown', this.onKey);
     this.input.removeEventListener('blur', this.onBlur);
     this.input = null;
     this.root.hidden = true;

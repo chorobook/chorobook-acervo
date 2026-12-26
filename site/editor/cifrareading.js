@@ -8,7 +8,7 @@
 
 import { compactLines, ReadingSheet } from '../vendor/chorobook.js';
 import { readingPlays } from './cifras.js';
-import { markSelected, MeasureSelect } from './measureselect.js';
+import { markSelection, MeasureSelect } from './measureselect.js';
 
 const CELLS = '.cby-cell[data-measures]';
 
@@ -111,7 +111,7 @@ export class CifraReading {
 
   paint() {
     const on = new Set(this.selected ?? []);
-    for (const cell of this.host.querySelectorAll(CELLS)) markSelected(cell, on.has(this.playsOf(cell)[0]));
+    markSelection([...this.host.querySelectorAll(CELLS)], (cell) => on.has(this.playsOf(cell)[0]));
     for (const row of this.host.querySelectorAll('.cby-row')) {
       const first = row.querySelector(CELLS);
       const label = row.querySelector('.cby-row__label');

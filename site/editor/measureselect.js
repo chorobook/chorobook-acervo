@@ -3,8 +3,8 @@
 // direito num compasso de fora escolhe ele e abre o menu; Enter pelo teclado (um click sem ponteiro)
 // escolhe o compasso em foco.
 //
-// Os gestos e a marca: quem usa desenha a seleção com markSelected (a mesma cara em todo o editor: as
-// células do Tempo, a linear e a grade das Cifras) e decide o que escolher um compasso faz (levar a
+// Os gestos e a marca: quem usa desenha a seleção com markSelection (a mesma cara em todo o editor: as
+// células do Tempo, a linear e a grade das Cifras; um retângulo em volta de cada trecho seguido) e decide o que escolher um compasso faz (levar a
 // agulha, rolar a faixa). As teclas das ações ficam em selectionkeys.js.
 
 import { Reclick } from './reclick.js';
@@ -12,10 +12,20 @@ import { Reclick } from './reclick.js';
 /** Se o compasso `index` está em `selection` ({ from, to } ou null). */
 export const inSelection = (selection, index) => selection !== null && index >= selection.from && index <= selection.to;
 
-/** Marca (ou desmarca) um compasso como selecionado: a classe msel do CSS e o aria-pressed. */
-export function markSelected(element, on) {
-  element.classList.toggle('msel', on);
-  if (element.tagName === 'BUTTON') element.setAttribute('aria-pressed', String(on));
+/**
+ * Marca os compassos selecionados entre `elements` (na ordem): a classe msel e o aria-pressed, e as
+ * pontas de cada trecho seguido na mesma linha (msel--start, msel--end), para o CSS desenhar um
+ * retângulo só em volta dele. Na grade, cada linha (o mesmo pai) fecha o seu retângulo.
+ */
+export function markSelection(elements, isOn) {
+  const on = elements.map(isOn);
+  const joined = (a, b) => on[a] && on[b] && elements[a].parentElement === elements[b].parentElement;
+  elements.forEach((element, k) => {
+    element.classList.toggle('msel', on[k]);
+    element.classList.toggle('msel--start', on[k] && !(k > 0 && joined(k - 1, k)));
+    element.classList.toggle('msel--end', on[k] && !(k < elements.length - 1 && joined(k, k + 1)));
+    if (element.tagName === 'BUTTON') element.setAttribute('aria-pressed', String(on[k]));
+  });
 }
 
 export class MeasureSelect {

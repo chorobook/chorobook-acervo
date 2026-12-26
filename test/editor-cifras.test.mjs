@@ -205,6 +205,8 @@ test('cifras: as vezes de cada compasso da leitura, com as linhas "como acima"',
 test('cifras: N.C., breque e os atalhos do iReal Pro ficam numa grafia só', () => {
   const names = ['nc', 'NC', 'pausa', 'N.C.', 'brk', 'Breque', 'D-7', 'Bo', 'Eh', 'Eh7', 'C^7', 'A7(b9)'].map(chordName);
   assert.deepEqual(names, ['N.C.', 'N.C.', 'N.C.', 'N.C.', 'breque', 'breque', 'Dm7', 'B°', 'Em7(b5)', 'Em7(b5)', 'C7M', 'A7(b9)']);
+  // A nota em minúscula vira maiúscula ao gravar (no campo fica como foi digitada: o b de brk não é nota).
+  assert.deepEqual(['dm', 'bb7', 'a7/c#', 'brk', 'Brk'].map(chordName), ['Dm', 'Bb7', 'A7/C#', 'breque', 'breque']);
   // "/" segura o tempo, como o ".": o breque só no tempo 2.
   assert.deepEqual(chordsFromText('/ brk', 2), [{ beat: 1, name: 'breque' }]);
   assert.deepEqual(chordsFromText('Dm nc', 2), [{ beat: 0, name: 'Dm' }, { beat: 1, name: 'N.C.' }]);

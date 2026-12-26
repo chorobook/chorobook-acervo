@@ -12,7 +12,7 @@
 // ou na visão geral) seleciona a parte; clique num compasso da visão geral rola a faixa até ele.
 
 import { LinearView, OverviewBrowse, OverviewSelect, OverviewView } from '../vendor/chorobook.js';
-import { inSelection, markSelected, MeasureSelect } from './measureselect.js';
+import { inSelection, markSelection, MeasureSelect } from './measureselect.js';
 
 export class ChordStrip {
   /**
@@ -137,7 +137,7 @@ export class ChordStrip {
   select(selection) {
     this.selection = selection;
     this.picker.select(selection);
-    for (const bar of this.measureRow.querySelectorAll('.cby-m[data-index]')) markSelected(bar, inSelection(selection, Number(bar.dataset.index)));
+    markSelection([...this.measureRow.querySelectorAll('.cby-m[data-index]')], (bar) => inSelection(selection, Number(bar.dataset.index)));
     this.overview.setRange(selection, false);
   }
 
