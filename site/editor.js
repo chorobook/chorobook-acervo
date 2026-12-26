@@ -39,6 +39,7 @@ import { markDevelopment } from './editor/devribbon.js';
 import { extStatus, STORE_URL } from './editor/extstatus.js';
 import { moveBorder, stretchMeasure } from './editor/stretch.js';
 import { History } from './editor/history.js';
+import { suggestRanges } from './editor/silence.js';
 import { Home } from './editor/home.js';
 import { icon, placeIcons } from './editor/icons.js';
 import { Importer } from './editor/importer.js';
@@ -122,6 +123,10 @@ const ui = {
   tabs: byId('song-tabs'),
   addSong: byId('add-song'),
   vtrackHint: byId('vtrack-hint'),
+  vwaveRow: byId('vwave-row'),
+  vwaveNote: byId('vwave-note'),
+  listenWave: byId('listen-wave'),
+  suggestSongs: byId('suggest-songs'),
   send: byId('send'),
   wide: byId('wide'),
   preview: byId('preview'),
@@ -304,6 +309,7 @@ const videoTrack = new VideoTrack(byId('video-track'), {
   onCreate: (range) => addSong(range),
   onSelect: (index) => selectSong(index),
   onSeek: (time) => player.seek(time),
+  onRename: (index, title) => updateSong({ title }, '', index),
 }, byId('vtrack-head'));
 const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onSeek: (time) => player.seek(time),
@@ -403,7 +409,7 @@ fetch(COMPOSERS_URL)
   .catch(() => {});
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
-  onStart: () => player.seek(span().from),
+  onStart: () => player.seek((song().range ?? span()).from),
   onLoop: toggleLoop,
   onLoopRange: (loop) => setLoop(loop),
   onSeek: (time) => player.seek(time),
@@ -512,6 +518,7 @@ function open(videoId, envio = null, { correct = false } = {}) {
     reviser: draft?.reviser ?? '',
     rangesDone: draft?.rangesDone ?? false,
     newComposers: draft?.newComposers ?? {},
+    videoWave: draft?.videoWave ?? null,
   };
   rview.tried = false;
   view.loop = null;
@@ -735,6 +742,19 @@ function change(next, message = '', index = doc.current) {
 function undo() {
   const previous = history.peek();
   if (!previous) return;
+  // Em Trechos: um trecho mudado (`song`, a música como era) ou as músicas sugeridas (`songs`).
+  if ('song' in previous || 'songs' in previous) {
+    if (rangesDone()) {
+      ui.result.textContent = 'Os trechos estão concluídos: reabra para desfazer.';
+      return;
+    }
+    history.undo();
+    if ('songs' in previous) doc = { ...doc, songs: previous.songs, current: previous.current };
+    else doc = { ...doc, current: previous.index };
+    if ('song' in previous) updateSong(previous.song, `Desfeito: ${nameOf(previous.index)} voltou ao trecho de antes.`);
+    else save('Desfeito: as músicas voltaram a ser as de antes.');
+    return;
+  }
   const target = doc.songs[previous.index];
   const isCifra = 'cifra' in previous;
   if (isCifra ? cifraDone(target) : tempoDone(target)) {
@@ -768,12 +788,11 @@ function selectSong(index) {
   save();
 }
 
-/** O trecho da música em edição, se couber entre as vizinhas. */
 /**
  * O trecho novo da música em edição. Numa música já calculada, os tempos (e as cifras, que vão sobre
- * eles) eram do trecho antigo: com confirmação, saem, e a música volta a ser calculada do zero.
+ * eles) eram do trecho antigo: saem, e a música volta a ser calculada do zero; Ctrl+Z traz de volta.
  */
-async function setRange(range) {
+function setRange(range) {
   if (rangesDone()) return renderSong();
   if (!fitsBetween(doc.songs, doc.current, range, videoDuration())) {
     ui.result.textContent = `O trecho precisa de pelo menos ${MIN_SONG_SECONDS} s e não pode entrar noutra música.`;
@@ -781,15 +800,12 @@ async function setRange(range) {
     return;
   }
   if (!song().timing) return updateSong({ range });
-  if (!(await ask.confirm('Mudar o trecho apaga os tempos e as cifras desta música; calcule de novo.', 'Mudar o trecho'))) {
-    renderSong();
-    return;
-  }
-  history.clear();
+  const { timing, model, cifra, locks, completed } = song();
+  history.push({ index: doc.current, song: { range: song().range, timing, model, cifra, locks, completed } });
   view.sel = null;
   view.selNote = '';
   resetCifraView();
-  updateSong({ range, timing: null, model: null, cifra: null, locks: [], completed: [] }, `Trecho de ${nameOf(doc.current)} mudado: calcule de novo.`);
+  updateSong({ range, timing: null, model: null, cifra: null, locks: [], completed: [] }, `Trecho de ${nameOf(doc.current)} mudado: os tempos e as cifras saíram, calcule de novo (Ctrl+Z desfaz).`);
   openCurrentStep();
 }
 
@@ -957,11 +973,12 @@ function renderSong() {
   const { range, timing } = current;
   videoTrack.render({
     duration: videoDuration(),
-    songs: doc.songs.map((item, i) => ({ range: item.range, label: nameOf(i) })),
+    songs: doc.songs.map((item, i) => ({ range: item.range, label: nameOf(i), title: item.title })),
     current: doc.current,
     locked: rangesDone(),
-    waves: doc.songs.map(waveOf).filter(Boolean),
+    waves: [videoWave(), ...doc.songs.map(waveOf)].filter(Boolean),
   });
+  renderVideoWave();
   ui.vtrackHint.textContent = rangesDone()
     ? 'Clique numa música para editá-la; clique fora delas para levar o vídeo até lá.'
     : 'Alças ajustam a música; arrastar no vazio marca outra; clique noutra para editá-la. Ctrl + roda: zoom.';
@@ -1165,6 +1182,17 @@ function waveOf(item) {
   return decodedWaves.get(encoded);
 }
 
+/** A onda do vídeo inteiro, ouvida antes de marcar as músicas (só no rascunho), ou null. */
+function videoWave() {
+  const encoded = doc.videoWave;
+  if (!encoded) return null;
+  if (!decodedWaves.has(encoded)) decodedWaves.set(encoded, decodeWave(encoded));
+  return decodedWaves.get(encoded);
+}
+
+/** A onda que o player mostra da música: a dela ou, sem ela, a do vídeo inteiro. */
+const playerWave = (item) => waveOf(item) ?? videoWave();
+
 /** As ondas que vão com o envio: a leve de cada música (site/editor/waves.js), ou null. */
 const sentWaves = () => doc.songs.map((item) => {
   const wave = waveOf(item);
@@ -1173,7 +1201,7 @@ const sentWaves = () => doc.songs.map((item) => {
 
 /** O loop que vale agora: o trecho marcado, se ainda cabe na escala do player. */
 function shownLoop() {
-  const { span: scale } = playerSpan({ trechos: inTrechos(), range: song().range, duration: player.duration });
+  const { span: scale } = playerSpan({ range: song().range, duration: player.duration });
   return view.loop && loopFits(view.loop, scale) ? view.loop : null;
 }
 
@@ -1206,11 +1234,10 @@ function toggleMute() {
 function renderPlayer() {
   const trechos = inTrechos();
   const { range, timing } = song();
-  const { span: scale, dim } = playerSpan({ trechos, range, duration: player.duration });
+  const { span: scale, dim } = playerSpan({ range, duration: player.duration });
   const parts = playerParts();
   const loop = shownLoop();
   playerBar.render({
-    trechos,
     songs: doc.songs.map((item, i) => ({ name: nameOf(i), range: item.range })),
     current: doc.current,
     span: scale,
@@ -1221,9 +1248,10 @@ function renderPlayer() {
     muted: player.muted,
     rate: view.rate,
     parts,
-    // Incremental (playerParts): a onda com a música calculada, as batidas com o tempo concluído e
-    // as partes com as cifras concluídas. Em Trechos, o vídeo todo: as músicas e as ondas delas.
-    waves: (trechos ? doc.songs : [song()]).map(waveOf).filter(Boolean),
+    // Incremental (playerParts): a onda com a música calculada (ou o vídeo ouvido), as batidas com o
+    // tempo concluído (fora de Trechos) e as partes com as cifras concluídas. A escala é sempre a
+    // música aberta: o vídeo todo fica na faixa de Trechos.
+    waves: [playerWave(song())].filter(Boolean),
     marks: !trechos && timing && tempoDone() ? gridOf(timing).beats : [],
     // O que o ↻ repete sem trecho marcado (toggleLoop).
     loopWhat: parts.length ? 'a parte que está tocando' : timing ? `${FALLBACK_MEASURES} compassos a partir daqui` : 'a música',
@@ -1382,10 +1410,10 @@ ui.to.addEventListener('change', onRangeInput);
  * Pede à ponte para ouvir `span` para a música `index` (e, ao recalcular, os compassos `selection`).
  * `say` mostra o andamento e os erros. Devolve o resultado da ponte, ou null.
  */
-async function listenTo(span, index, say, selection = undefined) {
+async function listenTo(span, index, say, selection = undefined, { waveOnly = false } = {}) {
   cancelRequested = false;
   const what = selection ? `${measuresText(selection.from, selection.to)} de ${nameOf(index)}` : nameOf(index);
-  busy.show(selection ? `Ouvindo de novo: ${what}` : `Calculando ${what}`);
+  busy.show(waveOnly ? 'Ouvindo o vídeo inteiro, só para a onda' : selection ? `Ouvindo de novo: ${what}` : `Calculando ${what}`);
   const tell = (text) => {
     busy.say(text);
     say(text);
@@ -1404,8 +1432,8 @@ async function listenTo(span, index, say, selection = undefined) {
     }
     const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
       busy.progress(heard < 1 ? heard : null);
-      tell(heard < 1 ? `Ouvindo: ${Math.round(heard * 100)}% (${formatClock(span.from + heard * (span.to - span.from))} de ${formatClock(span.to)})` : 'Calculando os tempos…');
-    });
+      tell(heard < 1 ? `Ouvindo: ${Math.round(heard * 100)}% (${formatClock(span.from + heard * (span.to - span.from))} de ${formatClock(span.to)})` : waveOnly ? 'Desenhando a onda…' : 'Calculando os tempos…');
+    }, { waveOnly });
     job = { id, index, selection };
     busy.progress(0);
     tell('Ouvindo…');
@@ -1453,6 +1481,68 @@ ui.compute.addEventListener('click', async () => {
   if (index === doc.current) panels.advance('trechos', 'tempo');
 });
 
+
+// A onda do vídeo inteiro, antes de marcar as músicas: ouvida só para isso (sem os tempos), ela
+// aparece na faixa e sugere as músicas pelos silêncios (silence.js).
+
+/** As músicas sugeridas pelos silêncios da onda do vídeo (guardadas por onda), ou []. */
+const suggested = new WeakMap();
+function suggestions() {
+  const wave = videoWave();
+  if (!wave || videoDuration() <= 0) return [];
+  if (!suggested.has(wave)) suggested.set(wave, suggestRanges(wave, videoDuration()));
+  return suggested.get(wave);
+}
+
+/** As sugestões já são as músicas marcadas (a menos de meio segundo em cada ponta). */
+const sameAsSongs = (ranges) =>
+  ranges.length === doc.songs.length && ranges.every((range, i) => {
+    const mine = doc.songs[i].range;
+    return mine && Math.abs(mine.from - range.from) < 0.5 && Math.abs(mine.to - range.to) < 0.5;
+  });
+
+/** A linha embaixo da faixa: ouvir o vídeo (sem onda ainda) ou usar as músicas sugeridas. */
+function renderVideoWave() {
+  const open = !rangesDone() && !job && videoDuration() > 0;
+  // Só falta a onda se alguma música ainda não tem a sua (calculada ou publicada).
+  const canListen = open && !doc.videoWave && doc.songs.some((item) => !waveOf(item));
+  const ranges = open && doc.videoWave && doc.songs.every((item) => !item.timing) ? suggestions() : [];
+  const offer = ranges.length > 0 && !sameAsSongs(ranges);
+  ui.vwaveRow.hidden = !canListen && !offer;
+  ui.listenWave.hidden = !canListen;
+  ui.listenWave.disabled = !bridge.canWave;
+  ui.suggestSongs.hidden = !offer;
+  if (canListen) {
+    ui.vwaveNote.textContent = bridge.canWave
+      ? `Para ver onde estão as músicas antes de marcar, ouça o vídeo inteiro (uns ${formatClock(videoDuration() / 2)}, acelerado e sem som).`
+      : 'Para ver a onda do vídeo inteiro antes de marcar, atualize a extensão do ChoroBook.';
+  } else if (offer) {
+    ui.vwaveNote.textContent = `Pelos silêncios, a onda sugere ${ranges.length === 1 ? '1 música' : `${ranges.length} músicas`}: ${ranges.map((r) => `${formatClock(r.from)}–${formatClock(r.to)}`).join(', ')}.`;
+  }
+}
+
+ui.listenWave.addEventListener('click', async () => {
+  if (!(await soundAccepted())) return;
+  const duration = videoDuration();
+  const result = await listenTo({ from: 0, to: duration }, doc.current, (text) => {
+    ui.vwaveNote.textContent = text;
+  }, undefined, { waveOnly: true });
+  if (!result?.wave) return;
+  doc = { ...doc, videoWave: encodeWave(lightWave(decodeWave(result.wave))) };
+  save('Vídeo ouvido: a onda aparece na faixa.');
+});
+
+ui.suggestSongs.addEventListener('click', () => {
+  const ranges = suggestions();
+  if (!ranges.length || rangesDone()) return;
+  history.push({ songs: doc.songs, current: doc.current });
+  // Os nomes e créditos já digitados ficam, na ordem; os trechos são os sugeridos.
+  doc = { ...doc, current: 0, songs: ranges.map((range, i) => ({ ...(doc.songs[i] ?? blankSong()), range })) };
+  view.sel = null;
+  view.selNote = '';
+  resetCifraView();
+  save(`${ranges.length === 1 ? '1 música marcada' : `${ranges.length} músicas marcadas`} pelos silêncios: ajuste as pontas na faixa (Ctrl+Z desfaz).`);
+});
 
 /** O que se perde ao trocar o rascunho, em palavras ('trechos, tempos e cifras'), ou '' se não há nada. */
 function draftWork(songs) {

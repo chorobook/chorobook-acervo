@@ -8,6 +8,8 @@ const TARGET = 'chorobook-bridge';
 const SOURCE = 'chorobook-bridge';
 /** A versão do protocolo a partir da qual a ponte guarda prévias. */
 const PREVIEW_PROTOCOL = 2;
+/** A versão a partir da qual a ponte ouve só a onda (waveOnly). */
+const WAVE_PROTOCOL = 3;
 
 /** Textos para os códigos de erro da ponte. */
 export const ERROR_TEXT = {
@@ -51,6 +53,11 @@ export class Bridge {
     return this.connected && this.version >= PREVIEW_PROTOCOL;
   }
 
+  /** A extensão conectada sabe ouvir só a onda (para ver o vídeo antes de marcar as músicas). */
+  get canWave() {
+    return this.connected && this.version >= WAVE_PROTOCOL;
+  }
+
   send(message) {
     this.frameWindow()?.postMessage({ target: TARGET, ...message }, PLAYER_ORIGIN);
   }
@@ -85,6 +92,10 @@ export class Bridge {
       this.jobs.delete(data.id);
       // A onda do som vem das versões novas da extensão (nas antigas, o player fica sem ela).
       job?.resolve({ beats: data.beats, downbeats: data.downbeats, analysis: data.analysis, millis: data.millis, ...(data.wave && { wave: data.wave }) });
+    } else if (data.type === 'wave') {
+      const job = this.jobs.get(data.id);
+      this.jobs.delete(data.id);
+      job?.resolve({ wave: data.wave });
     } else if (data.type === 'error') {
       const job = this.jobs.get(data.id);
       this.jobs.delete(data.id);
@@ -93,11 +104,14 @@ export class Bridge {
     return true;
   }
 
-  /** Ouve o trecho e devolve os tempos. Chamar dentro de um clique (o gesto que libera o som). */
-  listen(from, to, onProgress = () => {}) {
+  /**
+   * Ouve o trecho e devolve os tempos (e a onda); com `waveOnly`, só a onda ({ wave }). Chamar dentro
+   * de um clique (o gesto que libera o som).
+   */
+  listen(from, to, onProgress = () => {}, { waveOnly = false } = {}) {
     const id = `escuta-${++this.next}`;
     const promise = new Promise((resolve, reject) => this.jobs.set(id, { resolve, reject, onProgress }));
-    this.send({ type: 'listen', id, from, to });
+    this.send({ type: 'listen', id, from, to, ...(waveOnly && { waveOnly: true }) });
     return { id, promise };
   }
 

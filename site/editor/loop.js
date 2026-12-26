@@ -13,12 +13,13 @@ export const FALLBACK_MEASURES = 4;
 const SAME_EDGE_SECONDS = 0.04;
 
 /**
- * A escala da régua: em Trechos (`trechos`), o vídeo todo; nas outras etapas, a música aberta com a
- * folga nas pontas (sem passar do vídeo). `dim`: a música, fora da qual a régua fica apagada.
+ * A escala da régua: a música aberta com a folga nas pontas (sem passar do vídeo), em todas as etapas
+ * (o vídeo todo fica na faixa de Trechos); sem trecho, o vídeo todo. `dim`: a música, fora da qual a
+ * régua fica apagada.
  */
-export function playerSpan({ trechos, range, duration }) {
+export function playerSpan({ range, duration }) {
   const video = { from: 0, to: Math.max(0, duration || 0) };
-  if (trechos || !range) return { span: video, dim: null };
+  if (!range) return { span: video, dim: null };
   const to = video.to > 0 ? Math.min(video.to, range.to + SPAN_MARGIN_SECONDS) : range.to + SPAN_MARGIN_SECONDS;
   return { span: { from: Math.max(0, range.from - SPAN_MARGIN_SECONDS), to }, dim: range };
 }

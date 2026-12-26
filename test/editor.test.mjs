@@ -79,6 +79,20 @@ test('player: comandos e avisos pela API do iframe', async () => {
   assert.deepEqual(frame.sent.map((s) => JSON.parse(s.message).func), ['seekTo', 'pauseVideo'], 'sem ter tocado: pausa de novo');
 });
 
+test('ponte: a escuta só da onda, nas versões que sabem (protocolo 3)', async () => {
+  const frame = fakeFrame();
+  const bridge = new Bridge(() => frame.window);
+  const reply = (data) => bridge.receive({ origin: PLAYER_ORIGIN, data: { source: 'chorobook-bridge', ...data } });
+  reply({ type: 'ready', protocol: 2, videoId: 'z6nA_gmZcSM' });
+  assert.equal(bridge.canWave, false);
+  reply({ type: 'ready', protocol: 3, videoId: 'z6nA_gmZcSM' });
+  assert.equal(bridge.canWave, true);
+  const { id, promise } = bridge.listen(0, 300, () => {}, { waveOnly: true });
+  assert.deepEqual(frame.sent.at(-1).message, { target: 'chorobook-bridge', type: 'listen', id, from: 0, to: 300, waveOnly: true });
+  reply({ type: 'wave', id, wave: { start: 0, perSecond: 200, peaks: 'AA==' } });
+  assert.deepEqual(await promise, { wave: { start: 0, perSecond: 200, peaks: 'AA==' } });
+});
+
 test('ponte: escuta, progresso, resultado e erros', async () => {
   const frame = fakeFrame();
   const times = [];

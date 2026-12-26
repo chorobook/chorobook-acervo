@@ -4,9 +4,9 @@
 //
 // A régua (TimeRuler, da extensão) é o único lugar do editor onde se marca o loop: arrastar marca,
 // as alças ajustam com a lupa (Ctrl: fino), duplo clique apaga, um clique leva a agulha. O player é
-// o mesmo em todas as etapas; quem usa muda só a escala e as camadas: em Trechos, o vídeo todo com as
-// músicas; em Tempo e Cifras, a música aberta com uma folga apagada nas pontas, com as batidas ou o
-// acorde da vez (docs/EIXOS.md e o protótipo da régua, no repositório da extensão).
+// o mesmo em todas as etapas: a música aberta com uma folga apagada nas pontas (o vídeo todo fica na
+// faixa de Trechos); quem usa muda só as camadas: a onda, as batidas ou o acorde da vez (docs/EIXOS.md
+// e o protótipo da régua, no repositório da extensão).
 
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
@@ -130,23 +130,22 @@ export class PlayerBar {
   }
 
   /**
-   * Estado que muda pouco. `songs`: [{ name, range }]; `current`: a música aberta; `trechos`: a
-   * régua mostra o vídeo todo com as músicas (senão, a música aberta). `span`: a escala da régua;
+   * Estado que muda pouco. `songs`: [{ name, range }]; `current`: a música aberta. `span`: a escala da régua;
    * `dim`: fora dele, apagado (a folga). `loop`: { from, to, label } ou null; `loopOn`: repetindo.
    * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s); `waves`: a onda do som (decodeWave), uma por música calculada; `loopWhat`: o que o ↻ repete sem trecho.
    */
-  render({ trechos, songs, current, span, dim, loop, loopOn, metronome, muted, rate, parts = [], marks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
+  render({ songs, current, span, dim, loop, loopOn, metronome, muted, rate, parts = [], marks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
     const { ui } = this;
     const song = songs[current];
     this.span = span;
     this.loop = loop;
     this.loopOn = loopOn;
     const spanOf = ({ range }) => (range ? `${formatClock(range.from)}–${formatClock(range.to)}` : '');
-    ui.songText.textContent = trechos ? 'Vídeo todo' : song.name;
+    ui.songText.textContent = song.name;
     ui.songList.replaceChildren(...songs.map((item, index) => this.songItem(item, index, index === current, spanOf(item))));
     ui.from.textContent = formatClock(span.from);
     ui.to.textContent = formatClock(span.to);
-    ui.start.setAttribute('aria-label', trechos ? 'Voltar ao início do vídeo' : `Voltar ao início de ${song.name}`);
+    ui.start.setAttribute('aria-label', `Voltar ao início de ${song.name}`);
     ui.start.title = ui.start.getAttribute('aria-label');
     ui.loop.setAttribute('aria-pressed', String(loopOn));
     ui.loop.classList.toggle('p-loop--range', loopOn && loop !== null);
@@ -165,8 +164,7 @@ export class PlayerBar {
     ui.speedText.textContent = speedText(rate);
     ui.speed.classList.toggle('p-speed--changed', rate !== 1);
     for (const { rate: value, button } of this.speedButtons) button.setAttribute('aria-pressed', String(value === rate));
-    // Em Trechos, as músicas como intervalos; nas outras etapas, as partes da música aberta.
-    this.parts = trechos ? [] : parts;
+    this.parts = parts;
     this.partNow = null;
     this.ruler.render({
       span,
@@ -174,14 +172,13 @@ export class PlayerBar {
       loop,
       loopOn,
       editable: true,
-      ranges: trechos ? songs.filter((item) => item.range).map((item) => ({ label: item.name, ...item.range, current: item === song })) : [],
       marks,
       waves,
       dim,
     });
     ui.tags.hidden = this.parts.length === 0;
     ui.tags.replaceChildren(...this.parts.map((part) => this.tagOf(part)));
-    ui.track.setAttribute('aria-label', trechos ? 'Posição no vídeo' : `Posição em ${song.name}`);
+    ui.track.setAttribute('aria-label', `Posição em ${song.name}`);
     ui.track.setAttribute('aria-valuemin', String(Math.round(span.from)));
     ui.track.setAttribute('aria-valuemax', String(Math.round(span.to)));
   }

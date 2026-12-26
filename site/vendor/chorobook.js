@@ -6729,54 +6729,6 @@ var OverviewSelect = class {
 };
 var rangeOf = (d) => ({ from: Math.min(d.anchor, d.to), to: Math.max(d.anchor, d.to) });
 
-// src/beats/wave.ts
-var LIGHT_PER_SECOND = 50;
-function lightWave(wave, perSecond = LIGHT_PER_SECOND) {
-  const group = Math.round(wave.perSecond / perSecond);
-  if (group <= 1) return wave;
-  const slices = wave.peaks.length / 2;
-  const count = Math.ceil(slices / group);
-  const peaks = new Int8Array(count * 2);
-  for (let k = 0; k < count; k++) {
-    let lo = 0;
-    let hi = 0;
-    for (let i = k * group; i < Math.min(slices, (k + 1) * group); i++) {
-      lo = Math.min(lo, wave.peaks[2 * i]);
-      hi = Math.max(hi, wave.peaks[2 * i + 1]);
-    }
-    peaks[2 * k] = lo;
-    peaks[2 * k + 1] = hi;
-  }
-  return { start: wave.start, perSecond: wave.perSecond / group, peaks };
-}
-function waveSpan(wave, from, to) {
-  const slices = wave.peaks.length / 2;
-  const end = Math.ceil((to - wave.start) * wave.perSecond);
-  const a = Math.max(0, Math.floor((from - wave.start) * wave.perSecond));
-  if (a >= slices || end <= 0) return null;
-  const b = Math.min(slices, Math.max(a + 1, end));
-  let lo = 0;
-  let hi = 0;
-  for (let k = a; k < b; k++) {
-    lo = Math.min(lo, wave.peaks[2 * k]);
-    hi = Math.max(hi, wave.peaks[2 * k + 1]);
-  }
-  return { lo: lo / 127, hi: hi / 127 };
-}
-function encodeWave(wave) {
-  const bytes = new Uint8Array(wave.peaks.buffer, wave.peaks.byteOffset, wave.peaks.byteLength);
-  let binary = "";
-  const STEP = 32768;
-  for (let i = 0; i < bytes.length; i += STEP) binary += String.fromCharCode(...bytes.subarray(i, i + STEP));
-  return { start: wave.start, perSecond: wave.perSecond, peaks: btoa(binary) };
-}
-function decodeWave(encoded) {
-  const binary = atob(encoded.peaks);
-  const peaks = new Int8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) peaks[i] = binary.charCodeAt(i) << 24 >> 24;
-  return { start: encoded.start, perSecond: encoded.perSecond, peaks };
-}
-
 // src/chart/loop.ts
 var MIN_LOOP_S = 0.2;
 var LOOP_FALLBACK_MEASURES = 4;
@@ -6825,6 +6777,138 @@ function loopLabel(loop, spans, grid) {
   if (span) return `a parte ${spanName(span)}`;
   return `${clockText(loop.from)}–${clockText(loop.to)}`;
 }
+
+// src/beats/wave.ts
+var LIGHT_PER_SECOND = 50;
+function lightWave(wave, perSecond = LIGHT_PER_SECOND) {
+  const group = Math.round(wave.perSecond / perSecond);
+  if (group <= 1) return wave;
+  const slices = wave.peaks.length / 2;
+  const count = Math.ceil(slices / group);
+  const peaks = new Int8Array(count * 2);
+  for (let k = 0; k < count; k++) {
+    let lo = 0;
+    let hi = 0;
+    for (let i = k * group; i < Math.min(slices, (k + 1) * group); i++) {
+      lo = Math.min(lo, wave.peaks[2 * i]);
+      hi = Math.max(hi, wave.peaks[2 * i + 1]);
+    }
+    peaks[2 * k] = lo;
+    peaks[2 * k + 1] = hi;
+  }
+  return { start: wave.start, perSecond: wave.perSecond / group, peaks };
+}
+function waveSpan(wave, from, to) {
+  const slices = wave.peaks.length / 2;
+  const end = Math.ceil((to - wave.start) * wave.perSecond);
+  const a = Math.max(0, Math.floor((from - wave.start) * wave.perSecond));
+  if (a >= slices || end <= 0) return null;
+  const b = Math.min(slices, Math.max(a + 1, end));
+  let lo = 0;
+  let hi = 0;
+  for (let k = a; k < b; k++) {
+    lo = Math.min(lo, wave.peaks[2 * k]);
+    hi = Math.max(hi, wave.peaks[2 * k + 1]);
+  }
+  return { lo: lo / 127, hi: hi / 127 };
+}
+function encodeWave(wave) {
+  const bytes = new Uint8Array(wave.peaks.buffer, wave.peaks.byteOffset, wave.peaks.byteLength);
+  let binary = "";
+  const STEP = 32768;
+  for (let i = 0; i < bytes.length; i += STEP) binary += String.fromCharCode(...bytes.subarray(i, i + STEP));
+  return { start: wave.start, perSecond: wave.perSecond, peaks: btoa(binary) };
+}
+function decodeWave(encoded) {
+  const binary = atob(encoded.peaks);
+  const peaks = new Int8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) peaks[i] = binary.charCodeAt(i) << 24 >> 24;
+  return { start: encoded.start, perSecond: encoded.perSecond, peaks };
+}
+
+// src/reading/rulerdraw.ts
+var WAVE_PITCH = 2;
+var WAVE_LINE = 1.4;
+function paintWave(canvas, waves, from, to) {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const ratio = globalThis.devicePixelRatio || 1;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const context = canvas.getContext("2d");
+  if (!context || width === 0 || height === 0 || to <= from) return;
+  context.scale(ratio, ratio);
+  context.fillStyle = getComputedStyle(canvas).color;
+  const middle = height / 2;
+  const half = height / 2;
+  const seconds = (to - from) / width * WAVE_PITCH;
+  for (let px = 0; px < width; px += WAVE_PITCH) {
+    const a = from + px / WAVE_PITCH * seconds;
+    let lo = 0;
+    let hi = 0;
+    let found = false;
+    for (const wave of waves) {
+      const span = waveSpan(wave, a, a + seconds);
+      if (!span) continue;
+      found = true;
+      lo = Math.min(lo, span.lo);
+      hi = Math.max(hi, span.hi);
+    }
+    if (found) context.fillRect(px, middle - hi * half, WAVE_LINE, Math.max(1, (hi - lo) * half));
+  }
+}
+function tickNodes(from, to, step, minor, at) {
+  const nodes = [];
+  const decimals = step < 1 ? 1 : 0;
+  const first = Math.ceil(from / minor - 1e-6);
+  for (let i = first; i * minor <= to + 1e-6; i++) {
+    const t = i * minor;
+    const major = Math.abs(t / step - Math.round(t / step)) < 1e-6;
+    const tick = el("span", major ? "cby-ruler__tick cby-ruler__tick--major" : "cby-ruler__tick");
+    tick.style.left = `${at(t)}%`;
+    if (major) el("span", "cby-ruler__label", clockText(t, decimals), tick);
+    nodes.push(tick);
+  }
+  return nodes;
+}
+
+// src/reading/rulerlens.ts
+var LENS_SECONDS = 4;
+var FINE_FACTOR = 10;
+var RulerLens = class {
+  element = el("div", "cby-ruler__lens");
+  track = el("div", "cby-ruler__lens-track", void 0, this.element);
+  time = el("span", "cby-ruler__lens-time", void 0, this.element);
+  wave = el("canvas", "cby-ruler__wave");
+  constructor(options = {}) {
+    this.element.classList.toggle("cby-ruler__lens--below", options.below === true);
+    this.element.hidden = true;
+  }
+  show({ time, bounds, range, waves, fine, x, hostWidth }) {
+    const half = LENS_SECONDS / 2;
+    const from = time - half;
+    const at = (t) => (t - from) / LENS_SECONDS * 100;
+    const nodes = tickNodes(Math.max(bounds.from, from), Math.min(bounds.to, time + half), 1, 0.1, at);
+    if (range) {
+      const band = el("span", "cby-ruler__lens-loop");
+      const a = Math.max(0, at(range.from));
+      band.style.left = `${a}%`;
+      band.style.width = `${Math.min(100, at(range.to)) - a}%`;
+      nodes.unshift(band);
+    }
+    nodes.push(el("span", "cby-ruler__lens-center"));
+    if (waves.length) nodes.unshift(this.wave);
+    this.track.replaceChildren(...nodes);
+    if (waves.length) paintWave(this.wave, waves, from, from + LENS_SECONDS);
+    this.time.textContent = `${clockText(time, 2)}${fine ? " · fino" : ""}`;
+    this.element.hidden = false;
+    const width = this.element.offsetWidth;
+    this.element.style.left = `${Math.min(Math.max(0, x - width / 2), Math.max(0, hostWidth - width))}px`;
+  }
+  hide() {
+    this.element.hidden = true;
+  }
+};
 
 // src/reading/rulerzoom.ts
 var ZOOMS = [1, 2, 4, 8, 16, 32, 64];
@@ -6936,16 +7020,14 @@ var RulerZoom = class {
 // src/reading/timeruler.ts
 var TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
 var TICK_MIN_PX = 64;
-var LENS_SECONDS = 4;
-var FINE_FACTOR = 10;
 var DRAG_PX = 3;
 var TimeRuler = class {
   constructor(handlers, options = {}) {
     this.handlers = handlers;
-    this.element.classList.toggle("cby-ruler--lens-below", options.lens === "below");
+    this.lens = new RulerLens({ below: options.lens === "below" });
+    this.element.prepend(this.lens.element);
     this.zoom = options.zoom ? new RulerZoom({ label: "Régua", onChange: () => this.redraw(), anchor: () => this.time }) : null;
     this.zoom?.attach(this.track, (x) => this.timeAt(x));
-    this.lens.hidden = true;
     this.loop.hidden = true;
     this.badge.hidden = true;
     for (const edge of ["from", "to"]) {
@@ -6970,16 +7052,12 @@ var TimeRuler = class {
     }
   }
   element = el("div", "cby-ruler");
-  lens = el("div", "cby-ruler__lens", void 0, this.element);
-  lensTrack = el("div", "cby-ruler__lens-track", void 0, this.lens);
-  lensTime = el("span", "cby-ruler__lens-time", void 0, this.lens);
+  lens;
   track = el("div", "cby-ruler__track", void 0, this.element);
   wave = el("canvas", "cby-ruler__wave", void 0, this.track);
-  lensWave = el("canvas", "cby-ruler__wave");
   ticks = el("div", "cby-ruler__ticks", void 0, this.track);
   dimBefore = el("div", "cby-ruler__dim", void 0, this.track);
   dimAfter = el("div", "cby-ruler__dim", void 0, this.track);
-  ranges = el("div", "cby-ruler__ranges", void 0, this.track);
   marks = el("div", "cby-ruler__marks", void 0, this.track);
   parts = el("div", "cby-ruler__parts", void 0, this.track);
   loop = el("div", "cby-ruler__loop", void 0, this.track);
@@ -7062,20 +7140,13 @@ var TimeRuler = class {
       return node2;
     }));
   }
-  /** Os intervalos com nome, as marcas e a folga apagada: refeitos só quando mudam. */
+  /** As marcas e a folga apagada: refeitas só quando mudam. */
   drawLayers() {
-    const { ranges = [], marks = [], dim = null } = this.view;
+    const { marks = [], dim = null } = this.view;
     const span = this.scale;
-    const key = JSON.stringify([ranges, marks.length, marks[0], marks.at(-1), dim, span]);
+    const key = JSON.stringify([marks.length, marks[0], marks.at(-1), dim, span]);
     if (key === this.shownLayers) return;
     this.shownLayers = key;
-    this.ranges.replaceChildren(...ranges.map((range) => {
-      const node2 = el("span", range.current ? "cby-ruler__range cby-ruler__range--current" : "cby-ruler__range", range.label);
-      node2.style.left = `${this.percent(range.from)}%`;
-      node2.style.width = `${this.percent(range.to) - this.percent(range.from)}%`;
-      node2.title = `${range.label}: ${clockText(range.from)}–${clockText(range.to)}`;
-      return node2;
-    }));
     this.marks.replaceChildren(...marks.filter((t) => t >= span.from && t <= span.to).map((t) => {
       const node2 = el("span", "cby-ruler__mark");
       node2.style.left = `${this.percent(t)}%`;
@@ -7111,31 +7182,17 @@ var TimeRuler = class {
     this.loop.classList.toggle("cby-ruler__loop--drag", this.dragging);
     this.loop.title = this.view.editable ? `${clockText(range.from)}–${clockText(range.to)}: duplo clique apaga` : "";
   }
-  /** A lupa em volta da ponta `time`: 4 s com as marcas de décimo, o trecho e uma linha no meio. */
+  /** A lupa em volta da ponta `time` (rulerlens.ts), centrada nela sem sair da régua. */
   drawLens(time, fine) {
-    const half = LENS_SECONDS / 2;
-    const from = time - half;
-    const at = (t) => (t - from) / LENS_SECONDS * 100;
-    const nodes = tickNodes(Math.max(this.view.span.from, from), Math.min(this.view.span.to, time + half), 1, 0.1, at);
-    const range = this.drag?.range;
-    if (range) {
-      const band = el("span", "cby-ruler__lens-loop");
-      const a = Math.max(0, at(range.from));
-      band.style.left = `${a}%`;
-      band.style.width = `${Math.min(100, at(range.to)) - a}%`;
-      nodes.unshift(band);
-    }
-    nodes.push(el("span", "cby-ruler__lens-center"));
-    const waves = this.view.waves ?? [];
-    if (waves.length) nodes.unshift(this.lensWave);
-    this.lensTrack.replaceChildren(...nodes);
-    if (waves.length) paintWave(this.lensWave, waves, from, from + LENS_SECONDS);
-    this.lensTime.textContent = `${clockText(time, 2)}${fine ? " · fino" : ""}`;
-    this.lens.hidden = false;
-    const width = this.element.clientWidth;
-    const lensWidth = this.lens.offsetWidth;
-    const x = this.percent(time) / 100 * width - lensWidth / 2;
-    this.lens.style.left = `${Math.min(Math.max(0, x), Math.max(0, width - lensWidth))}px`;
+    this.lens.show({
+      time,
+      bounds: this.view.span,
+      range: this.drag?.range ?? null,
+      waves: this.view.waves ?? [],
+      fine,
+      x: this.percent(time) / 100 * this.element.clientWidth,
+      hostWidth: this.element.clientWidth
+    });
   }
   // --- gestos
   timeAt(clientX) {
@@ -7179,7 +7236,7 @@ var TimeRuler = class {
     const drag = this.drag;
     this.drag = null;
     if (!drag) return;
-    this.lens.hidden = true;
+    this.lens.hide();
     this.element.classList.remove("cby-ruler--dragging");
     if (!drag.moved) {
       if (apply) this.handlers.onSeek(drag.anchor);
@@ -7196,53 +7253,11 @@ var TimeRuler = class {
     if (time > loop.from && time < loop.to) this.handlers.onLoop?.(null);
   }
 };
-var WAVE_PITCH = 2;
-var WAVE_LINE = 1.4;
-function paintWave(canvas, waves, from, to) {
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  const ratio = globalThis.devicePixelRatio || 1;
-  canvas.width = Math.round(width * ratio);
-  canvas.height = Math.round(height * ratio);
-  const context = canvas.getContext("2d");
-  if (!context || width === 0 || height === 0 || to <= from) return;
-  context.scale(ratio, ratio);
-  context.fillStyle = getComputedStyle(canvas).color;
-  const middle = height / 2;
-  const half = height / 2;
-  const seconds = (to - from) / width * WAVE_PITCH;
-  for (let px = 0; px < width; px += WAVE_PITCH) {
-    const a = from + px / WAVE_PITCH * seconds;
-    let lo = 0;
-    let hi = 0;
-    let found = false;
-    for (const wave of waves) {
-      const span = waveSpan(wave, a, a + seconds);
-      if (!span) continue;
-      found = true;
-      lo = Math.min(lo, span.lo);
-      hi = Math.max(hi, span.hi);
-    }
-    if (found) context.fillRect(px, middle - hi * half, WAVE_LINE, Math.max(1, (hi - lo) * half));
-  }
-}
-function tickNodes(from, to, step, minor, at) {
-  const nodes = [];
-  const decimals = step < 1 ? 1 : 0;
-  const first = Math.ceil(from / minor - 1e-6);
-  for (let i = first; i * minor <= to + 1e-6; i++) {
-    const t = i * minor;
-    const major = Math.abs(t / step - Math.round(t / step)) < 1e-6;
-    const tick = el("span", major ? "cby-ruler__tick cby-ruler__tick--major" : "cby-ruler__tick");
-    tick.style.left = `${at(t)}%`;
-    if (major) el("span", "cby-ruler__label", clockText(t, decimals), tick);
-    nodes.push(tick);
-  }
-  return nodes;
-}
 export {
   CHART_SCHEMA_VERSION,
+  FINE_FACTOR,
   INSTRUMENTS,
+  LENS_SECONDS,
   LIGHT_PER_SECOND,
   LinearView,
   NeedleFollow,
@@ -7252,6 +7267,7 @@ export {
   RangeOutline,
   ReadingSheet,
   ReadingStrip,
+  RulerLens,
   RulerZoom,
   TIME_SIGNATURES,
   TRACK_INSTRUMENTS,
