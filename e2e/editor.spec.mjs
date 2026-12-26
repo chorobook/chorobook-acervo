@@ -96,6 +96,16 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
   await page.locator('.tgrid__overview .cby-ov__m[data-from="7"]').click();
   await expect(page.locator('#p-where')).toContainText('compasso 8');
   await expect(page.locator('#grid-area .cell.msel')).toHaveCount(0);
+  // Leitura, como nas Cifras: o clique num compasso só leva a agulha; as barras de editar saem.
+  await page.click('#tempo-grid .switcher [data-value="reading"]');
+  await expect(page.locator('#t-reading-hint')).toBeVisible();
+  await page.locator('#grid-area .cell[data-index="2"]').click();
+  await expect(page.locator('#p-where')).toContainText('compasso 3');
+  await expect(page.locator('#grid-area .cell.msel')).toHaveCount(0);
+  await expect(page.locator('#sel-bar')).toBeHidden();
+  await expect(page.locator('#toolbar')).toBeHidden();
+  await page.click('#tempo-grid .switcher [data-value="edit"]');
+  await expect(page.locator('#toolbar')).toBeVisible();
   // A seleção: clique escolhe, Shift+clique e arrastar estendem, as setas andam (Shift estende).
   const sel = page.locator('#sel-title');
   await page.locator('#grid-area .cell[data-index="3"]').click();
@@ -132,9 +142,9 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await withTempoAndCifra(page);
   await step(page, 'Cifras');
   // A Leitura: a grade com a forma escrita, o A da 2ª vez junto com o da 1ª ("como o A acima").
-  await page.click('#c-mode [data-mode="reading"]');
-  await expect(page.locator('#c-mode [data-mode="reading"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#c-mode [data-mode="edit"]')).toHaveAttribute('aria-pressed', 'false');
+  await page.click('#c-mode [data-value="reading"]');
+  await expect(page.locator('#c-mode [data-value="reading"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#c-mode [data-value="edit"]')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#c-reading-hint')).toContainText('só de ler');
   await expect(page.locator('#c-reading .cby-row').filter({ hasText: 'como o A acima' })).toHaveCount(1);
   // Só de ler: o clique leva a agulha sem selecionar (nem na grade, nem na linear, que continua à vista), e o duplo clique não abre campo.
@@ -148,7 +158,7 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await expect(page.locator('#c-area .msel')).toHaveCount(0);
   await formCell.dblclick();
   await expect(page.locator('#c-area input.mfield, #c-reading input')).toHaveCount(0);
-  await page.click('#c-mode [data-mode="edit"]');
+  await page.click('#c-mode [data-value="edit"]');
   // Clicar na grade seleciona o compasso também na linear.
   const cell = page.locator('#c-grid .cby-cell[data-measures="1"]');
   await cell.click();

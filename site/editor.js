@@ -15,6 +15,7 @@ import {
 } from './editor/cifras.js';
 import { formatClock, parseVideoId } from './editor/clock.js';
 import { SelectionHead } from './editor/selhead.js';
+import { editOrRead, Switcher } from './editor/switcher.js';
 import { setPressed } from './editor/toggle.js';
 import { NeedleClock } from './editor/needleclock.js';
 import { selectionKey } from './editor/selectionkeys.js';
@@ -52,6 +53,7 @@ import {
   listenSpan,
   MAX_BPM,
   measuresText,
+  measuresTitle,
   MIN_BPM,
   relistened,
   selectionBpm,
@@ -176,6 +178,8 @@ const ui = {
   result: byId('result'),
   noGrid: byId('no-grid'),
   frozen: byId('frozen'),
+  howto: document.querySelector('#grid-area .howto'),
+  tReadingHint: byId('t-reading-hint'),
   reopen: byId('reopen'),
   gridArea: byId('grid-area'),
   aligned: byId('aligned'),
@@ -296,6 +300,8 @@ const history = new History();
 const metronome = new Metronome();
 /** O metrônomo ligado ou não, neste navegador: fica ligado ao recarregar (se a música tem tempo). */
 const METRO_KEY = 'chorobook-editor:metronome';
+/** O Editar ou Leitura do Tempo (as Cifras guardam o delas). */
+const TEMPO_MODE_KEY = 'chorobook-editor:tempo-mode';
 let metroWanted = localStorage.getItem(METRO_KEY) === '1';
 function wantMetronome(on) {
   metroWanted = on;
@@ -490,7 +496,29 @@ let doc = null;
  * o vídeo todo, e o loop se marca até entre músicas) ou 'song' (as etapas da música aberta: o player
  * mostra só ela).
  */
-const view = { area: 'video', loop: null, loopOn: false, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
+const view = { area: 'video', loop: null, loopOn: false, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '', tempoMode: localStorage.getItem(TEMPO_MODE_KEY) === 'reading' ? 'reading' : 'edit' };
+/** O Tempo só de ler: concluído, ou com a Leitura acesa (o clique leva a agulha, nada se edita). */
+const tempoReadOnly = () => tempoDone() || view.tempoMode === 'reading';
+// Editar ou Leitura (switcher.js), o mesmo das Cifras: no começo da linha do "Mostrar".
+const tempoMode = new Switcher(document.createElement('div'), {
+  label: 'Editar ou ler',
+  options: editOrRead({
+    edit: 'Editar: selecionar os compassos, puxar as bordas e mudar o andamento',
+    reading: 'Leitura: só de ler (o clique leva a agulha ao compasso); a régua ainda marca o loop',
+  }),
+  value: view.tempoMode,
+  onChange: (mode) => setTempoMode(mode),
+});
+tempoGrid.top.prepend(tempoMode.root);
+
+function setTempoMode(mode) {
+  view.tempoMode = mode;
+  localStorage.setItem(TEMPO_MODE_KEY, mode);
+  tempoMode.set(mode);
+  // A seleção não vale na Leitura (só de ler).
+  if (mode === 'reading') clearSelection();
+  renderTempo();
+}
 /** Na revisão: se já tentou concluir com dados faltando (aí eles ficam em vermelho). */
 const rview = { tried: false };
 /**
@@ -1213,6 +1241,7 @@ function renderCalc() {
 function renderTempo() {
   const { timing, model, locks } = song();
   const locked = tempoDone();
+  const readOnly = tempoReadOnly();
   renderCalc();
   // Sem os trechos concluídos, o Tempo só diz o que falta.
   ui.noGrid.hidden = isConfirmed() || !!timing;
@@ -1238,7 +1267,11 @@ function renderTempo() {
   ui.pickupText.textContent = timing.pickupBeats === 0 ? 'sem anacruse' : `anacruse de ${timing.pickupBeats}`;
   const first = firstMeasureTime(timing);
   ui.startText.textContent = first === null ? '' : formatClock(first, 2);
-  ui.toolbar.hidden = locked || !!view.sel;
+  // Concluído, o Editar/Leitura sai: já é só de ler.
+  tempoMode.root.hidden = locked;
+  ui.tReadingHint.hidden = locked || !readOnly;
+  ui.howto.hidden = readOnly;
+  ui.toolbar.hidden = readOnly || !!view.sel;
   ui.undoHint.hidden = locked;
   ui.concludeRow.hidden = locked;
   const noModel = !model;
@@ -1256,7 +1289,7 @@ function renderTempo() {
   // Recomeçar volta ao que o modelo calculou: sem ele (tempos do acervo), não há para onde voltar.
   ui.restart.hidden = noModel;
   if (locked || (view.sel && view.sel.to >= count)) view.sel = null;
-  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked, locks, selection: view.sel, waves: [playerWave(song())].filter(Boolean), key: `${doc.videoId}:${doc.current}` });
+  tempoGrid.render({ measures, statuses, pulses: heardBeats(model), heard: !!model, showBeats: view.showBeats, locked: readOnly, locks, selection: view.sel, waves: [playerWave(song())].filter(Boolean), key: `${doc.videoId}:${doc.current}` });
   renderSelection();
   const meters = new Set([timing.timeSignature, ...(timing.meterChanges ?? []).map((c) => c.timeSignature)]);
   panels.set('tempo', {
@@ -1288,7 +1321,7 @@ function renderSelection(scope = null) {
   const sel = view.sel;
   ui.selBar.hidden = !sel || !timing;
   // Uma barra de cada vez, no mesmo lugar: a da seleção ou a da música toda.
-  ui.toolbar.hidden = !ui.selBar.hidden || tempoDone() || !timing;
+  ui.toolbar.hidden = !ui.selBar.hidden || tempoReadOnly() || !timing;
   if (ui.selBar.hidden) {
     ui.selScope.textContent = timing ? view.selNote : '';
     return;
@@ -1333,7 +1366,7 @@ function renderSelection(scope = null) {
 
 /** Seleciona compassos na grade (nada com o tempo concluído). */
 function select(selection) {
-  if (tempoDone() || !song().timing) return;
+  if (tempoReadOnly() || !song().timing) return;
   view.sel = selection;
   view.selNote = '';
   tempoGrid.select(selection);
@@ -1986,9 +2019,9 @@ document.addEventListener('keydown', (event) => {
   else if (panels.current === 'cifras') selectionKey(event, cifraKeys(event));
 });
 
-/** O que as teclas da seleção fazem no Tempo (nada com o tempo concluído). */
+/** O que as teclas da seleção fazem no Tempo (nada só de ler: concluído ou na Leitura). */
 function tempoKeys() {
-  if (tempoDone() || !song().timing) return { selection: null };
+  if (tempoReadOnly() || !song().timing) return { selection: null };
   return {
     selection: view.sel,
     clear: clearSelection,
@@ -2263,7 +2296,7 @@ function tempoMenu(x, y) {
   const sel = view.sel;
   if (!sel || tempoDone()) return;
   renderSelection();
-  menu.show(x, y, sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
+  menu.show(x, y, measuresTitle(sel.from, sel.to), [
     { label: 'Recalcular o trecho', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
     { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
     { label: ui.selLock.getAttribute('aria-pressed') === 'true' ? 'Tirar o cadeado' : 'Travar', key: 'L', run: toggleLock, disabled: ui.selLock.disabled },
@@ -2383,7 +2416,11 @@ function goToIssue({ where, field, from, to }) {
   const panel = where === 'tempo' ? 'tempo' : 'cifras';
   panels.open(panel, true);
   if (from !== null) {
-    if (where === 'tempo' && !tempoDone()) select({ from, to });
+    if (where === 'tempo' && !tempoDone()) {
+      // Para mostrar o trecho selecionado, a Leitura dá lugar ao Editar.
+      if (view.tempoMode === 'reading') setTempoMode('edit');
+      select({ from, to });
+    }
     if (where === 'cifras' && !cifraDone()) selectCifra({ from, to });
     const start = measuresOf(song().timing).find((m) => m.index === from)?.start;
     if (start !== undefined) player.seek(start);

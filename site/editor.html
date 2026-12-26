@@ -202,6 +202,7 @@
                 </details>
               </div>
               <div id="tempo-grid" class="tgrid"></div>
+              <p id="t-reading-hint" class="creading__note small" hidden><b>Leitura, só de ler:</b> o clique leva a agulha ao compasso, e arrastar no vazio da régua marca o loop. Para ajustar, volte a <b>Editar</b>.</p>
               <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato, embaixo dos compassos:
                    em cima a régua (o contínuo), embaixo as células e o que se faz com elas (o discreto) -->
               <div id="toolbar" class="selbar selbar--song" role="group" aria-label="Ferramentas da música toda">
@@ -336,10 +337,8 @@
                 <div class="importer__content">
                   <strong>Como importar</strong>
                   <div class="importer__row">
-                    <div id="c-imp-modes" class="switcher" role="group" aria-label="Como importar">
-                      <button type="button" class="switcher__btn" data-mode="song" title="A cifra toda, na ordem da forma da gravação">Inteira</button>
-                      <button type="button" class="switcher__btn" data-mode="part" title="Uma parte de cada vez, onde você quiser">Por partes</button>
-                    </div>
+                    <!-- Inteira ou Por partes (switcher.js) -->
+                    <div id="c-imp-modes"></div>
                     <label class="importer__start"><span class="toolbar__label">Começa no compasso</span><input id="c-imp-start" class="field field--num" type="number" min="1" /></label>
                     <span id="c-imp-start-hint" class="small muted"></span>
                   </div>
@@ -359,10 +358,8 @@
               </div>
               <!-- Editar ou Leitura (um acende, o outro apaga): na Leitura, só de ler; a linear sem seleção e a grade com a forma escrita -->
               <div class="cview">
-                <div id="c-mode" class="switcher" role="group" aria-label="Editar ou ler">
-                  <button type="button" class="switcher__btn" data-mode="edit" title="Editar: selecionar e escrever na linear e na grade, com todos os compassos"><span data-icon="pencil"></span>Editar</button>
-                  <button type="button" class="switcher__btn" data-mode="reading" title="Leitura: só de ler (o clique leva a agulha); a grade mostra a forma escrita, que junta as repetições"><span data-icon="book"></span>Leitura</button>
-                </div>
+                <!-- Editar ou Leitura (switcher.js), o mesmo do Tempo -->
+                <div id="c-mode"></div>
                 <div id="c-view" class="cview__views" role="group" aria-label="Mostrar ou esconder a linear e a grade">
                   <button type="button" class="round round--small" data-view="played" aria-label="Linear" title="Linear: a música numa linha, na ordem do vídeo (clique para mostrar ou esconder)"><span data-icon="linear"></span></button>
                   <button type="button" class="round round--small" data-view="grid" aria-label="Grade" title="Grade: a música linha a linha, como na folha (clique para mostrar ou esconder)"><span data-icon="grid"></span></button>

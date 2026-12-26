@@ -1629,13 +1629,14 @@ input:focus-visible,
   flex-wrap: wrap;
   gap: 6px 12px;
   align-items: center;
-  justify-content: space-between;
   margin-bottom: 6px;
   font-size: 13px;
 }
 
+/* O Editar/Leitura e as camadas à esquerda; o zoom da régua no canto */
 .tgrid__layers {
   display: inline-flex;
+  margin-right: auto;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
@@ -3408,6 +3409,7 @@ input:focus-visible,
 }
 
 .cview[hidden],
+.switcher[hidden],
 .creading[hidden] {
   display: none;
 }

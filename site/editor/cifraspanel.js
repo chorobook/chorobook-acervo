@@ -16,6 +16,7 @@ import { readingLines } from './review.js';
 import { measuresOf } from './timing.js';
 import { SelectionHead } from './selhead.js';
 import { measuresText } from './selection.js';
+import { editOrRead, Switcher } from './switcher.js';
 import { setPressed } from './toggle.js';
 
 /**
@@ -67,11 +68,27 @@ export function createCifras(ctx) {
     return { mode: 'edit', played: true, grid: true };
   }
   const cview = { sel: null, part: null, withNext: false, clip: null, importing: false, note: '', beatsOf: [], view: savedView() };
+  // Editar ou Leitura (switcher.js), o mesmo do Tempo.
+  const modeSwitch = new Switcher(ui.cMode, {
+    label: 'Editar ou ler',
+    options: editOrRead({
+      edit: 'Editar: selecionar e escrever na linear e na grade, com todos os compassos',
+      reading: 'Leitura: só de ler (o clique leva a agulha); a grade mostra a forma escrita, que junta as repetições',
+    }),
+    value: cview.view.mode,
+    onChange: (mode) => {
+      saveView({ mode });
+      // A seleção não vale na Leitura (só de ler).
+      Object.assign(cview, { sel: null, part: null, note: '' });
+      renderCifras();
+    },
+  });
   // O cabeçalho da seleção (selhead.js), o mesmo do Tempo: copiar, colar, apagar e o × no canto.
   const selHead = new SelectionHead(ui.cSelBar, { onClose: () => clearCifraSelection() });
   selHead.action({ icon: 'copy', label: 'Copiar', key: 'Ctrl+C', run: () => copySelection() });
   const paste = selHead.action({ icon: 'paste', label: 'Colar', key: 'Ctrl+V', run: () => pasteSelection() });
   selHead.action({ icon: 'trash', label: 'Apagar os acordes e as casas', key: 'Delete', run: () => clearCifraMeasures() });
+
   /** A grade de editar: todos os compassos, com a mesma seleção da linear; escrever muda só aquele compasso. */
   const measureGrid = new CifraGrid(ui.cGrid, {
     onSeek: (measure) => seekMeasure(measure),
@@ -648,7 +665,7 @@ export function createCifras(ctx) {
     const { mode, played, grid: gridShown } = cview.view;
     const editing = !hasCifra || mode === 'edit';
     ui.cViewBar.hidden = !hasCifra;
-    for (const button of ui.cMode.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === (editing ? 'edit' : 'reading')));
+    modeSwitch.set(editing ? 'edit' : 'reading');
     for (const button of ui.cView.querySelectorAll('[data-view]')) {
       const on = cview.view[button.dataset.view];
       setPressed(button, on);
@@ -702,14 +719,7 @@ export function createCifras(ctx) {
     saveView({ [view]: !cview.view[view] });
     renderCifras();
   });
-  ui.cMode.addEventListener('click', (event) => {
-    const mode = event.target.closest('[data-mode]')?.dataset.mode;
-    if (!mode || mode === cview.view.mode) return;
-    saveView({ mode });
-    // A seleção não vale na Leitura (só de ler).
-    Object.assign(cview, { sel: null, part: null, note: '' });
-    renderCifras();
-  });
+;
 
   // Concluir e reabrir
   ui.cConclude.addEventListener('click', () => {

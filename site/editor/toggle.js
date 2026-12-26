@@ -1,6 +1,6 @@
 // O estado de um botão de ligar e desligar (aria-pressed), e a dica que muda com ele. O desenho vem
-// do CSS: o redondo (.round, como no player) para ligar e desligar, e o seletor (.switcher) para
-// escolher uma entre opções.
+// do CSS: o redondo (.round, como no player) para ligar e desligar; para escolher uma entre opções, o
+// seletor (switcher.js).
 
 /**
  * Aceso ou apagado; `title` (opcional): a dica, que também vira o nome para o leitor de tela quando o

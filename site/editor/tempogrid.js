@@ -153,16 +153,19 @@ export class TempoGrid {
       if (measure) this.ruler.zoom?.reveal(measure.start);
       return measure;
     };
+    const goTo = (index) => {
+      const measure = reveal(index);
+      if (measure) this.onSeek(measure.start);
+    };
     new OverviewSelect(this.overview, {
       current: () => this.selection,
+      // Só de ler (concluído ou na Leitura), arrastar não seleciona: leva a agulha, como o clique.
       onRange: (from, to) => {
+        if (this.readOnly) return goTo(from);
         this.onSelect(from, to);
         reveal(from);
       },
-      onGoTo: (index) => {
-        const measure = reveal(index);
-        if (measure) this.onSeek(measure.start);
-      },
+      onGoTo: goTo,
     });
   }
 
@@ -181,6 +184,8 @@ export class TempoGrid {
    */
   buildHead(root, onBeatsToggle) {
     const head = node('div', 'tgrid__top', root);
+    // O que é do editor entra no começo, antes do "Mostrar" (o Editar/Leitura).
+    this.top = head;
     const layers = node('span', 'tgrid__layers', head);
     node('span', 'tgrid__layers-label muted small', layers, 'Mostrar');
     this.beatsToggle = this.layerToggle(layers, 'beats', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
@@ -239,6 +244,8 @@ export class TempoGrid {
       },
       measureAt: (event) => this.measureAt(event.clientX),
       count: () => this.measures.length,
+      // Só de ler, o clique leva a agulha, sem selecionar.
+      editable: () => !this.readOnly,
       onSelect: (from, to) => this.onSelect(from, to),
       onSeek: (index) => {
         const measure = this.measures.find((m) => m.index === index);
@@ -252,6 +259,11 @@ export class TempoGrid {
       ignore: '.cell-edit, .cell-add',
     });
     this.picker = this.gestures.picker;
+  }
+
+  /** Só de ler: o tempo concluído ou a Leitura (o editor manda `locked`). */
+  get readOnly() {
+    return !!this.data?.locked;
   }
 
   // --- a borda puxada na régua
@@ -404,7 +416,7 @@ export class TempoGrid {
 
   /**
    * `measures` de measuresOf, `statuses` de measureStatus, `pulses` de heardBeats, `waves` a onda da
-   * música (para a régua). `locked`: tempo concluído (o cadeado aparece). `locks`: os compassos
+   * música (para a régua). `locked`: só de ler (o tempo concluído ou a Leitura). `locks`: os compassos
    * travados, com cadeado na célula. `selection`: { from, to } ou null. `key`: a música (ao mudar, a
    * régua volta ao zoom de partida).
    */
