@@ -213,6 +213,7 @@ const ui = {
   selAddEnd: byId('sel-add-end'),
   selRecalc: byId('sel-recalc'),
   selRecalcText: byId('sel-recalc-text'),
+  selRecalcAi: byId('sel-recalc-ai'),
   selMeters: byId('sel-meters'),
   selFree: byId('sel-free'),
   selScope: byId('sel-scope'),
@@ -1364,6 +1365,8 @@ function renderSelection(scope = null) {
   ui.selAddEnd.hidden = sel.to !== last;
   for (const button of [ui.selAddStart, ui.selAddEnd]) button.disabled = listening;
   ui.selRecalcText.textContent = recalculating ? 'Cancelar' : 'Recalcular o trecho';
+  // O selo diz que quem ouve é o modelo; no Cancelar, não.
+  ui.selRecalcAi.hidden = recalculating;
   ui.selRecalc.disabled = !recalculating && (listening || pinned || !bridge.connected);
   setPressed(ui.selLock, allPinned, allPinned ? 'Travado: tirar o cadeado (L)' : 'Travar (L)');
   ui.selLock.disabled = listening;
