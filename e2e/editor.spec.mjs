@@ -100,6 +100,16 @@ test('Cifras: a linear e a grade editam o mesmo compasso; a Leitura junta o A re
   await expect
     .poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => [1, 6].includes(c.measure)).map((c) => `${c.measure + 1}:${c.name}`).join(' '))
     .toBe('2:E7 2:A7 7:A7 7:A7/C#');
+  // Na linear, o duplo clique no 2º tempo do compasso 4 (Gm A7) põe o cursor no A7; Tab grava e abre o 5.
+  await page.locator('#chord-strip .cby-m[data-index="3"] .cby-m__slot[data-beat="1"]').dblclick();
+  const field = page.locator('#chord-strip .mfield');
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((input) => input.value.slice(input.selectionStart, input.selectionEnd))).toBe('A7');
+  await page.keyboard.type('C7');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#chord-strip .mfield')).toHaveAttribute('aria-label', 'Acordes do compasso 5');
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await draft(page)).songs[0].cifra.chords.filter((c) => c.measure === 3).map((c) => c.name).join(' ')).toBe('Gm C7');
   // O olho esconde a grade, e a linear (a última à vista) não se esconde.
   await page.click('#c-view [data-view="grid"]');
   await expect(page.locator('#c-grid')).toBeHidden();

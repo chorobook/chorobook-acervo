@@ -7,9 +7,8 @@
 //
 // Clique seleciona um compasso (Shift+clique ou arrastar estende; de novo no único selecionado, tira
 // a seleção). A seleção tem o contorno da extensão (RangeOutline), na cor da seleção, com uma alça em
-// cada ponta: puxar uma alça muda aquela ponta. Num acorde (a casa de um tempo), o duplo clique
-// escreve ali mesmo (Enter grava, Tab vai ao tempo seguinte, Esc desiste); fora dele, o duplo clique
-// escreve o compasso todo. Clique direito abre as ações dos compassos. Clique numa parte (a etiqueta
+// cada ponta: puxar uma alça muda aquela ponta. Duplo clique (ou Enter) escreve o compasso (onEdit,
+// com o tempo da casa sob o ponteiro, para o cursor cair no acorde dele). Clique direito abre as ações dos compassos. Clique numa parte (a etiqueta
 // na faixa ou na visão geral) seleciona a parte; clique num compasso da visão geral rola a faixa até
 // ele.
 
@@ -21,15 +20,13 @@ const SELECTED = 'cby-m--sel';
 
 export class ChordStrip {
   /**
-   * `onSelect(from, to)` ao selecionar compassos; `onPickPart(start)` numa parte; `onEdit(measure)`
-   * no duplo clique fora de um acorde; `onEditChord(measure, beat)` no duplo clique num acorde;
-   * `onChord(measure, beat, text)` ao gravar o acorde da casa (text null: desistiu); `onMenu(x, y)`
-   * no clique direito; `onPartMenu(start, x, y)` no clique direito na etiqueta de uma parte;
-   * `onSeek(time)` leva a agulha; `onField(input)`, opcional, quando a casa abre o campo (para o
-   * teclado de símbolos).
+   * `onSelect(from, to)` ao selecionar compassos; `onPickPart(start)` numa parte; `onEdit(measure,
+   * beat)` no duplo clique ou Enter num compasso (beat: o tempo da casa sob o ponteiro, ou null);
+   * `onMenu(x, y)` no clique direito; `onPartMenu(start, x, y)` no clique direito na etiqueta de uma
+   * parte; `onSeek(time)` leva a agulha.
    */
-  constructor(root, { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onPartMenu, onSeek, onField }) {
-    this.callbacks = { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onPartMenu, onSeek, onField };
+  constructor(root, { onSelect, onPickPart, onEdit, onMenu, onPartMenu, onSeek }) {
+    this.callbacks = { onSelect, onPickPart, onEdit, onMenu, onPartMenu, onSeek };
     this.overview = new OverviewView((start) => this.pickPart(start));
     // As cores (e as das partes) vêm da classe cby-reading, que a faixa já tem.
     this.overview.element.classList.add('cby-reading');
@@ -93,16 +90,14 @@ export class ChordStrip {
       const index = this.strip.indexAtX(event.clientX);
       this.picker.reclick.cancel();
       if (index === null) return;
-      const beat = beatAt(event);
-      if (beat === null) onEdit(index);
-      else this.callbacks.onEditChord(index, beat);
+      onEdit(index, beatAt(event));
     });
     this.measureRow.addEventListener('keydown', (event) => {
       const index = indexOf(event);
       if (event.key === 'Enter' && index !== null) {
         event.preventDefault();
         if (this.selection?.from !== index || this.selection?.to !== index) this.picker.pick(index);
-        onEdit(index);
+        onEdit(index, null);
       }
     });
     this.partRow.addEventListener('click', (event) => {
@@ -119,48 +114,9 @@ export class ChordStrip {
     });
   }
 
-  /**
-   * Escreve o acorde do tempo `beat` do compasso `index` na própria casa. `onChord(index, beat,
-   * texto)` grava (e redesenha a faixa); Tab segue para a casa seguinte (Shift+Tab, a anterior).
-   */
-  editChord(index, beat, text) {
-    const slot = this.strip.slotAt(index, beat);
-    if (!slot) return;
-    const input = document.createElement('input');
-    input.className = 'cby-m__input';
-    input.value = text;
-    input.setAttribute('aria-label', `Acorde do compasso ${index + 1}, tempo ${beat + 1}`);
-    slot.replaceChildren(input);
-    slot.classList.add('cby-m__slot--editing');
-    input.focus();
-    input.select();
-    this.callbacks.onField?.(input);
-    let done = false;
-    const finish = (save, step = 0) => {
-      if (done) return;
-      done = true;
-      const next = step ? this.slotNear(index, beat, step) : null;
-      if (save && input.value.trim() !== text) this.callbacks.onChord(index, beat, input.value);
-      else this.callbacks.onChord(index, beat, null);
-      if (next) this.callbacks.onEditChord(next.index, next.beat);
-    };
-    input.addEventListener('keydown', (event) => {
-      event.stopPropagation();
-      if (event.key === 'Enter') finish(true);
-      else if (event.key === 'Escape') finish(false);
-      else if (event.key === 'Tab') {
-        event.preventDefault();
-        finish(true, event.shiftKey ? -1 : 1);
-      }
-    });
-    input.addEventListener('blur', () => finish(true));
-  }
-
-  /** A casa `step` casas adiante (ou atrás) da do compasso `index`, tempo `beat`; null nas pontas. */
-  slotNear(index, beat, step) {
-    const all = this.strip.shown.flatMap((bar) => bar.slots.map((slot) => ({ index: bar.index, beat: slot.beat })));
-    const at = all.findIndex((slot) => slot.index === index && slot.beat === beat);
-    return all[at + step] ?? null;
+  /** A célula do compasso `index` na linear (para o campo de escrever), ou null. */
+  cellOf(index) {
+    return this.strip.cell(index) ?? null;
   }
 
   /** A etiqueta de uma parte (na visão geral ou na linear): escolhe a parte e leva a agulha ao começo dela. */

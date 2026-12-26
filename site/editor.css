@@ -819,9 +819,9 @@ input:focus-visible,
   color: var(--accent);
 }
 
-/* Ajuda para escrever acordes (painel das cifras): exemplos em duas colunas. */
+/* Ajuda para escrever acordes (embaixo do teclado de símbolos): exemplos em duas colunas. */
 .chord-help {
-  flex-basis: 100%;
+  margin-top: 4px;
   font-size: 13px;
 }
 
@@ -2241,30 +2241,6 @@ input:focus-visible,
   width: 220px;
 }
 
-.cnow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  align-items: center;
-  margin: 8px 0;
-}
-
-.cnow__box {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  min-width: 140px;
-}
-
-.cnow__chord {
-  font: 700 28px/1.1 Georgia, 'Times New Roman', serif;
-}
-
-.cnow__chord--next {
-  font-size: 18px;
-  color: var(--soft);
-}
-
 /* As cores das partes: cada lugar usa --part como quiser (faixa, etiquetas, player, marcar). */
 .part-A { --part: #e0a458; }
 .part-B { --part: #6fb3d2; }
@@ -2307,27 +2283,16 @@ input:focus-visible,
   --cby-range: var(--info);
 }
 
-#chord-strip .cby-m__slot--editing {
-  padding: 0 2px;
-}
-
-/* O acorde escrito na própria casa (duplo clique nele). */
-.cby-m__input {
-  width: 100%;
-  min-width: 0;
-  height: 30px;
-  padding: 0 4px;
-  border: 1px solid var(--accent);
+/* O campo de escrever o compasso (measurefield.js), sobre a célula, na linear e na grade */
+.mfield {
+  position: absolute;
+  z-index: 3;
+  padding: 0 8px;
+  border: 2px solid var(--accent);
   border-radius: 4px;
   background: var(--ground);
   color: var(--text);
   font: 700 15px/1 Georgia, 'Times New Roman', serif;
-  text-align: center;
-}
-
-.field--chords {
-  width: 220px;
-  min-height: 32px;
 }
 
 .field--label {
@@ -3582,8 +3547,29 @@ input:focus-visible,
   background: color-mix(in srgb, var(--info) 18%, transparent);
 }
 
-.creading__edit {
-  position: absolute;
-  z-index: 3;
-  font-weight: 700;
+/* A grade de editar: as células com a cara das da linear (o cartão, a borda na cor da parte) e a
+   mesma seleção; o campo de escrever entra por cima (position: relative) */
+.cgrid {
+  position: relative;
+}
+
+.cgrid .cby-row__bars {
+  gap: 3px;
+  padding-left: 3px;
+  border-left: 0;
+}
+
+.cgrid .cby-cell {
+  border: 1px solid var(--cby-part, var(--edge));
+  border-radius: 4px;
+  background: var(--raised);
+}
+
+.cgrid .cby-cell:hover {
+  filter: brightness(1.15);
+}
+
+.cgrid .cby-cell--sel:not(.cby-cell--current) {
+  border-color: var(--info);
+  background: color-mix(in srgb, var(--info) 16%, var(--raised));
 }

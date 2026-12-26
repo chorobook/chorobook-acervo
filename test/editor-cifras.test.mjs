@@ -17,10 +17,9 @@ import {
   withoutMeasures,
   withMeasureAtStart,
   textOfChords,
-  withChordAt,
   withEnding,
   withMeasureText,
-  withMeasuresText,
+  wordRange,
   readingPlays,
   chordName,
   splitMarks,
@@ -179,20 +178,12 @@ test('cifras: compasso vazio no início', () => {
   assert.deepEqual(withMeasureAtStart(cifra), { parts: [{ label: 'A', startMeasure: 1, length: 4 }], chords: [chord(1, 0, 'C')], endings: [{ measure: 4, number: 1 }] });
 });
 
-test('cifras: o acorde de um tempo, na célula', () => {
-  const cifra = { ...emptyCifra(), chords: [{ measure: 0, beat: 0, name: 'C' }, { measure: 0, beat: 1, name: 'G7' }] };
-  assert.deepEqual(withChordAt(cifra, 0, 1, ' D7 ').chords.map((c) => c.name), ['C', 'D7'], 'troca');
-  assert.deepEqual(withChordAt(cifra, 0, 1, '').chords.map((c) => c.name), ['C'], 'vazio apaga');
-  assert.deepEqual(withChordAt(cifra, 1, 0, 'F').chords.map((c) => [c.measure, c.name]), [[0, 'C'], [0, 'G7'], [1, 'F']], 'põe em ordem');
-  assert.match(withChordAt(cifra, 0, 0, 'C G').error, /Um acorde por tempo/);
-});
-
-test('cifras: o mesmo texto nas vezes de um compasso da leitura', () => {
-  const cifra = { parts: [], chords: [chord(0, 0, 'Dm'), chord(4, 0, 'Dm'), chord(9, 0, 'G7')], endings: [] };
-  const beatsOf = [2, 2, 2, 2, 2, 2, 2, 2, 2, 3];
-  const next = withMeasuresText(cifra, [0, 4, 9], 'A7 A7/C#', beatsOf);
-  assert.deepEqual(next.chords, [chord(0, 0, 'A7'), chord(0, 1, 'A7/C#'), chord(4, 0, 'A7'), chord(4, 1, 'A7/C#'), chord(9, 0, 'A7'), chord(9, 2, 'A7/C#')], 'cada um nos seus tempos (em 3 tempos, o segundo vai no 3)');
-  assert.ok(withMeasuresText(cifra, [0, 4], 'A B C D E', beatsOf).error, 'não cabe: nada muda');
+test('cifras: o cursor do duplo clique cai na palavra do tempo', () => {
+  assert.deepEqual(wordRange('Dm A7', 1, 2), [3, 5], 'o A7 está no tempo 2');
+  assert.deepEqual(wordRange('Dm A7', 0, 2), [0, 2]);
+  assert.deepEqual(wordRange('C . . G', 3, 4), [6, 7], 'com pontos, uma palavra por tempo');
+  assert.deepEqual(wordRange('Dm', 1, 2), [0, 2], 'sem acorde no tempo: o que vem antes');
+  assert.equal(wordRange('', 0, 2), null);
 });
 
 test('cifras: as vezes de cada compasso da leitura, com as linhas "como acima"', () => {

@@ -77,6 +77,24 @@ export function textOfChords(chords, beats) {
   return slots.join(' ');
 }
 
+/**
+ * As posições [início, fim] da palavra do tempo `beat` no texto de um compasso de `beats` tempos (para
+ * o cursor cair no acorde do duplo clique); null se o texto não tem palavra ali.
+ */
+export function wordRange(text, beat, beats) {
+  const words = [...text.matchAll(/\S+/g)];
+  if (words.length === 0) return null;
+  const tokens = words.map((w) => w[0]);
+  let index;
+  if (tokens.some(isHold)) index = Math.round(beat / (tokens.length > beats ? 0.5 : 1));
+  else {
+    const placed = chordsFromText(text, beats) ?? [];
+    index = placed.findLastIndex((c) => c.beat <= beat);
+  }
+  const word = words[Math.max(0, Math.min(index, words.length - 1))];
+  return [word.index, word.index + word[0].length];
+}
+
 /** Troca os acordes de um compasso pelo texto escrito; vazio apaga, "%" repete o compasso anterior. */
 export function withMeasureText(cifra, measure, text, beats) {
   const placed = text.trim() === REPEAT ? repeatOf(cifra, measure, beats) : chordsFromText(text, beats);
@@ -120,19 +138,6 @@ export function withMarks(chords, marks = []) {
 }
 
 /**
- * O mesmo texto em vários compassos (as vezes de um compasso da leitura): cada um com os seus tempos.
- * Se não couber em algum, nada muda.
- */
-export function withMeasuresText(cifra, measures, text, beatsOf) {
-  let next = cifra;
-  for (const measure of measures) {
-    next = withMeasureText(next, measure, text, beatsOf[measure]);
-    if (next.error) return next;
-  }
-  return next;
-}
-
-/**
  * Na leitura (as linhas de compactLines), todas as vezes de cada compasso escrito: as que ele mesmo
  * representa (`indices`, com o ritornelo) e as das linhas "como acima" que apontam para ele. A chave é
  * o primeiro compasso da célula escrita (o primeiro de `indices`, como no data-measures da grade).
@@ -156,14 +161,6 @@ export function readingPlays(shown) {
   }
   for (const list of plays.values()) list.sort((x, y) => x - y);
   return plays;
-}
-
-/** O acorde do tempo `beat` do compasso `measure` (vazio apaga); um nome só, sem espaço. */
-export function withChordAt(cifra, measure, beat, text) {
-  const name = text.trim() && chordName(text.trim());
-  if (/\s/.test(name)) return error('Um acorde por tempo: para vários, escreva o compasso todo (Enter).');
-  const others = cifra.chords.filter((c) => c.measure !== measure || c.beat !== beat);
-  return { ...cifra, chords: sortChords(name ? [...others, { measure, beat, name }] : others) };
 }
 
 /** Os acordes e as casas dos compassos de `template` (uma parte da cifra pronta) a partir de `start`, até `end`. */

@@ -1,8 +1,8 @@
 // O teclado de símbolos das Cifras: as notas, as alterações, as qualidades mais comuns no choro e os
-// símbolos (N.C., breque, %, "/" continua), para escrever sem decorar a grafia. Um teclado só serve aos
-// três campos de escrever (o do compasso, a casa de um acorde na Tocada e o campo da Leitura): quem
-// abre um campo chama attach, e o teclado aparece logo depois de `anchor`. As teclas não tiram o foco
-// do campo, e o que elas escrevem entra no desfazer do próprio campo (Ctrl+Z).
+// símbolos (N.C., breque, %, "/" continua), para escrever sem decorar a grafia. Um teclado só serve ao
+// campo do compasso (MeasureField), na linear e na grade: quem abre o campo chama attach, e o teclado
+// aparece logo depois de `anchor`. As teclas não tiram o foco do campo, e o que elas escrevem entra no
+// desfazer do próprio campo (Ctrl+Z). Embaixo, a ajuda dos acordes mais complicados (`help`).
 //
 // As linhas de Marca e de Duração ficam à vista, desativadas: mostram o que vem depois (fermata, segno,
 // coda e a partitura), sem a pessoa procurar.
@@ -24,8 +24,8 @@ const ROWS = [
   ['Símbolo', [
     { text: 'N.C.', small: 'nc', add: 'word', value: 'N.C.', cls: 'chordpad__key--nc', title: 'Sem acorde: a harmonia para e a melodia segue' },
     { text: '𝄽 breque', small: 'brk', add: 'word', value: 'breque', cls: 'chordpad__key--stop', title: 'Breque: todos param até o próximo acorde' },
-    { text: '%', small: '%', add: 'word', value: '%', many: true, title: 'O compasso anterior de novo' },
-    { text: '/ continua', small: '/', add: 'hold', many: true, cls: 'chordpad__key--wide', title: 'O acorde de antes continua neste tempo: "/ breque" põe o breque só no tempo 2' },
+    { text: '%', small: '%', add: 'word', value: '%', title: 'O compasso anterior de novo' },
+    { text: '/ continua', small: '/', add: 'hold', cls: 'chordpad__key--wide', title: 'O acorde de antes continua neste tempo: "/ breque" põe o breque só no tempo 2' },
     { text: '␣ próximo tempo', small: 'espaço', add: 'next', cls: 'chordpad__key--wide' },
     { text: '⌫', small: '⌫', add: 'back', title: 'Apaga' },
     { text: '↶', small: 'Ctrl Z', add: 'undo', title: 'Desfaz' },
@@ -35,15 +35,18 @@ const ROWS = [
 ];
 
 export class ChordPad {
-  constructor() {
+  /** @param {{ help?: HTMLElement }} options `help`: a ajuda de escrever, embaixo das teclas. */
+  constructor({ help } = {}) {
     this.root = document.createElement('div');
     this.root.className = 'chordpad';
     this.root.setAttribute('role', 'group');
     this.root.setAttribute('aria-label', 'Teclado de símbolos');
     this.root.hidden = true;
     this.input = null;
-    this.single = false;
     this.root.replaceChildren(...ROWS.map(([label, keys]) => this.row(label, keys)));
+    if (help) this.root.append(help);
+    // Nada no teclado tira o foco do campo (nem abrir a ajuda): o campo fecharia.
+    this.root.addEventListener('mousedown', (event) => event.preventDefault());
     // A nota no começo de um acorde sai maiúscula (c d e… escrevem C D E…): o b minúsculo depois dela é o bemol.
     this.onKey = (event) => {
       if (event.ctrlKey || event.metaKey || event.altKey || !/^[a-g]$/.test(event.key) || !this.atWordStart()) return;
@@ -75,22 +78,14 @@ export class ChordPad {
     }
     button.title = key.later ?? key.title ?? '';
     button.disabled = Boolean(key.later);
-    if (key.many) button.dataset.many = '';
-    // Sem tirar o foco do campo.
-    button.addEventListener('mousedown', (event) => event.preventDefault());
     button.addEventListener('click', () => this.press(key));
     return button;
   }
 
-  /**
-   * Mostra o teclado para `input`, logo depois de `anchor`. `single`: o campo leva um acorde só (a casa
-   * de um tempo): % e "/ continua" ficam desativados, e "próximo tempo" vai à casa seguinte (Tab).
-   */
-  attach(input, { anchor, single = false }) {
+  /** Mostra o teclado para `input`, logo depois de `anchor`. */
+  attach(input, { anchor }) {
     if (this.input) this.detach();
     this.input = input;
-    this.single = single;
-    for (const button of this.root.querySelectorAll('[data-many]')) button.disabled = single;
     anchor.after(this.root);
     this.root.hidden = false;
     input.addEventListener('keydown', this.onKey);
@@ -121,14 +116,10 @@ export class ChordPad {
     input.focus();
     if (key.add === 'undo') document.execCommand('undo');
     else if (key.add === 'back') document.execCommand('delete');
-    else if (key.add === 'next') {
-      if (this.single) input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-      else this.type(' ');
-    } else if (key.add === 'hold') this.type(`${this.atWordStart() ? '' : ' '}/ `);
-    else if (key.add === 'word') {
-      // Um acorde novo: na casa de um tempo, troca o que havia (menos o baixo depois de "/").
-      if (this.single && !this.atWordStart()) input.select();
-      this.type(this.atWordStart() || (this.single && input.selectionStart === 0) ? key.value : ` ${key.value}`);
-    } else this.type(key.value);
+    else if (key.add === 'next') this.type(' ');
+    else if (key.add === 'hold') this.type(`${this.atWordStart() ? '' : ' '}/ `);
+    // Um acorde novo começa depois de um espaço (o texto selecionado é trocado, como ao digitar).
+    else if (key.add === 'word') this.type(this.atWordStart() || input.selectionStart !== input.selectionEnd ? key.value : ` ${key.value}`);
+    else this.type(key.value);
   }
 }
