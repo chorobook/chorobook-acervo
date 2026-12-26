@@ -244,7 +244,7 @@ const ui = {
   cStripHint: byId('c-strip-hint'),
   cReading: byId('c-reading'),
   cGrid: byId('c-grid'),
-  cRead: byId('c-read'),
+  cMode: byId('c-mode'),
   cReadingHint: byId('c-reading-hint'),
   cFrozen: byId('c-frozen'),
   cReopen: byId('c-reopen'),
@@ -2907,7 +2907,7 @@ function renderCifraView(hasCifra) {
   const { mode, played, grid: gridShown } = cview.view;
   const editing = !hasCifra || mode === 'edit';
   ui.cViewBar.hidden = !hasCifra;
-  ui.cRead.setAttribute('aria-pressed', String(!editing));
+  for (const button of ui.cMode.querySelectorAll('[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === (editing ? 'edit' : 'reading')));
   for (const button of ui.cView.querySelectorAll('[data-view]')) {
     const on = cview.view[button.dataset.view];
     button.setAttribute('aria-pressed', String(on));
@@ -2961,8 +2961,10 @@ ui.cView.addEventListener('click', (event) => {
   saveView({ [view]: !cview.view[view] });
   renderCifras();
 });
-ui.cRead.addEventListener('click', () => {
-  saveView({ mode: cview.view.mode === 'reading' ? 'edit' : 'reading' });
+ui.cMode.addEventListener('click', (event) => {
+  const mode = event.target.closest('[data-mode]')?.dataset.mode;
+  if (!mode || mode === cview.view.mode) return;
+  saveView({ mode });
   // A seleção não vale na Leitura (só de ler).
   Object.assign(cview, { sel: null, part: null, note: '' });
   renderCifras();

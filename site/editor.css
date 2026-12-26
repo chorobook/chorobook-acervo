@@ -3438,7 +3438,46 @@ input:focus-visible,
   display: none;
 }
 
-/* A Leitura (o livro), a linear e a grade: botões de ícone, acesos como os do player (.round) */
+/* Editar ou Leitura: duas posições numa peça só; acender uma apaga a outra */
+.switcher {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--inset);
+}
+
+.switcher__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.switcher__btn:hover:not([aria-pressed='true']) {
+  color: var(--text);
+}
+
+.switcher__btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--ground);
+  font-weight: 600;
+  cursor: default;
+}
+
+.switcher__btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* A linear e a grade: botões de ícone, acesos como os do player (.round) */
 .cview__views {
   display: inline-flex;
   gap: 6px;
