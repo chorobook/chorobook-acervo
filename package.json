@@ -4,10 +4,16 @@
   "private": true,
   "description": "Transcrições sincronizadas com vídeos do YouTube, para a extensão do ChoroBook.",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "validate": "node scripts/validate.mjs",
     "build": "node scripts/build.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

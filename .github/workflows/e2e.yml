@@ -1,0 +1,40 @@
+name: Navegador
+
+# Os testes de navegador do editor (pasta e2e): só no PR develop → main, a publicação em lote, e à
+# mão pela aba Actions. Os PRs do dia a dia ficam só com os testes rápidos (workflow Acervo).
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # O build conta as revisões no histórico inteiro.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorio-navegador
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

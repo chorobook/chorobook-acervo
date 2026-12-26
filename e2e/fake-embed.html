@@ -1,0 +1,98 @@
+<!doctype html>
+<!--
+  O player do YouTube embutido e a ponte da extensão, de mentira, para os testes de navegador. Os
+  testes servem esta página no endereço do player (youtube-nocookie.com/embed/…), então o editor fala
+  com ela como fala com os de verdade: a API do iframe (JSON em texto) e a ponte (objetos com
+  target "chorobook-bridge", veja docs/PONTE.md na extensão). A escuta responde com uma escuta de
+  verdade gravada (fixtures/escuta.json), que helpers.mjs põe na constante ESCUTA.
+-->
+<meta charset="utf-8" />
+<title>player de teste</title>
+<body style="margin:0;background:#111;color:#999;font:12px sans-serif">player de teste</body>
+<script>
+  const ESCUTA = __ESCUTA__;
+  const VIDEO_ID = location.pathname.split('/').pop();
+  const DURATION = 180;
+  const SOURCE = 'chorobook-bridge';
+  const send = (data) => parent.postMessage(data, '*');
+
+  // O vídeo: um relógio que anda quando "toca".
+  const video = { time: 0, at: performance.now(), state: -1, rate: 1, muted: false };
+  const now = () => {
+    if (video.state === 1) video.time = Math.min(DURATION, video.time + ((performance.now() - video.at) / 1000) * video.rate);
+    video.at = performance.now();
+    return video.time;
+  };
+  const setState = (state) => {
+    now();
+    video.state = state;
+  };
+
+  // A API do iframe: depois do "listening", avisa o estado a cada 250 ms.
+  let listening = false;
+  const info = () => ({
+    currentTime: now(),
+    duration: DURATION,
+    playerState: video.state,
+    playbackRate: video.rate,
+    muted: video.muted,
+    videoData: { title: 'Choro de teste', author: 'Canal de teste', video_id: VIDEO_ID },
+  });
+  setInterval(() => listening && send(JSON.stringify({ event: 'infoDelivery', info: info() })), 250);
+  const commands = {
+    playVideo: () => setState(1),
+    pauseVideo: () => setState(2),
+    seekTo: ([seconds]) => {
+      now();
+      video.time = seconds;
+      if (video.state === -1 || video.state === 5) setState(1); // seekTo num vídeo parado dá play
+    },
+    mute: () => (video.muted = true),
+    unMute: () => (video.muted = false),
+    setPlaybackRate: ([rate]) => {
+      now();
+      video.rate = rate;
+    },
+  };
+
+  // A ponte: o "ready" ao carregar e a cada "hello", a posição a cada 100 ms, e as escutas.
+  let job = null;
+  const ready = () => send({ source: SOURCE, type: 'ready', protocol: 3, videoId: VIDEO_ID });
+  setInterval(() => {
+    send({ source: SOURCE, type: 'time', time: now(), paused: video.state !== 1, rate: video.rate, duration: DURATION, ad: false, listening: job !== null });
+  }, 100);
+  function listen({ id, waveOnly }) {
+    job = id;
+    let heard = 0;
+    const timer = setInterval(() => {
+      if (job !== id) return clearInterval(timer);
+      heard = Math.min(1, heard + 0.25);
+      send({ source: SOURCE, type: 'progress', id, heard });
+      if (heard < 1) return;
+      clearInterval(timer);
+      job = null;
+      const { beats, downbeats, analysis, wave, millis } = ESCUTA.beats;
+      send(waveOnly ? { source: SOURCE, type: 'wave', id, wave } : { source: SOURCE, type: 'beats', id, beats, downbeats, analysis, wave, millis });
+    }, 150);
+  }
+
+  window.addEventListener('message', (event) => {
+    if (event.source !== parent) return;
+    const data = event.data;
+    if (typeof data === 'string') {
+      const message = JSON.parse(data);
+      if (message.event === 'listening') {
+        listening = true;
+        send(JSON.stringify({ event: 'onReady' }));
+      }
+      if (message.event === 'command') commands[message.func]?.(message.args ?? []);
+      return;
+    }
+    if (data?.target !== SOURCE) return;
+    if (data.type === 'hello') ready();
+    if (data.type === 'listen') listen(data);
+    if (data.type === 'cancel' && job === data.id) job = null;
+    if (data.type === 'preview') send({ source: SOURCE, type: 'previewed', id: data.id });
+  });
+  ready();
+</script>
