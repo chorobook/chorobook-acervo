@@ -6859,7 +6859,7 @@ function paintWave(canvas, waves, from, to) {
 }
 function tickNodes(from, to, step, minor, at) {
   const nodes = [];
-  const decimals = step < 1 ? 1 : 0;
+  const decimals = step < 0.1 - 1e-9 ? 2 : step < 1 ? 1 : 0;
   const first = Math.ceil(from / minor - 1e-6);
   for (let i = first; i * minor <= to + 1e-6; i++) {
     const t = i * minor;
@@ -6875,6 +6875,15 @@ function tickNodes(from, to, step, minor, at) {
 // src/reading/rulerlens.ts
 var LENS_SECONDS = 4;
 var FINE_FACTOR = 10;
+var LENS_MIN_ZOOM = 4;
+var LENS_STEPS = [1, 0.5, 0.2, 0.1, 0.05];
+function lensStep(seconds) {
+  return LENS_STEPS.find((step) => seconds / step >= 4) ?? LENS_STEPS[LENS_STEPS.length - 1];
+}
+function lensSeconds(visible, hostWidth, lensWidth) {
+  if (!(visible > 0 && hostWidth > 0 && lensWidth > 0)) return LENS_SECONDS;
+  return Math.min(LENS_SECONDS, visible * lensWidth / hostWidth / LENS_MIN_ZOOM);
+}
 var RulerLens = class {
   element = el("div", "cby-ruler__lens");
   track = el("div", "cby-ruler__lens-track", void 0, this.element);
@@ -6884,11 +6893,14 @@ var RulerLens = class {
     this.element.classList.toggle("cby-ruler__lens--below", options.below === true);
     this.element.hidden = true;
   }
-  show({ time, bounds, range, waves, fine, x, hostWidth }) {
-    const half = LENS_SECONDS / 2;
+  show({ time, bounds, range, waves, fine, x, hostWidth, visibleSeconds }) {
+    this.element.hidden = false;
+    const seconds = visibleSeconds === void 0 ? LENS_SECONDS : lensSeconds(visibleSeconds, hostWidth, this.track.clientWidth);
+    const half = seconds / 2;
     const from = time - half;
-    const at = (t) => (t - from) / LENS_SECONDS * 100;
-    const nodes = tickNodes(Math.max(bounds.from, from), Math.min(bounds.to, time + half), 1, 0.1, at);
+    const at = (t) => (t - from) / seconds * 100;
+    const step = lensStep(seconds);
+    const nodes = tickNodes(Math.max(bounds.from, from), Math.min(bounds.to, time + half), step, step / 5, at);
     if (range) {
       const band = el("span", "cby-ruler__lens-loop");
       const a = Math.max(0, at(range.from));
@@ -6899,7 +6911,7 @@ var RulerLens = class {
     nodes.push(el("span", "cby-ruler__lens-center"));
     if (waves.length) nodes.unshift(this.wave);
     this.track.replaceChildren(...nodes);
-    if (waves.length) paintWave(this.wave, waves, from, from + LENS_SECONDS);
+    if (waves.length) paintWave(this.wave, waves, from, from + seconds);
     this.time.textContent = `${clockText(time, 2)}${fine ? " · fino" : ""}`;
     this.element.hidden = false;
     const width = this.element.offsetWidth;
@@ -6907,6 +6919,266 @@ var RulerLens = class {
   }
   hide() {
     this.element.hidden = true;
+  }
+};
+
+// src/reading/rulersongs.ts
+var SVG2 = "http://www.w3.org/2000/svg";
+function lockIcon() {
+  const svg = document.createElementNS(SVG2, "svg");
+  svg.setAttribute("class", "cby-ruler__lock");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2.6");
+  svg.setAttribute("aria-hidden", "true");
+  const body = document.createElementNS(SVG2, "rect");
+  for (const [k, v] of Object.entries({ x: "4", y: "11", width: "16", height: "10", rx: "2" })) body.setAttribute(k, v);
+  const shackle = document.createElementNS(SVG2, "path");
+  shackle.setAttribute("d", "M8 11V7a4 4 0 0 1 8 0v4");
+  svg.append(body, shackle);
+  return svg;
+}
+var movable = (view) => view.editable && !view.songs[view.current]?.confirmed;
+var DRAG_PX = 4;
+var KEY_STEP = 0.1;
+var KEY_STEP_BIG = 1;
+function songGaps(songs, span, min) {
+  const ranges = songs.flatMap((song) => song.range ? [song.range] : []).sort((a, b) => a.from - b.from);
+  const gaps = [];
+  let at = span.from;
+  for (const range of ranges) {
+    if (range.from - at >= min) gaps.push({ from: at, to: range.from });
+    at = Math.max(at, range.to);
+  }
+  if (span.to - at >= min) gaps.push({ from: at, to: span.to });
+  return gaps;
+}
+function songLimits(songs, index, span) {
+  const own = songs[index]?.range;
+  let min = span.from;
+  let max = span.to;
+  if (!own) return { min, max };
+  for (const [i, song] of songs.entries()) {
+    if (i === index || !song.range) continue;
+    if (song.range.to <= own.from + 1e-6) min = Math.max(min, song.range.to);
+    if (song.range.from >= own.to - 1e-6) max = Math.min(max, song.range.from);
+  }
+  return { min, max };
+}
+var RulerSongs = class {
+  constructor(track, host, handlers) {
+    this.host = host;
+    this.handlers = handlers;
+    this.layer = el("div", "cby-ruler__songs", void 0, track);
+    this.preview = el("span", "cby-ruler__song cby-ruler__song--new", void 0, track);
+    this.preview.hidden = true;
+    this.grips = [0, 1].map((k) => {
+      const grip = el("span", "cby-ruler__grip", void 0, track);
+      grip.tabIndex = 0;
+      grip.setAttribute("role", "slider");
+      grip.setAttribute("aria-label", k === 0 ? "Começo da música" : "Fim da música");
+      grip.title = "Arraste (Ctrl: fino) ou use as setas (Shift: 1 s)";
+      grip.hidden = true;
+      grip.addEventListener("keydown", (event) => this.key(event, k));
+      grip.addEventListener("keyup", (event) => this.keyUp(event));
+      grip.addEventListener("blur", () => this.keyUp(null));
+      return grip;
+    });
+  }
+  layer;
+  preview;
+  grips;
+  view = null;
+  segments = [];
+  drag = null;
+  keyRange = null;
+  renaming = false;
+  /** Se as músicas estão na régua (a régua passa os gestos para cá). */
+  get active() {
+    return this.view !== null;
+  }
+  get dragging() {
+    return this.drag?.moved ?? false;
+  }
+  /** As músicas (null: a régua sem elas). */
+  render(view) {
+    if (this.renaming) return;
+    this.view = view;
+    this.layer.hidden = view === null;
+    if (!view) {
+      this.layer.replaceChildren();
+      this.segments = [];
+      for (const grip of this.grips) grip.hidden = true;
+      return;
+    }
+    this.segments = view.songs.map((song, index) => {
+      if (!song.range) return null;
+      const node2 = el("span", "cby-ruler__song");
+      node2.classList.toggle("cby-ruler__song--current", index === view.current);
+      node2.classList.toggle("cby-ruler__song--confirmed", song.confirmed === true);
+      node2.dataset.index = String(index);
+      const label = el("span", "cby-ruler__song-label", song.label, node2);
+      if (song.confirmed) label.prepend(lockIcon());
+      node2.title = index === view.current ? `${song.label}: ${clockText(song.range.from)}–${clockText(song.range.to)}` : `Editar ${song.label}`;
+      return node2;
+    });
+    this.layer.replaceChildren(...this.segments.filter((node2) => node2 !== null));
+    this.place();
+  }
+  /** Tudo o que depende da escala, de novo (o zoom mudou). */
+  place() {
+    const view = this.view;
+    if (!view) return;
+    view.songs.forEach((song, index) => {
+      const node2 = this.segments[index];
+      if (node2 && song.range) this.placeSegment(node2, song.range);
+    });
+    this.placeGrips(this.current);
+  }
+  get current() {
+    return this.view?.songs[this.view.current]?.range ?? null;
+  }
+  placeSegment(node2, range) {
+    const from = this.host.percent(range.from);
+    node2.style.left = `${from}%`;
+    node2.style.width = `${this.host.percent(range.to) - from}%`;
+  }
+  placeGrips(range) {
+    const view = this.view;
+    const visible = this.host.visible();
+    [range?.from, range?.to].forEach((time, k) => {
+      const grip = this.grips[k];
+      const hide = !view || !movable(view) || time === void 0 || time < visible.from || time > visible.to;
+      grip.hidden = hide;
+      if (hide) return;
+      grip.style.left = `${this.host.percent(time)}%`;
+      grip.setAttribute("aria-valuetext", clockText(time));
+    });
+  }
+  /** O que um toque faz, pelo lugar: alça, outra música, espaço vazio ou o resto (agulha). */
+  kindAt(target, time) {
+    const view = this.view;
+    const grip = this.grips.indexOf(target);
+    if (grip >= 0 && movable(view)) return { kind: "edge", grip };
+    const index = view.songs.findIndex((song) => song.range && time >= song.range.from && time <= song.range.to);
+    if (index >= 0 && index !== view.current) return { kind: "select", index };
+    if (index >= 0 || !view.editable) return { kind: "seek" };
+    const gap = songGaps(view.songs, this.host.span(), view.minLength).find((g) => time >= g.from && time <= g.to);
+    return gap ? { kind: "create", gap } : { kind: "seek" };
+  }
+  /** Um toque na faixa; devolve se é das músicas (senão, a régua trata). */
+  down(event) {
+    if (!this.view || event.target.closest?.("input")) return this.view !== null;
+    const time = this.host.timeAt(event.clientX);
+    const kind = this.kindAt(event.target, time);
+    const start = kind.kind === "edge" ? kind.grip === 0 ? this.current.from : this.current.to : time;
+    this.drag = { ...kind, startX: event.clientX, x: event.clientX, anchor: time, time: start, moved: false };
+    return true;
+  }
+  move(event) {
+    const drag = this.drag;
+    const view = this.view;
+    if (!drag || !view || drag.kind !== "edge" && drag.kind !== "create") return;
+    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX) return;
+    drag.moved = true;
+    const span = this.host.span();
+    const visible = this.host.visible();
+    const time = event.ctrlKey ? Math.min(span.to, Math.max(span.from, drag.time + (event.clientX - drag.x) / (this.host.width() || 1) * (visible.to - visible.from) / FINE_FACTOR)) : this.host.timeAt(event.clientX);
+    drag.time = time;
+    drag.x = event.clientX;
+    if (drag.kind === "edge") {
+      const { from, to } = this.current;
+      const { min, max } = songLimits(view.songs, view.current, span);
+      drag.range = drag.grip === 0 ? { from: Math.max(min, Math.min(time, to - view.minLength)), to } : { from, to: Math.min(max, Math.max(time, from + view.minLength)) };
+      const node2 = this.segments[view.current];
+      if (node2) this.placeSegment(node2, drag.range);
+      this.placeGrips(drag.range);
+      this.host.showLens(drag.grip === 0 ? drag.range.from : drag.range.to, drag.range, event.ctrlKey);
+    } else {
+      const clamped = Math.max(drag.gap.from, Math.min(drag.gap.to, time));
+      drag.range = { from: Math.min(drag.anchor, clamped), to: Math.max(drag.anchor, clamped) };
+      this.preview.hidden = false;
+      this.placeSegment(this.preview, drag.range);
+      this.host.showLens(clamped, drag.range, event.ctrlKey);
+    }
+  }
+  /** Ao soltar (`apply`: false, cancelado com Esc ou pelo navegador). */
+  up(event, apply) {
+    const drag = this.drag;
+    this.drag = null;
+    this.preview.hidden = true;
+    this.host.hideLens();
+    if (!drag || !this.view) return;
+    const long = drag.range !== void 0 && drag.range.to - drag.range.from >= this.view.minLength;
+    if (apply && drag.kind === "select" && !drag.moved) this.handlers.onSongSelect?.(drag.index);
+    else if (apply && !drag.moved && event) this.handlers.onSeek(this.host.timeAt(event.clientX));
+    else if (apply && long && drag.kind === "edge") this.handlers.onSongRange?.(drag.range);
+    else if (apply && long && drag.kind === "create") this.handlers.onSongCreate?.(drag.range);
+    else this.place();
+  }
+  /** As setas na alça em foco: a ponta anda, e o trecho muda ao soltar a tecla (keyUp). */
+  key(event, grip) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const view = this.view;
+    const range = this.keyRange ?? this.current;
+    if (!view || !range || !movable(view)) return;
+    const step = (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? KEY_STEP_BIG : KEY_STEP);
+    const { min, max } = songLimits(view.songs, view.current, this.host.span());
+    const round = (t) => Math.round(t * 1e3) / 1e3;
+    this.keyRange = grip === 0 ? { from: round(Math.max(min, Math.min(range.from + step, range.to - view.minLength))), to: range.to } : { from: range.from, to: round(Math.min(max, Math.max(range.to + step, range.from + view.minLength))) };
+    const node2 = this.segments[view.current];
+    if (node2) this.placeSegment(node2, this.keyRange);
+    this.placeGrips(this.keyRange);
+    this.host.showLens(grip === 0 ? this.keyRange.from : this.keyRange.to, this.keyRange, false);
+  }
+  keyUp(event) {
+    if (event && event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const range = this.keyRange;
+    this.keyRange = null;
+    if (!range) return;
+    this.host.hideLens();
+    const old = this.current;
+    if (old && (range.from !== old.from || range.to !== old.to)) this.handlers.onSongRange?.(range);
+  }
+  /** Clique duplo numa música: o nome vira um campo ali mesmo. Devolve se tratou. */
+  rename(event) {
+    const view = this.view;
+    if (!view || this.renaming || event.target.closest?.("input")) return view !== null;
+    const time = this.host.timeAt(event.clientX);
+    const index = view.songs.findIndex((song2) => song2.range && time >= song2.range.from && time <= song2.range.to);
+    const song = view.songs[index];
+    const label = this.segments[index]?.querySelector(".cby-ruler__song-label");
+    if (!song || !label || !this.handlers.onSongRename) return true;
+    const input = document.createElement("input");
+    input.className = "cby-ruler__rename";
+    input.type = "text";
+    input.maxLength = 80;
+    input.value = song.title;
+    input.placeholder = song.label;
+    input.setAttribute("aria-label", "Nome da música");
+    label.replaceWith(input);
+    this.renaming = true;
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      this.renaming = false;
+      input.replaceWith(label);
+      if (save && input.value.trim() !== song.title) this.handlers.onSongRename?.(index, input.value.trim());
+    };
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") finish(true);
+      else if (e.key === "Escape") finish(false);
+    });
+    input.addEventListener("pointerdown", (e) => e.stopPropagation());
+    input.addEventListener("blur", () => finish(true));
+    input.focus();
+    input.select();
+    return true;
   }
 };
 
@@ -7020,7 +7292,7 @@ var RulerZoom = class {
 // src/reading/timeruler.ts
 var TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300];
 var TICK_MIN_PX = 64;
-var DRAG_PX = 3;
+var DRAG_PX2 = 3;
 var TimeRuler = class {
   constructor(handlers, options = {}) {
     this.handlers = handlers;
@@ -7028,6 +7300,16 @@ var TimeRuler = class {
     this.element.prepend(this.lens.element);
     this.zoom = options.zoom ? new RulerZoom({ label: "Régua", onChange: () => this.redraw(), anchor: () => this.time }) : null;
     this.zoom?.attach(this.track, (x) => this.timeAt(x));
+    this.songs = new RulerSongs(this.track, {
+      percent: (t) => this.percent(t),
+      timeAt: (x) => this.timeAt(x),
+      span: () => this.view.span,
+      visible: () => this.scale,
+      width: () => this.track.clientWidth,
+      showLens: (time, range, fine) => this.lens.show({ time, bounds: this.view.span, range, waves: this.view.waves ?? [], fine, x: this.percent(time) / 100 * this.element.clientWidth, hostWidth: this.element.clientWidth, visibleSeconds: this.scale.to - this.scale.from }),
+      hideLens: () => this.lens.hide()
+    }, { ...handlers, onSeek: (time) => handlers.onSeek(time) });
+    this.track.append(this.needle, this.badge);
     this.loop.hidden = true;
     this.badge.hidden = true;
     for (const edge of ["from", "to"]) {
@@ -7035,11 +7317,14 @@ var TimeRuler = class {
     }
     this.track.addEventListener("pointerdown", (event) => this.down(event));
     this.track.addEventListener("pointermove", (event) => this.move(event));
-    this.track.addEventListener("pointerup", () => this.up(true));
-    this.track.addEventListener("pointercancel", () => this.up(false));
+    this.track.addEventListener("pointerup", (event) => this.songs.active ? this.songs.up(event, true) : this.up(true));
+    this.track.addEventListener("pointercancel", () => this.songs.active ? this.songs.up(null, false) : this.up(false));
     this.track.addEventListener("dblclick", (event) => this.dblclick(event));
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && this.drag?.moved) {
+      if (event.key === "Escape" && this.songs.dragging) {
+        event.stopPropagation();
+        this.songs.up(null, false);
+      } else if (event.key === "Escape" && this.drag?.moved) {
         event.stopPropagation();
         this.up(false);
       }
@@ -7072,10 +7357,13 @@ var TimeRuler = class {
   time = 0;
   /** O zoom, se a régua tem (os botões em `zoom.element`, para pôr onde couber). */
   zoom;
+  songs;
   render(view) {
     this.view = view;
     this.zoom?.setSpan(view.span);
     this.element.classList.toggle("cby-ruler--edit", view.editable);
+    this.element.classList.toggle("cby-ruler--songs", !!view.songs);
+    this.songs.render(view.songs ?? null);
     this.redraw();
   }
   /** Tudo o que depende da escala (cada desenho se pula se nada dele mudou). */
@@ -7085,6 +7373,7 @@ var TimeRuler = class {
     this.drawLayers();
     this.drawWave();
     this.drawLoop(this.drag?.moved ? this.drag.range : this.view.loop);
+    if (!this.songs.dragging) this.songs.place();
     this.follow(this.time, this.badge.hidden ? null : this.badge.textContent);
   }
   /** A agulha (a cada quadro) e, se houver, a etiqueta junto dela (o acorde da vez). */
@@ -7104,7 +7393,7 @@ var TimeRuler = class {
   }
   /** Se um arraste está marcando o trecho. */
   get dragging() {
-    return this.drag?.moved ?? false;
+    return (this.drag?.moved ?? false) || this.songs.dragging;
   }
   // --- desenho
   /** A parte da escala à vista: a janela do zoom, ou `span` todo. */
@@ -7180,7 +7469,7 @@ var TimeRuler = class {
     this.loop.classList.toggle("cby-ruler__loop--cut-to", range.to > this.scale.to);
     this.loop.classList.toggle("cby-ruler__loop--on", this.view.loopOn || this.dragging);
     this.loop.classList.toggle("cby-ruler__loop--drag", this.dragging);
-    this.loop.title = this.view.editable ? `${clockText(range.from)}–${clockText(range.to)}: duplo clique apaga` : "";
+    this.loop.title = this.view.editable ? `${clockText(range.from)}–${clockText(range.to)}: duplo clique na régua apaga` : "";
   }
   /** A lupa em volta da ponta `time` (rulerlens.ts), centrada nela sem sair da régua. */
   drawLens(time, fine) {
@@ -7191,7 +7480,8 @@ var TimeRuler = class {
       waves: this.view.waves ?? [],
       fine,
       x: this.percent(time) / 100 * this.element.clientWidth,
-      hostWidth: this.element.clientWidth
+      hostWidth: this.element.clientWidth,
+      visibleSeconds: this.scale.to - this.scale.from
     });
   }
   // --- gestos
@@ -7203,6 +7493,10 @@ var TimeRuler = class {
   }
   down(event) {
     if (event.button !== 0 || this.length <= 0) return;
+    if (this.songs.active) {
+      if (this.songs.down(event)) this.track.setPointerCapture(event.pointerId);
+      return;
+    }
     const edge = this.view.editable && this.view.loop ? handleEdge(event.target) : null;
     const loop = this.view.loop;
     const time = edge && loop ? loop[edge] : this.timeAt(event.clientX);
@@ -7213,9 +7507,10 @@ var TimeRuler = class {
     event.preventDefault();
   }
   move(event) {
+    if (this.songs.active) return this.songs.move(event);
     const drag = this.drag;
     if (!drag) return;
-    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX) return;
+    if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX2) return;
     if (!this.view.editable) return;
     drag.moved = true;
     const width = this.track.clientWidth || 1;
@@ -7247,10 +7542,12 @@ var TimeRuler = class {
     if (apply && drag.range) this.handlers.onLoop?.(drag.range);
   }
   dblclick(event) {
-    const loop = this.view.loop;
-    if (!this.view.editable || !loop || handleEdge(event.target)) return;
-    const time = this.timeAt(event.clientX);
-    if (time > loop.from && time < loop.to) this.handlers.onLoop?.(null);
+    if (this.songs.active) {
+      this.songs.rename(event);
+      return;
+    }
+    if (!this.view.editable || !this.view.loop || handleEdge(event.target)) return;
+    this.handlers.onLoop?.(null);
   }
 };
 export {

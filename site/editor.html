@@ -72,11 +72,6 @@
 
       <div id="work" class="work" hidden>
         <div class="topbar">
-          <div class="tabs" role="group" aria-label="Música em edição">
-            <span class="tabs__label">Música</span>
-            <span id="song-tabs" class="tabs__list"></span>
-            <button id="add-song" class="tab-add" type="button" aria-label="Adicionar música" title="Adicionar música: no espaço livre depois da última ou no maior que sobrar"><span data-icon="plus" data-size="16"></span></button>
-          </div>
           <button id="wide" class="btn wide-toggle" type="button" aria-pressed="false" aria-label="Largura total" title="Largura total: o editor ocupa a tela toda, para ver mais da trilha do vídeo e dos compassos"><span data-icon="wide" data-size="18"></span></button>
           <div class="state" role="group" aria-label="Situação do vídeo">
             <div class="state__actions">
@@ -97,67 +92,82 @@
 
         <div id="pending" class="ext ext--pending" role="status" hidden><span data-icon="info" data-stroke="2.2"></span><span class="ext__body"><strong class="ext__title">Em moderação</strong><span id="pending-text" class="ext__text"></span></span><span class="ext__actions"><a id="pending-link" class="btn btn--small" target="_blank" rel="noopener">Ver o envio</a></span></div>
 
-        <!-- 1. Trechos do vídeo -->
-        <section class="panel" aria-label="Trechos do vídeo" data-panel="trechos" data-step="Trechos">
-          <button class="panel__head" type="button" aria-expanded="false">
-            <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
-            <span class="panel__badge">1</span>
-            <strong class="panel__title">Trechos do vídeo</strong>
-            <span class="panel__summary"></span>
-          </button>
-          <div class="panel__body" hidden>
-            <p class="intro">Marque onde a música começa e termina no vídeo e calcule: a extensão ouve o trecho em velocidade dobrada, sem som, e encontra os tempos.</p>
-            <div id="t-frozen" class="frozen" role="status" hidden>
-              <span data-icon="lock"></span>
-              <span class="frozen__text">Trechos concluídos: as músicas não mudam de lugar no vídeo. Para mudar, reabra.</span>
-              <button id="t-reopen" class="btn" type="button">Reabrir os trechos</button>
-            </div>
-            <div id="vtrack-head" class="track-head">
-              <strong>Faixa do vídeo</strong>
-              <span id="vtrack-hint" class="muted small">Alças ajustam a música; arrastar no vazio marca outra; clique noutra para editá-la. Ctrl + roda: zoom.</span>
-            </div>
-            <div id="video-track" class="vtrack" aria-hidden="true"></div>
+        <!-- O vídeo todo: ouvir, marcar, nomear e confirmar as músicas -->
+        <section id="video-card" class="vcard" aria-label="Músicas do vídeo">
+          <div class="vcard__head">
+            <button id="video-toggle" class="vcard__toggle" type="button" aria-expanded="true" aria-controls="video-body">
+              <span class="vcard__chevron" data-icon="chevron" data-stroke="2.2"></span>
+              <span id="video-done" class="vcard__done" hidden></span>
+              <h2 class="vcard__title">Músicas do vídeo</h2>
+              <span class="vcard__tag">vídeo todo</span>
+              <span id="video-summary" class="vcard__summary muted small"></span>
+            </button>
+            <span class="vcard__actions">
+              <button id="video-add" class="link" type="button" hidden>+ Outra música</button>
+            </span>
+          </div>
+          <div id="video-body">
+            <p class="intro">Encontre as músicas do vídeo: a extensão ouve o vídeo inteiro e desenha a onda do som, que mostra onde cada música começa e termina. Marque os trechos na régua, dê nome a cada música e confirme: a música confirmada já pode seguir para as etapas dela.</p>
             <div id="vwave-row" class="vwave-row" hidden>
               <span id="vwave-note" class="muted small"></span>
               <button id="listen-wave" class="btn btn--small" type="button" title="A extensão ouve o vídeo inteiro, acelerado e sem som, só para desenhar a onda"><span data-icon="playSmall" data-size="14"></span>Ouvir o vídeo</button>
+              <button id="skip-wave" class="link" type="button" title="Segue sem a onda: marque as músicas na régua">Marcar sem ouvir</button>
               <button id="suggest-songs" class="btn btn--small" type="button" title="Marca as músicas onde a onda tem som, entre os silêncios; Ctrl+Z desfaz">Usar as sugestões</button>
-              <button id="cancel-wave" class="btn btn--small" type="button" hidden>Cancelar</button>
             </div>
-            <div class="songs" role="list" aria-label="Músicas">
-              <div class="song" role="listitem">
-                <span id="song-num" class="song__num" aria-hidden="true">1</span>
-                <input id="title" class="field song__name" type="text" aria-label="Nome da música" autocomplete="off" maxlength="80" />
-                <input id="from" class="field field--time" type="text" inputmode="decimal" aria-label="Início da música (minutos:segundos)" autocomplete="off" />
-                <span class="muted">a</span>
-                <input id="to" class="field field--time" type="text" inputmode="decimal" aria-label="Fim da música (minutos:segundos)" autocomplete="off" />
-                <div id="meters" title="Fórmula de compasso da música"></div>
-                <span id="song-status" class="muted small"></span>
-                <div class="song__actions">
-                  <button id="compute" class="btn btn--primary" type="button"><span data-icon="playSmall" data-size="14"></span><span id="compute-text">Calcular</span></button>
-                  <button id="import" class="btn" type="button" hidden title="Traz os tempos da versão publicada no acervo"><span data-icon="download" data-size="16"></span><span id="import-text">Trazer do acervo</span></button>
-                  <span id="no-acervo" class="muted small" hidden>sem versão no acervo</span>
-                  <button id="remove-song" class="link" type="button" hidden>Remover a música</button>
-                </div>
+            <div id="song-track-row" class="song-track" hidden>
+              <div class="song-track__head">
+                <span id="ruler-hint" class="muted small">Puxe as alças da música aberta (Ctrl: fino; Tab e setas: 0,1 s), arraste num espaço vazio para marcar outra, clique numa música para abri-la, dê clique duplo para mudar o nome e use Delete para apagá-la. Ctrl + roda aproxima.</span>
+                <span id="song-zoom" class="song-track__zoom"></span>
               </div>
+              <div id="song-track" class="cby-reading"></div>
             </div>
-            <p id="result" class="result" role="status"></p>
-            <div id="t-conclude-row" class="conclude">
-              <span id="t-conclude-note" class="conclude__note muted small"></span>
-              <button id="t-conclude" class="btn btn--primary" type="button" title="Trava onde cada música começa e termina no vídeo">Concluir os trechos</button>
+            <div id="songs" class="songs" aria-label="Músicas"></div>
+            <div id="video-foot" class="conclude">
+              <span id="video-note" class="conclude__note muted small"></span>
+              <button id="confirm-all" class="btn" type="button" title="Confirma o trecho de todas as músicas de uma vez">Confirmar todas</button>
             </div>
           </div>
+          <div id="video-folded" class="vcard__folded" hidden></div>
+          <p id="result" class="result" role="status"></p>
         </section>
 
-        <!-- 2. Tempo e compassos -->
+        <!-- Uma música por vez: as etapas dela -->
+        <section id="song-card" class="scard" aria-label="Música aberta">
+          <div class="vcard__head">
+            <button id="song-toggle" class="vcard__toggle" type="button" aria-expanded="false" aria-controls="song-body">
+              <span class="vcard__chevron" data-icon="chevron" data-stroke="2.2"></span>
+              <h2 id="song-title" class="vcard__title"></h2>
+              <span class="vcard__tag">uma música</span>
+              <span id="song-summary" class="vcard__summary muted small"></span>
+            </button>
+          </div>
+          <!-- As abas ficam à vista mesmo com o bloco recolhido: escolher uma música abre o bloco nela -->
+          <div id="song-tabs" class="stabs" role="group" aria-label="Música em edição"></div>
+          <div id="song-body" class="scard__body" hidden>
+          <p id="song-lock" class="song-lock" hidden></p>
+
+        <!-- 1. Tempo e compassos -->
         <section class="panel" aria-label="Tempo e compassos" data-panel="tempo" data-step="Tempo">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
-            <span class="panel__badge">2</span>
+            <span class="panel__badge">1</span>
             <strong class="panel__title">Tempo e compassos</strong>
             <span class="panel__summary"></span>
           </button>
           <div class="panel__body" hidden>
-            <p id="no-grid" class="intro">Calcule a música na etapa 1, Trechos (ou traga a versão do acervo) para ver os compassos aqui.</p>
+            <p id="no-grid" class="intro">Confirme o trecho da música em Músicas do vídeo para calcular o tempo dela.</p>
+            <div id="calc-area" class="calc" hidden>
+              <p class="calc__text">Calcule o tempo de <strong id="calc-song"></strong> (<span id="calc-span"></span>): a extensão ouve o trecho em velocidade dobrada, sem som, e encontra os tempos e os compassos.</p>
+              <div class="calc__row">
+                <div id="meters" title="Fórmula de compasso da música"></div>
+                <button id="compute" class="btn btn--primary" type="button"><span data-icon="metronome" data-size="14"></span><span id="compute-text">Calcular o tempo do trecho</span></button>
+                <button id="import" class="btn" type="button" hidden title="Traz a versão publicada no acervo, com as músicas e os tempos"><span data-icon="download" data-size="16"></span><span id="import-text">Trazer do acervo</span></button>
+                <span id="no-acervo" class="muted small" hidden>sem versão no acervo</span>
+                <span id="song-status" class="muted small"></span>
+                <strong id="aligned" class="calc__aligned small"></strong>
+              </div>
+              <p id="calc-result" class="result" role="status"></p>
+            </div>
             <div id="frozen" class="frozen" role="status" hidden>
               <span data-icon="lock"></span>
               <span class="frozen__text">Tempo concluído e guardado neste computador. Para mudar, reabra.</span>
@@ -165,35 +175,57 @@
             </div>
             <div id="grid-area" hidden>
               <div class="grid-info">
-                <p class="small"><strong id="aligned" class="strong"></strong> · clique num compasso para selecionar (Shift+clique ou arraste para vários), duplo no ♩ para mudar o andamento, puxe as alças da seleção para esticar o compasso da ponta (com Alt, aperta o vizinho; com Ctrl, ajuste fino), ou na régua para pôr a agulha (Shift+← → move de pouquinho)<span id="undo-hint">; Ctrl+Z desfaz</span>.</p>
+                <details class="howto small">
+                  <summary>Como ajustar</summary>
+                  <ul>
+                    <li>Clique num compasso para selecionar; Shift+clique ou arraste para vários.</li>
+                    <li>Duplo clique no ♩ muda o andamento.</li>
+                    <li>Puxe as alças da seleção para esticar o compasso da ponta: com Alt, aperta o vizinho; com Ctrl, ajuste fino.</li>
+                    <li>Clique na régua para pôr a agulha; Shift+← → move de pouquinho.</li>
+                    <li id="undo-hint">Ctrl+Z desfaz.</li>
+                  </ul>
+                </details>
                 <p class="small muted">Agulha em <strong id="needle-text" class="strong"></strong></p>
               </div>
-              <div id="toolbar" class="toolbar" role="group" aria-label="Ferramentas da música toda">
-                <strong>Música toda</strong>
-                <span id="average" title="Andamento médio da música toda"></span>
-                <div class="toolbar__group"><span class="toolbar__label">Andamento</span>
-                  <button id="half" class="sq" type="button" aria-label="Andamento da música toda dividido por 2" title="÷2 na música toda: quando os cliques saem no dobro">÷2</button>
-                  <button id="double" class="sq" type="button" aria-label="Andamento da música toda multiplicado por 2" title="×2 na música toda: quando os cliques saem na metade">×2</button>
+              <!-- A barra da música toda e a da seleção (#sel-bar) se revezam no mesmo lugar, no mesmo formato -->
+              <div id="toolbar" class="selbar selbar--song" role="group" aria-label="Ferramentas da música toda">
+                <div class="selbar__head">
+                  <strong class="selbar__title">Música toda</strong>
+                  <span id="average" class="muted small" title="Andamento médio da música toda"></span>
+                  <!-- Depois do cálculo, o Calcular mora aqui (antes, na linha do cálculo) -->
+                  <span id="toolbar-calc" class="toolbar__end"></span>
                 </div>
-                <span class="toolbar__sep" aria-hidden="true"></span>
-                <div class="toolbar__group"><span class="toolbar__label">Tempo 1:</span>
-                  <strong id="pickup-text" class="num"></strong>
-                  <button id="pickup-minus" class="sq sq--small" type="button" aria-label="Um tempo a menos de anacruse" title="Um tempo a menos de anacruse: muda qual tempo é o 1">‹</button>
-                  <button id="pickup-plus" class="sq sq--small" type="button" aria-label="Um tempo a mais de anacruse" title="Um tempo a mais de anacruse: muda qual tempo é o 1">›</button>
-                </div>
-                <div class="toolbar__group"><span class="toolbar__label">Início:</span>
-                  <strong id="start-text" class="num"></strong>
-                  <button id="earlier" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos antes" title="Início −10 ms: move o trecho sem mudar o andamento">−10 ms</button>
-                  <button id="later" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos depois" title="Início +10 ms: move o trecho sem mudar o andamento">+10 ms</button>
-                  <button id="start-here" class="sq" type="button" aria-label="O compasso 1 começa na agulha" title="Começa na agulha: o 1º compasso passa a começar onde está a agulha, sem mudar o andamento"><span data-icon="needle" data-size="16"></span></button>
+                <div class="selbar__tools">
+                  <div class="toolbar__group"><span class="toolbar__label">Andamento</span>
+                    <button id="half" class="sq" type="button" aria-label="Andamento da música toda dividido por 2" title="÷2 na música toda: quando os cliques saem no dobro">÷2</button>
+                    <button id="double" class="sq" type="button" aria-label="Andamento da música toda multiplicado por 2" title="×2 na música toda: quando os cliques saem na metade">×2</button>
+                  </div>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <div class="toolbar__group"><span class="toolbar__label">Tempo 1:</span>
+                    <strong id="pickup-text" class="num"></strong>
+                    <button id="pickup-minus" class="sq sq--small" type="button" aria-label="Um tempo a menos de anacruse" title="Um tempo a menos de anacruse: muda qual tempo é o 1">‹</button>
+                    <button id="pickup-plus" class="sq sq--small" type="button" aria-label="Um tempo a mais de anacruse" title="Um tempo a mais de anacruse: muda qual tempo é o 1">›</button>
+                  </div>
+                  <div class="toolbar__group"><span class="toolbar__label">Início:</span>
+                    <strong id="start-text" class="num"></strong>
+                    <button id="earlier" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos antes" title="Início −10 ms: move o trecho sem mudar o andamento">−10 ms</button>
+                    <button id="later" class="sq sq--wide" type="button" aria-label="Início 10 milissegundos depois" title="Início +10 ms: move o trecho sem mudar o andamento">+10 ms</button>
+                    <button id="start-here" class="sq" type="button" aria-label="O compasso 1 começa na agulha" title="Começa na agulha: o 1º compasso passa a começar onde está a agulha, sem mudar o andamento"><span data-icon="needle" data-size="16"></span></button>
+                  </div>
+                  <span class="toolbar__sep" aria-hidden="true"></span>
+                  <!-- Depois do cálculo, a fórmula mora aqui (antes, na linha do cálculo) -->
+                  <div id="toolbar-meter" class="toolbar__group"><span class="toolbar__label">Fórmula</span></div>
                 </div>
               </div>
-              <div id="tempo-grid" class="tgrid"></div>
               <div id="sel-bar" class="selbar" role="group" aria-label="Compassos selecionados" hidden>
                 <div class="selbar__head">
                   <strong id="sel-title" class="selbar__title"></strong>
                   <span id="sel-now" class="muted small"></span>
                   <label class="selbar__check small" title="Estende a seleção até o último compasso; desmarque para voltar a um só"><input id="sel-to-end" type="checkbox" /> até o fim</label>
+                  <!-- No mesmo canto do Calcular toda a música, com o mesmo ícone: os dois calculam o tempo -->
+                  <span class="toolbar__end">
+                    <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está"><span data-icon="metronome" data-size="14"></span><span id="sel-recalc-text">Recalcular o trecho</span></button>
+                  </span>
                   <button id="sel-clear" class="sq sq--small selbar__close" type="button" aria-label="Tirar a seleção (Esc)" title="Tirar a seleção (Esc)"><span data-icon="close" data-size="14"></span></button>
                 </div>
                 <div class="selbar__tools">
@@ -202,10 +234,9 @@
                     <input id="sel-bpm" class="field field--bpm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="sel-scope" />
                     <button id="sel-apply" class="btn btn--small" type="button" title="Os compassos selecionados ficam todos com esse andamento; os seguintes só deslocam (Enter no campo)">Aplicar</button>
                   </div>
-                  <button id="sel-recalc" class="btn btn--small" type="button" title="A extensão ouve de novo os compassos selecionados; o tempo 1 do primeiro fica onde está">Recalcular</button>
                   <span class="toolbar__sep" aria-hidden="true"></span>
                   <div class="toolbar__group">
-                    <span class="toolbar__label">Compasso</span>
+                    <span class="toolbar__label">Fórmula</span>
                     <div id="sel-meters" class="meterpick--small"></div>
                   </div>
                   <button id="sel-free" class="btn btn--small" type="button" aria-pressed="false" title="Livre: fermata, cadência ou breque sem pulso; sem andamento e sem metrônomo, só o início e o fim contam">Livre</button>
@@ -213,6 +244,7 @@
                 </div>
               </div>
               <p id="sel-scope" class="small muted selbar__scope" aria-live="polite"></p>
+              <div id="tempo-grid" class="tgrid"></div>
               <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
               <div id="conclude-row" class="conclude">
                 <button id="repair" class="btn btn--small" type="button" title="Refaz os compassos em dúvida a partir do que o modelo ouviu">Refazer os em dúvida</button>
@@ -224,11 +256,11 @@
           </div>
         </section>
 
-        <!-- 3 e 4: chegam nos próximos passos -->
+        <!-- 2. Cifras e 3. Revisão -->
         <section class="panel" aria-label="Cifras" data-panel="cifras" data-step="Cifras">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
-            <span class="panel__badge">3</span>
+            <span class="panel__badge">2</span>
             <strong class="panel__title">Cifras</strong>
             <span class="panel__summary"></span>
           </button>
@@ -358,7 +390,7 @@
         <section class="panel" aria-label="Revisão" data-panel="revisao" data-step="Revisão">
           <button class="panel__head" type="button" aria-expanded="false">
             <span class="panel__chevron" data-icon="chevron" data-stroke="2.2"></span>
-            <span class="panel__badge">4</span>
+            <span class="panel__badge">3</span>
             <strong class="panel__title">Revisão</strong>
             <span class="panel__summary"></span>
           </button>
@@ -413,6 +445,8 @@
             </div>
           </div>
         </section>
+          </div>
+        </section>
 
         <!-- Player fixo -->
         <div class="dock">
@@ -461,8 +495,9 @@
         </svg>
         <strong id="busy-title" data-busy="title"></strong>
         <p class="busy__text" data-busy="text" role="status" aria-live="polite"></p>
+        <canvas class="busy__wave" data-busy="wave" hidden></canvas>
         <div class="busy__track"><div data-busy="bar"></div></div>
-        <p class="small muted">A extensão está ouvindo o vídeo em velocidade dobrada, sem som. Enquanto isso, o editor fica parado.</p>
+        <p class="small muted busy__note" data-busy="note"></p>
         <button class="btn" type="button" data-busy="cancel">Cancelar</button>
       </div>
     </dialog>

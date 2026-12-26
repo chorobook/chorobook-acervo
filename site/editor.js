@@ -30,7 +30,7 @@ import {
   withoutMeasures,
   withMeasureAtStart as cifraWithMeasureAtStart,
 } from './editor/cifras.js';
-import { formatClock, parseClock, parseVideoId } from './editor/clock.js';
+import { formatClock, parseVideoId } from './editor/clock.js';
 import { chartDocument, documentFileName } from './editor/document.js';
 import { listDrafts, loadDraft, removeDraft, saveDraft, stepOf } from './editor/draft.js';
 import { draftsFile, importDrafts, importText } from './editor/draftfile.js';
@@ -102,8 +102,9 @@ import {
   checkedByHand,
   withTimeSignature,
 } from './editor/timing.js';
-import { VideoTrack } from './editor/videotrack.js';
 import { creditText, decodeWave, encodeWave, inLoop, lightWave, loopStep, meterAt, normalizeKey, positionInGrid } from './vendor/chorobook.js';
+import { SongList } from './editor/songlist.js';
+import { SongTrack } from './editor/songtrack.js';
 import { FALLBACK_MEASURES, loopFits, loopName, partLoopAt, playerSpan } from './editor/loop.js';
 
 // Fora do site publicado (localhost...): a fita "DEV" no canto, para não confundir com a produção.
@@ -121,13 +122,35 @@ const ui = {
   frame: byId('player'),
   ext: byId('ext'),
   tabs: byId('song-tabs'),
-  addSong: byId('add-song'),
-  vtrackHint: byId('vtrack-hint'),
+  videoCard: byId('video-card'),
+  videoBody: byId('video-body'),
+  videoDone: byId('video-done'),
+  videoSummary: byId('video-summary'),
+  videoAdd: byId('video-add'),
+  videoToggle: byId('video-toggle'),
+  songToggle: byId('song-toggle'),
+  songBody: byId('song-body'),
+  songSummary: byId('song-summary'),
+  videoFolded: byId('video-folded'),
+  videoFoot: byId('video-foot'),
+  videoNote: byId('video-note'),
+  confirmAll: byId('confirm-all'),
+  songCard: byId('song-card'),
+  songTitle: byId('song-title'),
+  songLock: byId('song-lock'),
+  rulerHint: byId('ruler-hint'),
+  songTrackRow: byId('song-track-row'),
+  songs: byId('songs'),
+  skipWave: byId('skip-wave'),
+  calcArea: byId('calc-area'),
+  calcText: document.querySelector('#calc-area .calc__text'),
+  calcSong: byId('calc-song'),
+  calcSpan: byId('calc-span'),
+  calcResult: byId('calc-result'),
   vwaveRow: byId('vwave-row'),
   vwaveNote: byId('vwave-note'),
   listenWave: byId('listen-wave'),
   suggestSongs: byId('suggest-songs'),
-  cancelWave: byId('cancel-wave'),
   dock: document.querySelector('.dock'),
   send: byId('send'),
   wide: byId('wide'),
@@ -155,10 +178,6 @@ const ui = {
   draftsImport: byId('drafts-import'),
   draftsFile: byId('drafts-file'),
   draftsNote: byId('drafts-note'),
-  songNum: byId('song-num'),
-  title: byId('title'),
-  from: byId('from'),
-  to: byId('to'),
   meters: byId('meters'),
   songStatus: byId('song-status'),
   compute: byId('compute'),
@@ -168,14 +187,8 @@ const ui = {
   pendingText: byId('pending-text'),
   pendingLink: byId('pending-link'),
   importText: byId('import-text'),
-  tConcludeNote: byId('t-conclude-note'),
   noAcervo: byId('no-acervo'),
-  removeSong: byId('remove-song'),
   result: byId('result'),
-  tFrozen: byId('t-frozen'),
-  tReopen: byId('t-reopen'),
-  tConcludeRow: byId('t-conclude-row'),
-  tConclude: byId('t-conclude'),
   noGrid: byId('no-grid'),
   frozen: byId('frozen'),
   reopen: byId('reopen'),
@@ -183,6 +196,9 @@ const ui = {
   aligned: byId('aligned'),
   needleText: byId('needle-text'),
   toolbar: byId('toolbar'),
+  toolbarMeter: byId('toolbar-meter'),
+  toolbarCalc: byId('toolbar-calc'),
+  calcRow: document.querySelector('#calc-area .calc__row'),
   average: byId('average'),
   half: byId('half'),
   double: byId('double'),
@@ -206,6 +222,7 @@ const ui = {
   selBpm: byId('sel-bpm'),
   selApply: byId('sel-apply'),
   selRecalc: byId('sel-recalc'),
+  selRecalcText: byId('sel-recalc-text'),
   selMeters: byId('sel-meters'),
   selLock: byId('sel-lock'),
   selFree: byId('sel-free'),
@@ -301,19 +318,21 @@ const bridge = new Bridge(frameWindow, {
 /** Estados anteriores dos tempos, cada um com a música a que pertence: { index, timing, model }. */
 const history = new History();
 const metronome = new Metronome();
-const panels = new Panels();
-// O player muda de escala e de camadas com a etapa (o vídeo todo em Trechos, a música nas outras).
+const panels = new Panels(byId('song-body'));
+// O player muda de camadas com a etapa (as batidas em Tempo, o acorde da vez em Cifras).
 panels.onOpen = () => {
   if (doc) renderPlayer();
 };
-const videoTrack = new VideoTrack(byId('video-track'), {
-  onRange: (range) => setRange(range),
-  onCreate: (range) => addSong(range),
-  onSelect: (index) => selectSong(index),
-  // Ouvindo a onda, levar a agulha atrapalharia a escuta.
-  onSeek: (time) => !listeningWave() && player.seek(time),
-  onRename: (index, title) => updateSong({ title }, '', index),
-}, byId('vtrack-head'));
+// Os dois blocos em acordeão: abrir um recolhe o outro, e o player segue o aberto.
+ui.videoToggle.addEventListener('click', () => setArea('video'));
+ui.songToggle.addEventListener('click', () => trechosReady() && setArea('song'));
+// Recolhido, o bloco todo abre com um clique (os botões dentro dele seguem com a ação deles).
+for (const [card, area] of [[ui.videoCard, 'video'], [ui.songCard, 'song']]) {
+  card.addEventListener('click', (event) => {
+    if (!doc || view.area === area || !trechosReady() || event.target.closest('button, a, input, select, textarea')) return;
+    setArea(area);
+  });
+}
 const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onSeek: (time) => player.seek(time),
   onBeatsToggle: (show) => {
@@ -410,9 +429,36 @@ fetch(COMPOSERS_URL)
     }
   })
   .catch(() => {});
+const songTrack = new SongTrack(byId('song-track'), byId('song-zoom'), {
+  onSeek: (time) => player.seek(time),
+  onRange: (range) => setRange(range),
+  onCreate: (range) => addSong(range),
+  onSelect: (index) => selectSong(index),
+  onRename: (index, title) => updateSong({ title }, '', index),
+});
+const songList = new SongList(byId('songs'), {
+  onSelect: (index) => selectSong(index),
+  onTitle: (index, title) => updateSong({ title }, '', index),
+  onRange: (index, range) => {
+    selectSong(index);
+    if (!range) {
+      ui.result.textContent = 'Escreva o início e o fim como 0:49 ou 3:52.';
+      renderSong();
+      return;
+    }
+    setRange(range);
+  },
+  onRemove: (index) => {
+    selectSong(index);
+    removeSong();
+  },
+  onConfirm: (index) => confirmSong(index),
+  onAdjust: (index) => adjustSong(index),
+  onAdd: () => addSong(),
+});
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
-  onStart: () => player.seek((song().range ?? span()).from),
+  onStart: () => player.seek(inVideo() ? 0 : (song().range ?? span()).from),
   onLoop: toggleLoop,
   onLoopRange: (loop) => setLoop(loop),
   onSeek: (time) => player.seek(time),
@@ -422,6 +468,7 @@ const playerBar = new PlayerBar({
     if (range && songIndexAt(doc.songs, currentTime()) !== index) player.seek(range.from);
   },
   onMetronome: () => {
+    if (!metronomeReady()) return;
     metronome.toggle();
     renderPlayer();
   },
@@ -444,7 +491,12 @@ let doc = null;
  * repetindo, batidas visíveis, velocidade, o rascunho retomado e os compassos selecionados na grade
  * ({ from, to } ou null), com o aviso da barra da seleção. A seleção só edita: não mexe no loop.
  */
-const view = { loop: null, loopOn: false, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
+/**
+ * `area`: o bloco aberto (o outro fica só no cabeçalho), 'video' (Músicas do vídeo: o player mostra
+ * o vídeo todo, e o loop se marca até entre músicas) ou 'song' (as etapas da música aberta: o player
+ * mostra só ela).
+ */
+const view = { area: 'video', loop: null, loopOn: false, showBeats: true, rate: 1, resumedAt: null, savedAt: null, sel: null, selNote: '' };
 /**
  * O que é só da tela nas cifras: compassos selecionados ({ from, to }) ou a parte selecionada (o
  * compasso onde começa), se está escrevendo acordes, o que foi copiado, a cifra escolhida para
@@ -460,13 +512,12 @@ const rview = { tried: false };
  */
 let job = null;
 /**
- * Calculando os tempos: a tela fica presa na janela de processando. Ouvindo só a onda, não: dá para
- * marcar as músicas enquanto ela chega (só o que mexe no vídeo espera, listeningWave).
+ * Em Trechos, a régua das músicas (e o player) aparecem quando já dá para marcar: com a onda do vídeo ouvida, sem ela
+ * por escolha (Marcar sem ouvir), ou com as músicas já começadas (calculadas, com onda, do acervo).
+ * Antes disso, só o vídeo e o Ouvir o vídeo.
  */
-const computing = () => job !== null && !job.waveOnly;
-const listeningWave = () => job?.waveOnly === true;
-/** As partes da onda do vídeo que já chegaram, enquanto ela é ouvida (decodeWave). */
-let liveWave = [];
+const trechosReady = () =>
+  !!doc.videoWave || doc.noWave === true || doc.songs.some(isConfirmed) || doc.songs.length > 1 || doc.songs.some((item) => item.timing || waveOf(item));
 /** Cancelar pedido antes de a escuta começar (enquanto o vídeo se prepara). */
 let cancelRequested = false;
 const busy = new Busy(byId('busy'), {
@@ -481,11 +532,13 @@ let playerSeen = '';
 let acervoEntry = null;
 let discardArmed = null;
 
-const blankSong = (range = null) => ({ title: '', composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [], wave: null });
+const blankSong = (range = null) => ({ title: '', composers: [], performers: [], arrangers: [], source: '', tracks: [], key: '', range, timeSignature: DEFAULT_SIGNATURE, timing: null, model: null, cifra: null, completed: [], locks: [], wave: null, confirmed: false });
 const song = () => doc.songs[doc.current];
 const nameOf = (index) => songName(doc.songs, index);
-/** Os trechos concluídos (do vídeo todo, não de uma música): as músicas não mudam de lugar. */
-const rangesDone = () => doc.rangesDone === true;
+/** O trecho confirmado: a música não muda de lugar no vídeo, e as etapas dela já podem seguir. */
+const isConfirmed = (item = song()) => item.confirmed === true;
+/** Todas as músicas do vídeo confirmadas: Músicas do vídeo recolhe numa linha. */
+const allConfirmed = () => doc.songs.every(isConfirmed);
 const tempoDone = (item = song()) => item.completed.includes('tempo');
 const cifraDone = (item = song()) => item.completed.includes('chart');
 const reviewDone = (item = song()) => item.completed.includes('review');
@@ -524,17 +577,19 @@ function open(videoId, envio = null, { correct = false } = {}) {
   doc = {
     videoId,
     envio,
-    songs: (draft?.songs ?? [blankSong()]).map((item) => ({ ...item, timeSignature: item.timeSignature ?? DEFAULT_SIGNATURE, locks: item.locks ?? [] })),
+    songs: (draft?.songs ?? [blankSong()]).map((item) => ({ ...item, timeSignature: item.timeSignature ?? DEFAULT_SIGNATURE, locks: item.locks ?? [], confirmed: item.confirmed ?? false })),
     current: draft?.current ?? 0,
     transcriber: draft?.transcriber ?? '',
     acervoVersion: draft?.acervoVersion ?? 0,
     revisers: draft?.revisers ?? [],
     reviser: draft?.reviser ?? '',
-    rangesDone: draft?.rangesDone ?? false,
     newComposers: draft?.newComposers ?? {},
     videoWave: draft?.videoWave ?? null,
+    noWave: draft?.noWave ?? false,
   };
   rview.tried = false;
+  // Com todas as músicas confirmadas, começa nas etapas; senão, em Músicas do vídeo.
+  view.area = doc.songs.every((item) => item.confirmed) ? 'song' : 'video';
   view.loop = null;
   view.loopOn = false;
   view.sel = null;
@@ -563,9 +618,10 @@ function open(videoId, envio = null, { correct = false } = {}) {
 
 /** Abre só a etapa da música em edição que ainda não está concluída (ou a revisão, com todas). */
 function openCurrentStep() {
-  // Com os tempos calculados, abre o Tempo mesmo com os trechos abertos: é onde o trabalho parou.
-  const step = stepOf(song());
-  for (const name of ['trechos', 'tempo', 'cifras', 'revisao']) panels.open(name, name === step);
+  // Sem o trecho confirmado, a música para no Tempo (travado até confirmar, renderSongCard).
+  const at = stepOf(song());
+  const step = at === 'trechos' ? 'tempo' : at;
+  for (const name of ['tempo', 'cifras', 'revisao']) panels.open(name, name === step);
 }
 
 /** Traz o envio do branch dele, com as etapas como vieram. */
@@ -577,8 +633,8 @@ async function fetchEnvio() {
     const waves = await loadWaves(videoId, document.songs.length, { issue: envio });
     if (doc.videoId !== videoId || doc.envio !== envio) return;
     history.clear();
-    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, rangesDone: true, songs: songsFromDocument(document, { keepCompleted: true, waves }).map((item) => ({ ...blankSong(), ...item })) };
-    panels.open('trechos', false);
+    doc = { ...doc, transcriber: document.transcriber, revisers: document.revisers, reviser: '', acervoVersion: document.version, current: 0, songs: songsFromDocument(document, { keepCompleted: true, waves }).map((item) => ({ ...blankSong(), ...item, confirmed: true })) };
+    view.area = 'song';
     panels.open('revisao', true);
     save(`Envio nº ${envio} carregado: ${doc.songs.length > 1 ? `${doc.songs.length} músicas` : doc.songs[0].title}.`);
   } catch (error) {
@@ -634,7 +690,7 @@ async function checkAcervo(videoId, { correct = false } = {}) {
     // Sem índice (página aberta fora do site do acervo): sem o botão.
   }
   if (doc?.videoId !== videoId) return;
-  renderSong();
+  renderCalc();
   if (!correct) return;
   if (!acervoEntry) ui.result.textContent = 'Este vídeo ainda não está no acervo: dá para transcrever do zero.';
   // Uma correção já em andamento neste rascunho continua de onde parou.
@@ -758,8 +814,9 @@ function undo() {
   if (!previous) return;
   // Em Trechos: um trecho mudado (`song`, a música como era) ou as músicas sugeridas (`songs`).
   if ('song' in previous || 'songs' in previous) {
-    if (rangesDone()) {
-      ui.result.textContent = 'Os trechos estão concluídos: reabra para desfazer.';
+    const touched = 'songs' in previous ? doc.songs : [doc.songs[previous.index]];
+    if (touched.some((item) => item && isConfirmed(item))) {
+      ui.result.textContent = 'O trecho está confirmado: clique em Ajustar na música para desfazer.';
       return;
     }
     history.undo();
@@ -798,6 +855,7 @@ function selectSong(index) {
   view.loop = null;
   view.loopOn = false;
   resetCifraView();
+  // O bloco da música abre na etapa em que a escolhida parou (sem mudar o bloco ativo).
   openCurrentStep();
   save();
 }
@@ -807,7 +865,7 @@ function selectSong(index) {
  * eles) eram do trecho antigo: saem, e a música volta a ser calculada do zero; Ctrl+Z traz de volta.
  */
 function setRange(range) {
-  if (rangesDone()) return renderSong();
+  if (isConfirmed()) return renderSong();
   if (!fitsBetween(doc.songs, doc.current, range, videoDuration())) {
     ui.result.textContent = `O trecho precisa de pelo menos ${MIN_SONG_SECONDS} s e não pode entrar noutra música.`;
     renderSong();
@@ -836,7 +894,7 @@ function addSong(range = newSongRange(doc.songs, videoDuration())) {
   view.sel = null;
   view.selNote = '';
   resetCifraView();
-  panels.open('trechos', true);
+  view.area = 'video';
   save(`${nameOf(added.index)} marcada de ${formatClock(range.from)} a ${formatClock(range.to)}.`);
 }
 
@@ -921,28 +979,34 @@ function songTab(item, index) {
   tab.className = 'tab';
   tab.setAttribute('aria-pressed', String(index === doc.current));
   tab.title = `${nameOf(index)}: ${spanText(item)}`;
-  tab.disabled = computing() && index !== doc.current;
-  if (songReady(item)) {
-    const done = document.createElement('span');
-    done.className = 'tab__done';
-    done.setAttribute('aria-label', 'tempo, cifras e revisão concluídos');
-    done.append(icon('check', 12, 3));
-    tab.append(done);
+  tab.disabled = job !== null && index !== doc.current;
+  const name = document.createElement('strong');
+  name.className = 'tab__name';
+  name.textContent = `${index + 1}. ${nameOf(index)}`;
+  // O progresso das três etapas: verde as concluídas, na cor de destaque onde a música parou.
+  const done = (stage) => item.completed.includes(stage);
+  const at = stepOf(item) === 'trechos' ? 'tempo' : stepOf(item);
+  const ready = songReady(item);
+  const status = document.createElement('span');
+  status.className = 'tab__status';
+  for (const [stage, step] of [['tempo', 'tempo'], ['chart', 'cifras'], ['review', 'revisao']]) {
+    const dot = document.createElement('i');
+    dot.className = `tab__dot${isConfirmed(item) && done(stage) ? ' tab__dot--done' : isConfirmed(item) && !ready && step === at ? ' tab__dot--now' : ''}`;
+    status.append(dot);
   }
-  tab.append(nameOf(index));
-  tab.addEventListener('click', () => selectSong(index));
+  status.append(!isConfirmed(item) ? 'confirme o trecho' : ready ? 'pronta' : { tempo: 'tempo', cifras: 'cifras', revisao: 'revisão' }[at]);
+  tab.append(name, status);
+  // Escolher a música pela aba abre o bloco dela (o acordeão).
+  tab.addEventListener('click', () => {
+    selectSong(index);
+    setArea('song');
+  });
   return tab;
 }
 
 /** Linha das músicas e a situação do vídeo. */
 function renderTop() {
   ui.tabs.replaceChildren(...doc.songs.map(songTab));
-  const room = newSongRange(doc.songs, videoDuration()) !== null;
-  ui.addSong.disabled = computing() || !room || rangesDone();
-  ui.addSong.title = rangesDone() ? 'Reabra os trechos para marcar outra música' : 'Adicionar música: no espaço livre depois da última ou no maior que sobrar';
-  ui.addSong.title = room
-    ? 'Adicionar música: no espaço livre depois da última ou no maior que sobrar'
-    : 'Não há espaço livre no vídeo para outra música';
   const pending = doc.songs.flatMap((item, i) => (songReady(item) ? [] : [nameOf(i)]));
   // Os dados continuam editáveis depois da revisão: o envio confere de novo o que falta.
   const gaps = dataGaps();
@@ -981,40 +1045,166 @@ function renderTop() {
   ui.draftDownload.hidden = !view.savedAt || Boolean(doc.envio);
 }
 
-/** Painel 1: a faixa do vídeo e a linha da música em edição. */
+/**
+ * Músicas do vídeo: ouvir o vídeo, a régua e a lista das músicas, cada uma com o seu Confirmar. Com
+ * todas confirmadas, recolhe numa linha (Ver e ajustar abre de novo).
+ */
 function renderSong() {
+  renderVideoWave();
+  const ready = trechosReady();
+  const all = ready && allConfirmed();
+  // O acordeão: aberto, o bloco todo; recolhido, o cabeçalho e a linha curta com as músicas.
+  const open = inVideo();
+  const count = doc.songs.filter(isConfirmed).length;
+  ui.videoBody.hidden = !open;
+  ui.videoFolded.hidden = open || !ready;
+  ui.videoToggle.setAttribute('aria-expanded', String(open));
+  ui.videoAdd.hidden = open;
+  ui.videoAdd.disabled = job !== null || newSongRange(doc.songs, videoDuration()) === null;
+  ui.videoDone.hidden = !all;
+  if (!ui.videoDone.firstChild) ui.videoDone.append(icon('lock', 13, 2.6));
+  ui.videoSummary.textContent = !ready ? 'ouça o vídeo' : all ? `${doc.songs.length === 1 ? '1 música confirmada' : `${doc.songs.length} músicas confirmadas`}` : `${count} de ${doc.songs.length} confirmada${doc.songs.length > 1 ? 's' : ''}`;
+  ui.songTrackRow.hidden = !ready;
+  ui.rulerHint.hidden = all;
+  songTrack.render({
+    duration: videoDuration(),
+    songs: doc.songs.map((item, i) => ({ label: nameOf(i), title: item.title, range: item.range, confirmed: isConfirmed(item) })),
+    current: doc.current,
+    editable: job === null,
+    minLength: MIN_SONG_SECONDS,
+    waves: [videoWave(), ...doc.songs.map(waveOf)].filter(Boolean),
+  });
+  // Antes de ouvir o vídeo, é só o Ouvir o vídeo (e o Marcar sem ouvir).
+  ui.songs.hidden = !ready;
+  songList.render({
+    songs: doc.songs.map((item, i) => ({ name: nameOf(i), title: item.title, range: item.range, confirmed: isConfirmed(item) })),
+    current: doc.current,
+    // O nome não mexe nos tempos: só trava com a revisão concluída (ele é um dos dados da música).
+    titlesLocked: reviewDone(),
+    busy: job !== null,
+    canAdd: newSongRange(doc.songs, videoDuration()) !== null,
+  });
+  ui.videoFoot.hidden = !ready;
+  ui.confirmAll.hidden = all;
+  ui.confirmAll.disabled = job !== null || !doc.songs.every((item) => item.range);
+  ui.videoNote.textContent = videoNote();
+  if (!open) {
+    ui.videoFolded.replaceChildren(
+      ...doc.songs.map((item, i) => {
+        const line = document.createElement('span');
+        line.append(`${i + 1}. ${nameOf(i)} `);
+        const when = document.createElement('i');
+        when.textContent = item.range ? `${formatClock(item.range.from)}–${formatClock(item.range.to)}` : '';
+        line.append(when);
+        return line;
+      }),
+    );
+  }
+  renderSongCard();
+}
+
+/** A linha embaixo da lista: o que falta confirmar. */
+function videoNote() {
+  const left = doc.songs.filter((item) => !isConfirmed(item)).length;
+  if (!left) return 'Todas confirmadas: Ajustar solta uma música para mudar o trecho dela.';
+  const unmarked = doc.songs.filter((item) => !item.range).length;
+  if (unmarked) return `Marque na régua ${unmarked > 1 ? `as ${unmarked} músicas que faltam` : 'a música que falta'}.`;
+  return `Falta${left > 1 ? 'm' : ''} ${left}: confirme cada música quando o trecho estiver certo.`;
+}
+
+/** A música aberta: o título, as abas das músicas (com o progresso de cada uma) e o aviso sem confirmar. */
+function renderSongCard() {
+  const current = song();
+  const locked = !isConfirmed(current);
+  ui.songCard.classList.toggle('scard--locked', locked);
+  // O acordeão: as abas ficam à vista; o resto, só com o bloco aberto.
+  const open = !inVideo();
+  ui.songBody.hidden = !open;
+  ui.songToggle.setAttribute('aria-expanded', String(open));
+  ui.songToggle.disabled = !trechosReady();
+  ui.tabs.hidden = !trechosReady();
+  const at = stepOf(current) === 'trechos' ? 'tempo' : stepOf(current);
+  ui.songSummary.textContent = locked ? 'confirme o trecho' : songReady(current) ? 'pronta' : { tempo: 'Tempo', cifras: 'Cifras', revisao: 'Revisão' }[at];
+  ui.songTitle.textContent = doc.songs.length > 1 ? `Música ${doc.current + 1} de ${doc.songs.length} · ${nameOf(doc.current)}` : nameOf(doc.current);
+  ui.songLock.hidden = !locked;
+  ui.songLock.textContent = !trechosReady()
+    ? 'Ouça o vídeo e marque as músicas em Músicas do vídeo primeiro.'
+    : `Confirme o trecho de ${nameOf(doc.current)} em Músicas do vídeo para começar as etapas dela. As músicas confirmadas já podem seguir.`;
+}
+
+/** Confirma o trecho da música `index`; com todas confirmadas, recolhe e abre a primeira que falta. */
+function confirmSong(index) {
+  confirmSongs([index]);
+}
+
+function confirmSongs(indexes) {
+  if (indexes.some((i) => !doc.songs[i]?.range)) return;
+  doc = { ...doc, songs: doc.songs.map((item, i) => (indexes.includes(i) ? { ...item, confirmed: true } : item)) };
+  const [first] = indexes;
+  let message = indexes.length > 1 ? 'Todas as músicas confirmadas.' : `${nameOf(first)} confirmada: as etapas dela já podem seguir.`;
+  let next = first;
+  if (allConfirmed()) {
+    view.area = 'song';
+    const open = doc.songs.findIndex((item) => !songReady(item));
+    if (open >= 0) next = open;
+    message = `${indexes.length > 1 ? 'Todas as músicas confirmadas' : `${nameOf(first)} confirmada`}: agora as etapas de ${nameOf(next)}.`;
+  }
+  if (next !== doc.current) {
+    doc = { ...doc, current: next };
+    view.sel = null;
+    view.selNote = '';
+    view.loop = null;
+    view.loopOn = false;
+    resetCifraView();
+  }
+  openCurrentStep();
+  save(message);
+}
+
+/** Solta o trecho da música `index` para ajustar; mudar o trecho de uma calculada apaga os tempos (setRange). */
+function adjustSong(index) {
+  doc = { ...doc, current: index, songs: doc.songs.map((item, i) => (i === index ? { ...item, confirmed: false } : item)) };
+  view.area = 'video';
+  const timed = doc.songs[index].timing ? ' Mudar o início ou o fim apaga os tempos e as cifras dela (Ctrl+Z desfaz).' : '';
+  save(`${nameOf(index)} solta para ajustar.${timed}`);
+}
+
+/**
+ * Painel 2, antes da grade: calcular o tempo do trecho da música aberta (com os trechos concluídos),
+ * com a fórmula de compasso, que agrupa os tempos em compassos.
+ */
+function renderCalc() {
   const current = song();
   const { range, timing } = current;
-  videoTrack.render({
-    duration: videoDuration(),
-    songs: doc.songs.map((item, i) => ({ range: item.range, label: nameOf(i), title: item.title })),
-    current: doc.current,
-    locked: rangesDone(),
-    waves: [videoWave(), ...liveWave, ...doc.songs.map(waveOf)].filter(Boolean),
-  });
-  renderVideoWave();
-  ui.vtrackHint.textContent = rangesDone()
-    ? 'Clique numa música para editá-la; clique fora delas para levar o vídeo até lá.'
-    : 'Alças ajustam a música; arrastar no vazio marca outra; clique noutra para editá-la. Ctrl + roda: zoom.';
-  ui.songNum.textContent = String(doc.current + 1);
-  if (document.activeElement !== ui.title) ui.title.value = current.title;
-  ui.title.placeholder = nameOf(doc.current);
-  if (document.activeElement !== ui.from) ui.from.value = range ? formatClock(range.from) : '';
-  if (document.activeElement !== ui.to) ui.to.value = range ? formatClock(range.to) : '';
-  songMeter.set(current.timeSignature);
   const locked = tempoDone();
-  const frozen = rangesDone();
-  // O nome não mexe nos tempos: só trava com a revisão concluída (ele é um dos dados da música).
-  for (const input of [ui.from, ui.to]) input.disabled = locked || frozen;
-  ui.title.disabled = reviewDone();
+  ui.calcArea.hidden = !isConfirmed(current) || locked || !range;
+  ui.calcText.hidden = !!timing;
+  // Depois do cálculo, o destaque vai para a grade: a linha vira um resumo, e o Calcular (pequeno)
+  // vai para a barra da música toda.
+  ui.calcArea.classList.toggle('calc--done', !!timing);
+  ui.compute.classList.toggle('btn--primary', !timing);
+  ui.compute.classList.toggle('btn--small', !!timing);
+  ui.importButton.classList.toggle('btn--small', !!timing);
+  ui.calcSong.textContent = nameOf(doc.current);
+  ui.calcSpan.textContent = range ? spanText(current) : '';
+  songMeter.set(current.timeSignature);
   // Com compassos travados, nada que mexa na música toda (a fórmula reagrupa todos).
   songMeter.disabled = locked || current.locks.length > 0;
-  ui.songStatus.textContent = !timing
-    ? 'não calculada'
-    : `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos${locked ? ' · travada' : ''}`;
-  ui.computeText.textContent = timing ? 'Calcular de novo' : 'Calcular';
-  ui.compute.disabled = !bridge.connected || job !== null || locked || frozen || !range;
-  ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : frozen ? 'Reabra os trechos para calcular de novo' : locked ? 'Reabra o tempo para calcular de novo' : '';
+  ui.songStatus.textContent = timing ? `${timing.beats.length} tempos · ${measuresOf(timing).filter((m) => m.index >= 0).length} compassos` : '';
+  ui.computeText.textContent = timing ? 'Calcular toda a música' : 'Calcular o tempo do trecho';
+  // Com tempo calculado, a fórmula e o Calcular vão para a barra da música toda (que dá lugar à da
+  // seleção quando há compassos escolhidos: calcular a música toda e recalcular um trecho não
+  // aparecem juntos); antes, ficam na linha do cálculo.
+  if (timing && ui.meters.parentElement !== ui.toolbarMeter) ui.toolbarMeter.append(ui.meters);
+  if (!timing && ui.meters.parentElement !== ui.calcRow) ui.calcRow.prepend(ui.meters);
+  ui.meters.classList.toggle('meterpick--small', !!timing);
+  const computeHome = timing ? ui.toolbarCalc : ui.calcRow;
+  if (ui.compute.parentElement !== computeHome) {
+    if (timing) computeHome.append(ui.compute);
+    else ui.meters.after(ui.compute);
+  }
+  ui.compute.disabled = !bridge.connected || job !== null || locked || !range || !isConfirmed(current);
+  ui.compute.title = !bridge.connected ? 'Precisa da extensão ChoroBook Play' : '';
   ui.importButton.hidden = !acervoEntry;
   // Numa correção o rascunho já veio do acervo: trazer de novo é voltar à versão publicada.
   const correcting = isCorrection(doc);
@@ -1025,32 +1215,24 @@ function renderSong() {
     ui.importButton.querySelector('svg')?.replaceWith(icon(importIcon, 16));
   }
   ui.importButton.title = correcting ? 'Troca o rascunho pela versão publicada no acervo; as suas mudanças saem' : 'Traz os tempos da versão publicada no acervo';
-  ui.importButton.disabled = job !== null || frozen;
-  ui.noAcervo.hidden = acervoEntry !== null;
-  ui.removeSong.hidden = doc.songs.length < 2;
-  ui.removeSong.disabled = computing() || frozen;
-  ui.tFrozen.hidden = !frozen;
-  ui.tConcludeRow.hidden = frozen;
-  ui.tConclude.disabled = job !== null || !doc.songs.every((item) => item.timing);
-  ui.tConcludeNote.textContent = trechosNote(locked);
-  const songs = doc.songs.length > 1 ? `${doc.songs.length} músicas · ` : '';
-  panels.set('trechos', {
-    done: frozen,
-    summary: range ? `${songs}${spanText(current)} · ${current.timeSignature}` : 'marque a música no vídeo',
-  });
+  ui.importButton.disabled = job !== null || locked;
+  // "Sem versão no acervo" só interessa antes de calcular (é a alternativa ao cálculo).
+  ui.noAcervo.hidden = acervoEntry !== null || !!timing;
 }
 
 /** Painel 2: tempo e compassos da música em edição. */
 function renderTempo() {
   const { timing, model, locks } = song();
   const locked = tempoDone();
-  ui.noGrid.hidden = !!timing;
+  renderCalc();
+  // Sem os trechos concluídos, o Tempo só diz o que falta.
+  ui.noGrid.hidden = isConfirmed() || !!timing;
   ui.gridArea.hidden = !timing;
   ui.frozen.hidden = !timing || !locked;
   if (!timing) {
     view.sel = null;
     ui.selBar.hidden = true;
-    panels.set('tempo', { done: false, summary: 'calcule a música primeiro' });
+    panels.set('tempo', { done: false, summary: isConfirmed() ? 'calcule o tempo do trecho' : 'confirme o trecho primeiro' });
     return;
   }
   const doubts = doubtful(timing, model);
@@ -1067,7 +1249,7 @@ function renderTempo() {
   ui.pickupText.textContent = timing.pickupBeats === 0 ? 'sem anacruse' : `anacruse de ${timing.pickupBeats}`;
   const first = firstMeasureTime(timing);
   ui.startText.textContent = first === null ? '' : formatClock(first, 2);
-  ui.toolbar.hidden = locked;
+  ui.toolbar.hidden = locked || !!view.sel;
   ui.undoHint.hidden = locked;
   ui.concludeRow.hidden = locked;
   const noModel = !model;
@@ -1099,8 +1281,8 @@ const SCOPE = {
   },
   recalc: (sel, last) =>
     sel.to === last
-      ? `Recalcular: a extensão ouve de novo do compasso ${sel.from + 1} ao fim; os de antes não mudam.`
-      : `Recalcular: a extensão ouve de novo ${measuresText(sel.from, sel.to)}; os de antes não mudam, os seguintes acompanham o fim da seleção.`,
+      ? `Recalcular o trecho: a extensão ouve de novo do compasso ${sel.from + 1} ao fim; os de antes não mudam.`
+      : `Recalcular o trecho: a extensão ouve de novo ${measuresText(sel.from, sel.to)}; os de antes não mudam, os seguintes acompanham o fim da seleção.`,
   lock: () => 'Cadeado (L): estes compassos ficam onde estão no vídeo. Uma mudança antes deles se encaixa no compasso vizinho.',
   meter: (sel) => `Fórmula a partir do compasso ${sel.from + 1}, até a próxima mudança; os compassos dali se reagrupam.`,
   free: () => 'Livre: sem andamento e sem metrônomo; contam só o início e o fim (fermata, cadência, breque).',
@@ -1111,6 +1293,8 @@ function renderSelection(scope = null) {
   const { timing } = song();
   const sel = view.sel;
   ui.selBar.hidden = !sel || !timing;
+  // Uma barra de cada vez, no mesmo lugar: a da seleção ou a da música toda.
+  ui.toolbar.hidden = !ui.selBar.hidden || tempoDone() || !timing;
   if (ui.selBar.hidden) {
     ui.selScope.textContent = timing ? view.selNote : '';
     return;
@@ -1121,7 +1305,7 @@ function renderSelection(scope = null) {
   const listening = job !== null;
   const recalculating = job?.selection !== undefined;
   const free = sel.from <= sel.to && Array.from({ length: sel.to - sel.from + 1 }, (_, k) => sel.from + k).every((m) => timing.freeMeasures.includes(m));
-  ui.selTitle.textContent = sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`;
+  ui.selTitle.textContent = sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1}–${sel.to + 1}`;
   ui.selNow.textContent = bpm ? `agora ♩ ${Math.round(bpm)}` : 'livre';
   ui.selToEnd.checked = sel.to === last && sel.from < last;
   ui.selToEnd.disabled = sel.from === last || listening;
@@ -1142,7 +1326,7 @@ function renderSelection(scope = null) {
   selStepper.disabled = listening || pinned;
   for (const control of [ui.selApply, ui.selFree, selMeter]) control.disabled = listening || pinned;
   ui.selApply.disabled = listening || pinned || bpm === null;
-  ui.selRecalc.textContent = recalculating ? 'Cancelar' : 'Recalcular';
+  ui.selRecalcText.textContent = recalculating ? 'Cancelar' : 'Recalcular o trecho';
   ui.selRecalc.disabled = !recalculating && (listening || pinned || !bridge.connected);
   ui.selLock.setAttribute('aria-pressed', String(allPinned));
   const lockText = allPinned ? 'Travado: tirar o cadeado (L)' : 'Travar (L)';
@@ -1172,13 +1356,22 @@ function clearSelection() {
   renderSelection();
 }
 
-/** Em Trechos, o player mostra e toca o vídeo todo; nas outras etapas, a música aberta. */
-const inTrechos = () => panels.current === 'trechos';
+/** Em Músicas do vídeo, o player mostra e toca o vídeo todo; nas etapas da música, só ela. */
+const inVideo = () => view.area === 'video';
+
+/** Abre o bloco `area` e recolhe o outro (o acordeão); o player segue o aberto. */
+function setArea(area) {
+  if (view.area === area) return;
+  view.area = area;
+  view.loop = null;
+  view.loopOn = false;
+  render();
+}
 
 /** O trecho que o player toca: a música em edição, ou o vídeo todo (em Trechos). */
 function span() {
   const { range } = song();
-  return inTrechos() || !range ? { from: 0, to: videoDuration() } : range;
+  return inVideo() || !range ? { from: 0, to: videoDuration() } : range;
 }
 
 /**
@@ -1214,8 +1407,16 @@ const sentWaves = () => doc.songs.map((item) => {
 });
 
 /** O loop que vale agora: o trecho marcado, se ainda cabe na escala do player. */
+/**
+ * A escala do player: em Músicas do vídeo, a visão geral (o vídeo todo, e o loop livre, até entre
+ * músicas); nas etapas, só a música aberta, com a folga apagada nas pontas (`dim`).
+ */
+function playerScale() {
+  return inVideo() ? { span: { from: 0, to: videoDuration() }, dim: null } : playerSpan({ range: song().range, duration: player.duration });
+}
+
 function shownLoop() {
-  const { span: scale } = playerSpan({ range: song().range, duration: player.duration });
+  const { span: scale } = playerScale();
   return view.loop && loopFits(view.loop, scale) ? view.loop : null;
 }
 
@@ -1240,37 +1441,45 @@ function toggleLoop() {
   setLoop(loop ?? partLoopAt(currentTime(), { parts: playerParts(), measures, range }));
 }
 
+/** O metrônomo segue a grade: só com o tempo calculado, nas etapas da música (não na visão geral). */
+const metronomeReady = () => !inVideo() && !!song().timing;
+
 function toggleMute() {
   player.setMuted(!player.muted);
   renderPlayer();
 }
 
 function renderPlayer() {
-  const trechos = inTrechos();
+  const macro = inVideo();
   const { range, timing } = song();
-  const { span: scale, dim } = playerSpan({ range, duration: player.duration });
+  const { span: scale, dim } = playerScale();
   const parts = playerParts();
   const loop = shownLoop();
+  // Antes de ouvir o vídeo (ou de escolher marcar sem ouvir), só o vídeo e o Ouvir o vídeo.
+  ui.dock.hidden = !trechosReady();
+  if (metronome.on && !metronomeReady()) metronome.toggle();
   playerBar.render({
+    title: macro ? 'Vídeo todo' : null,
     songs: doc.songs.map((item, i) => ({ name: nameOf(i), range: item.range })),
     current: doc.current,
     span: scale,
     dim,
     loop: loop && { ...loop, label: loopName(loop, parts) },
     loopOn: view.loopOn && loop !== null,
+    // Sem a grade, o metrônomo desliga (e o botão fica apagado até o cálculo do tempo).
     metronome: metronome.on,
+    metronomeReady: metronomeReady(),
     muted: player.muted,
     rate: view.rate,
     parts,
     // Incremental (playerParts): a onda com a música calculada (ou o vídeo ouvido), as batidas com o
-    // tempo concluído (fora de Trechos) e as partes com as cifras concluídas. A escala é sempre a
-    // música aberta: o vídeo todo fica na faixa de Trechos.
-    waves: [playerWave(song())].filter(Boolean),
-    marks: !trechos && timing && tempoDone() ? gridOf(timing).beats : [],
+    // tempo concluído e as partes com as cifras concluídas. Na visão geral, a onda do vídeo e a de
+    // cada música calculada, e as músicas no lugar das partes.
+    waves: (macro ? [videoWave(), ...doc.songs.map(waveOf)] : [playerWave(song())]).filter(Boolean),
+    marks: !macro && timing && tempoDone() ? gridOf(timing).beats : [],
     // O que o ↻ repete sem trecho marcado (toggleLoop).
-    loopWhat: parts.length ? 'a parte que está tocando' : timing ? `${FALLBACK_MEASURES} compassos a partir daqui` : 'a música',
+    loopWhat: macro ? 'a música que está tocando' : parts.length ? 'a parte que está tocando' : timing ? `${FALLBACK_MEASURES} compassos a partir daqui` : 'a música',
   });
-  videoTrack.setLoop(loop, view.loopOn);
   tempoGrid.setLoop(loop, view.loopOn);
 }
 
@@ -1281,6 +1490,8 @@ function renderPlayer() {
  * painel da etapa. As partes, então, só com as cifras concluídas.
  */
 function playerParts() {
+  // Na visão geral (Músicas do vídeo), as faixas são as músicas.
+  if (inVideo()) return doc.songs.flatMap((item, i) => (item.range ? [{ label: String(i + 1), name: nameOf(i), song: true, from: item.range.from, to: item.range.to }] : []));
   const { timing, cifra } = song();
   if (!timing || !cifra || !cifraDone()) return [];
   const measures = measuresOf(timing).filter((m) => m.index >= 0);
@@ -1305,9 +1516,17 @@ document.addEventListener('visibilitychange', () => {
 });
 let bridgeLost = false;
 
+/**
+ * Com uma escuta em andamento, a ponte pode ficar calada por segundos sem ter caído: no fim, a
+ * extensão prepara o som ouvido (o espectrograma) no próprio player, que trava enquanto isso, e o
+ * aviso de pausa do player chega só depois. Numa música longa, isso passa de BRIDGE_SILENCE_MS.
+ */
+const LISTEN_SILENCE_MS = 60000;
+
 /** A ponte parou de avisar com o vídeo tocando: volta para o player e avisa que a conexão caiu. */
 function checkBridge(now) {
-  if (!bridgeTime || now - visibleSince < BRIDGE_SILENCE_MS || now - bridgeTime.at < BRIDGE_SILENCE_MS) return;
+  if (!bridgeTime || now - visibleSince < BRIDGE_SILENCE_MS) return;
+  if (now - bridgeTime.at < (bridge.listening ? LISTEN_SILENCE_MS : BRIDGE_SILENCE_MS)) return;
   if (bridgeTime.paused && !player.playing) return;
   bridgeTime = null;
   bridgeLost = true;
@@ -1330,7 +1549,7 @@ function isPlaying() {
 
 function whereText(time) {
   const clock = formatClock(time, 1);
-  if (inTrechos()) {
+  if (inVideo()) {
     const index = songIndexAt(doc.songs, time);
     return `${clock} · ${index < 0 ? 'entre músicas' : `em ${nameOf(index)}`}`;
   }
@@ -1356,7 +1575,7 @@ function holdInSong(time, playing) {
     renderPlayer();
   }
   const { range } = song();
-  if (inTrechos() || !range || time < range.to) return;
+  if (inVideo() || !range || time < range.to) return;
   player.pause();
 }
 
@@ -1364,7 +1583,7 @@ function frame() {
   if (doc) {
     const time = currentTime();
     const playing = isPlaying();
-    videoTrack.follow(time);
+    songTrack.follow(time);
     tempoGrid.follow(time, playing);
     playerBar.follow({ time, playing, where: whereText(time), badge: panels.current === 'cifras' ? cview.nowChord : null });
     ui.needleText.textContent = formatClock(time, tempoGrid.decimals);
@@ -1372,7 +1591,7 @@ function frame() {
     const { timing } = song();
     if (timing) {
       const grid = gridOf(timing);
-      metronome.tick({ time, rate: bridgeTime?.rate ?? player.rate, playing, beats: grid.beats, kindOf: (i) => beatKind(i, grid) });
+      if (metronomeReady()) metronome.tick({ time, rate: bridgeTime?.rate ?? player.rate, playing, beats: grid.beats, kindOf: (i) => beatKind(i, grid) });
       if (song().cifra) followCifra(time, playing, grid);
     }
   }
@@ -1400,25 +1619,21 @@ function togglePlay() {
 // ---------------------------------------------------------------------------
 // Painel 1: as músicas no vídeo e o cálculo
 
-ui.addSong.addEventListener('click', () => addSong());
-ui.removeSong.addEventListener('click', removeSong);
-ui.title.addEventListener('change', () => updateSong({ title: ui.title.value.trim() }));
+ui.videoAdd.addEventListener('click', () => addSong());
+ui.confirmAll.addEventListener('click', () => confirmSongs(doc.songs.map((_, i) => i)));
 ui.rTitle.addEventListener('change', () => updateSong({ title: ui.rTitle.value.trim() }));
 
-function onRangeInput() {
-  const from = parseClock(ui.from.value);
-  const to = parseClock(ui.to.value);
-  if (from === null || to === null) {
-    ui.result.textContent = 'Escreva o início e o fim como 0:49 ou 3:52.';
-    renderSong();
-    return;
-  }
-  setRange({ from, to });
+
+
+
+/** Quanto uma espera leva, em palavras: "42 s", "2 min", "2 min 30 s" (não "0:42", que parece hora). */
+function waitText(seconds) {
+  const total = Math.max(5, Math.round(seconds / 5) * 5);
+  if (total < 60) return `${total} s`;
+  const min = Math.floor(total / 60);
+  const sec = Math.round((total % 60) / 10) * 10;
+  return sec ? `${min} min ${sec} s` : `${min} min`;
 }
-ui.from.addEventListener('change', onRangeInput);
-ui.to.addEventListener('change', onRangeInput);
-
-
 
 /**
  * Pede à ponte para ouvir `span` para a música `index` (e, ao recalcular, os compassos `selection`).
@@ -1427,14 +1642,24 @@ ui.to.addEventListener('change', onRangeInput);
 async function listenTo(span, index, say, selection = undefined, { waveOnly = false } = {}) {
   cancelRequested = false;
   const what = selection ? `${measuresText(selection.from, selection.to)} de ${nameOf(index)}` : nameOf(index);
-  // Só a onda: sem a janela de processando (dá para marcar as músicas enquanto ela chega).
-  const modal = !waveOnly;
-  if (modal) busy.show(selection ? `Ouvindo de novo: ${what}` : `Calculando ${what}`);
+  // Cada espera diz o que a extensão faz e para quê: a onda do vídeo todo (o primeiro passo) não é
+  // o cálculo do tempo de uma música, e a pessoa não deve achar que é a mesma escuta de novo.
+  const length = span.to - span.from;
+  const wait = waitText(length / 2);
+  busy.show(waveOnly ? 'Ouvindo o vídeo inteiro' : selection ? `Ouvindo de novo: ${what}` : `Calculando o tempo de ${what}`, {
+    wave: waveOnly,
+    note: waveOnly
+      ? `Só para desenhar a onda do vídeo: as pausas entre as músicas aparecem nela, e fica fácil marcar cada uma. A extensão ouve em velocidade dobrada e sem som; leva uns ${wait}, e o editor fica esperando.`
+      : selection
+        ? `A extensão ouve de novo só estes compassos (${formatClock(span.from)}–${formatClock(span.to)}) para refazer as batidas deles; o resto da música fica como está. Leva uns ${wait}.`
+        : `Agora é o tempo desta música: a extensão ouve só o trecho dela (${formatClock(span.from)}–${formatClock(span.to)}), em velocidade dobrada e sem som, procurando cada batida; depois acha o andamento, os compassos e a anacruse. Leva uns ${wait}.`,
+  });
   const tell = (text) => {
-    if (modal) busy.say(text);
+    busy.say(text);
     say(text);
   };
-  const progress = (value) => modal && busy.progress(value);
+  const progress = (value) => busy.progress(value);
+  let parts = [];
   try {
     tell('Preparando o vídeo…');
     // O clique libera o som; o player precisa ter tocado no trecho para a extensão ouvir.
@@ -1448,12 +1673,14 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
       return null;
     }
     const onWavePart = (part) => {
-      liveWave = [...liveWave, decodeWave(part)];
-      renderSong();
+      parts = [...parts, decodeWave(part)];
+      busy.wave(parts, span.to);
     };
     const { id, promise } = bridge.listen(span.from, span.to, (heard) => {
       progress(heard < 1 ? heard : null);
-      tell(heard < 1 ? `Ouvindo: ${Math.round(heard * 100)}% (${formatClock(span.from + heard * (span.to - span.from))} de ${formatClock(span.to)})` : waveOnly ? 'Desenhando a onda…' : 'Calculando os tempos…');
+      // O andamento dentro do que se ouve (o trecho da música, não o vídeo todo).
+      const step = waveOnly ? 'Ouvindo o vídeo' : 'Procurando as batidas';
+      tell(heard < 1 ? `${step}: ${Math.round(heard * 100)}% (${formatClock(heard * length)} de ${formatClock(length)})` : waveOnly ? 'Desenhando a onda…' : 'Encontrando o andamento e os compassos…');
     }, { waveOnly, onWavePart });
     job = { id, index, selection, waveOnly };
     progress(0);
@@ -1465,8 +1692,7 @@ async function listenTo(span, index, say, selection = undefined, { waveOnly = fa
     return null;
   } finally {
     job = null;
-    liveWave = [];
-    if (modal) busy.hide();
+    busy.hide();
     render();
   }
 }
@@ -1495,31 +1721,47 @@ ui.compute.addEventListener('click', async () => {
   const index = doc.current;
   const { range, timing, timeSignature } = song();
   if (range && range.to - range.from > MAX_COMPUTE_SECONDS) {
-    ui.result.textContent = `O trecho tem ${formatClock(range.to - range.from)}: o Calcular vai até ${MAX_COMPUTE_SECONDS / 60} minutos por música, para não pesar no rascunho nem no acervo. Encurte o trecho na faixa (um show inteiro vira uma música por trecho).`;
+    ui.calcResult.textContent = `O trecho tem ${formatClock(range.to - range.from)}: o Calcular vai até ${MAX_COMPUTE_SECONDS / 60} minutos por música, para não pesar no rascunho nem no acervo. Reabra os trechos e encurte este (um show inteiro vira uma música por trecho).`;
     return;
   }
   const unlocks = song().locks.length > 0 ? ' Os cadeados dos compassos saem.' : '';
   if (!(await soundAccepted())) return;
-  if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular de novo'))) return;
+  if (timing && !(await ask.confirm(`Os tempos atuais serão substituídos pelos calculados.${unlocks}`, 'Calcular toda a música'))) return;
+  // Ainda no clique: o som do metrônomo, que liga sozinho quando o cálculo termina.
+  metronome.prime();
   ui.compute.disabled = true;
   const result = await listenTo(range, index, (text) => {
-    ui.result.textContent = text;
+    ui.calcResult.textContent = text;
   });
   if (!result) return;
   const placed = placeAndRepair(newModel(result), timeSignature);
   const seconds = (result.millis / 1000).toFixed(1).replace('.', ',');
   const fixed = placed.changed > 0 ? `, ${placed.changed} trechos corrigidos` : '';
-  change({ ...placed, locks: [] }, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.`, index);
-  if (index === doc.current) panels.advance('trechos', 'tempo');
+  ui.calcResult.textContent = '';
+  // Para conferir de ouvido: o metrônomo liga no player (desligado pela pessoa, fica assim até o
+  // próximo cálculo).
+  const metro = index === doc.current && !metronome.on;
+  change({ ...placed, locks: [] }, `${nameOf(index)}: ${placed.timing.beats.length} tempos calculados em ${seconds} s${fixed}.${metro ? ' Metrônomo ligado: dê play e confira se os cliques batem com a música.' : ''}`, index);
+  if (metro && metronomeReady()) {
+    metronome.toggle();
+    renderPlayer();
+  }
 });
 
 
 // A onda do vídeo inteiro, antes de marcar as músicas: ouvida só para isso (sem os tempos), ela
-// aparece na faixa e sugere as músicas pelos silêncios (silence.js).
+// aparece na régua de Trechos e sugere as músicas pelos silêncios (silence.js).
+
+/**
+ * A sugestão das músicas pelos silêncios, escondida por enquanto: ainda erra demais (precisa
+ * melhorar). O código fica; para religar, é só voltar para true.
+ */
+const SUGGEST_BY_SILENCE = false;
 
 /** As músicas sugeridas pelos silêncios da onda do vídeo (guardadas por onda), ou []. */
 const suggested = new WeakMap();
 function suggestions() {
+  if (!SUGGEST_BY_SILENCE) return [];
   const wave = videoWave();
   if (!wave || videoDuration() <= 0) return [];
   if (!suggested.has(wave)) suggested.set(wave, suggestRanges(wave, videoDuration()));
@@ -1538,40 +1780,25 @@ const sameAsSongs = (ranges) =>
  * usar as músicas sugeridas. Num vídeo novo (a música ainda é o vídeo todo), ouvir é a ação principal.
  */
 function renderVideoWave() {
-  // O player fica parado enquanto a extensão ouve a onda: mexer no vídeo atrapalharia a escuta.
-  ui.dock.inert = listeningWave();
-  ui.dock.classList.toggle('dock--waiting', listeningWave());
-  ui.cancelWave.hidden = !listeningWave();
-  if (listeningWave()) {
-    ui.vwaveRow.hidden = false;
-    ui.vwaveRow.classList.remove('vwave-row--lead');
-    ui.listenWave.hidden = true;
-    ui.suggestSongs.hidden = true;
-    return;
-  }
-  const open = !rangesDone() && !job && videoDuration() > 0;
-  // Só falta a onda se alguma música ainda não tem a sua (calculada ou publicada).
-  const canListen = open && !doc.videoWave && doc.songs.some((item) => !waveOf(item));
-  const ranges = open && doc.videoWave && doc.songs.every((item) => !item.timing) ? suggestions() : [];
+  const open = !job && videoDuration() > 0;
+  // Ainda falta a onda: nem ouvida, nem dispensada (Marcar sem ouvir), nem a música começada.
+  const lead = open && !trechosReady();
+  // As sugestões trocam todas as músicas: só antes de calcular ou confirmar alguma.
+  const ranges = open && doc.videoWave && doc.songs.every((item) => !item.timing && !isConfirmed(item)) ? suggestions() : [];
   const offer = ranges.length > 0 && !sameAsSongs(ranges);
-  // Um vídeo novo: a música que o editor estica pelo vídeo todo ao abrir (onPlayerChange), sem tempos.
-  const [first] = doc.songs;
-  const whole = !first.range || (first.range.from === 0 && Math.abs(first.range.to - videoDuration()) < 0.5);
-  const fresh = canListen && doc.songs.length === 1 && !first.timing && whole;
-  ui.vwaveRow.hidden = !canListen && !offer;
-  ui.vwaveRow.classList.toggle('vwave-row--lead', fresh && bridge.canWave);
-  ui.listenWave.hidden = !canListen;
+  ui.vwaveRow.hidden = !lead && !offer;
+  ui.vwaveRow.classList.toggle('vwave-row--lead', lead);
+  ui.listenWave.hidden = !lead;
   ui.listenWave.disabled = !bridge.canWave;
-  ui.listenWave.classList.toggle('btn--primary', fresh);
-  ui.listenWave.classList.toggle('btn--small', !fresh);
+  ui.skipWave.hidden = !lead;
   ui.suggestSongs.hidden = !offer;
-  if (canListen) {
-    const wait = formatClock(videoDuration() / 2);
-    ui.vwaveNote.textContent = !bridge.canWave
-      ? 'Para ver a onda do vídeo inteiro antes de marcar, atualize a extensão do ChoroBook.'
-      : fresh
-        ? `Comece ouvindo o vídeo inteiro: a onda mostra onde estão as músicas. Leva uns ${wait} (metade da duração, acelerado e sem som), e dá para ir marcando enquanto ela aparece.`
-        : `Para ver onde estão as outras músicas, ouça o vídeo inteiro (uns ${wait}, acelerado e sem som).`;
+  if (lead) {
+    const wait = waitText(videoDuration() / 2);
+    ui.vwaveNote.textContent = !bridge.connected
+      ? 'Para ouvir o vídeo, instale a extensão ChoroBook Play; ou marque as músicas sem ouvir.'
+      : !bridge.canWave
+        ? 'Para ouvir o vídeo inteiro, atualize a extensão do ChoroBook; ou marque as músicas sem ouvir.'
+        : `Comece ouvindo o vídeo inteiro: a onda mostra onde estão as músicas. Leva uns ${wait} (metade da duração, acelerado e sem som), e o editor fica esperando até acabar.`;
   } else if (offer) {
     ui.vwaveNote.textContent = `Pelos silêncios, a onda sugere ${ranges.length === 1 ? '1 música' : `${ranges.length} músicas`}: ${ranges.map((r) => `${formatClock(r.from)}–${formatClock(r.to)}`).join(', ')}.`;
   }
@@ -1581,28 +1808,29 @@ ui.listenWave.addEventListener('click', async () => {
   if (!(await soundAccepted())) return;
   const duration = videoDuration();
   const result = await listenTo({ from: 0, to: duration }, doc.current, (text) => {
-    ui.vwaveNote.textContent = /^Ouvindo: /.test(text) ? `${text}. Pode ir marcando as músicas na faixa.` : text;
+    ui.vwaveNote.textContent = text;
   }, undefined, { waveOnly: true });
   if (!result?.wave) return;
   doc = { ...doc, videoWave: encodeWave(lightWave(decodeWave(result.wave))) };
-  save('Vídeo ouvido: a onda aparece na faixa.');
+  save('Vídeo ouvido: a onda aparece na régua. Marque, ajuste e nomeie as músicas.');
 });
 
-ui.cancelWave.addEventListener('click', () => {
-  cancelRequested = true;
-  if (job) bridge.cancel(job.id);
+// Sem a extensão (ou sem querer esperar): a régua aparece sem a onda, e as músicas se marcam ali.
+ui.skipWave.addEventListener('click', () => {
+  doc = { ...doc, noWave: true };
+  save('Marque as músicas na régua: arraste no vazio para marcar uma.');
 });
 
 ui.suggestSongs.addEventListener('click', () => {
   const ranges = suggestions();
-  if (!ranges.length || rangesDone()) return;
+  if (!ranges.length || doc.songs.some(isConfirmed)) return;
   history.push({ songs: doc.songs, current: doc.current });
   // Os nomes e créditos já digitados ficam, na ordem; os trechos são os sugeridos.
   doc = { ...doc, current: 0, songs: ranges.map((range, i) => ({ ...(doc.songs[i] ?? blankSong()), range })) };
   view.sel = null;
   view.selNote = '';
   resetCifraView();
-  save(`${ranges.length === 1 ? '1 música marcada' : `${ranges.length} músicas marcadas`} pelos silêncios: ajuste as pontas na faixa (Ctrl+Z desfaz).`);
+  save(`${ranges.length === 1 ? '1 música marcada' : `${ranges.length} músicas marcadas`} pelos silêncios: ajuste as pontas na régua (Ctrl+Z desfaz).`);
 });
 
 /** O que se perde ao trocar o rascunho, em palavras ('trechos, tempos e cifras'), ou '' se não há nada. */
@@ -1639,9 +1867,9 @@ async function importFromAcervo() {
       acervoVersion: version,
       current: 0,
       // As etapas vêm concluídas: só reabre uma etapa quem for mexer em tempo ou cifra.
-      songs: songsFromDocument(document, { keepCompleted: true, waves }).map((item) => ({ ...blankSong(), ...item })),
-      rangesDone: true,
+      songs: songsFromDocument(document, { keepCompleted: true, waves }).map((item) => ({ ...blankSong(), ...item, confirmed: true })),
     };
+    view.area = 'song';
     save(songs.length > 1 ? `${songs.length} músicas trazidas do acervo.` : 'Tempos trazidos do acervo.');
     openCurrentStep();
   } catch (error) {
@@ -1686,8 +1914,6 @@ const isTyping = (target) => target instanceof HTMLInputElement || target instan
 
 document.addEventListener('keydown', (event) => {
   if (isTyping(event.target) || !doc || menu.open || busy.open) return;
-  // Ouvindo a onda, os atalhos que tocam ou pulam o vídeo esperam (marcar e desfazer, não).
-  if (listeningWave() && (event.code === 'Space' || ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) && !event.ctrlKey && !event.metaKey) return;
   // Espaço: play e pausa em qualquer lugar (num botão em foco também, no lugar de apertá-lo).
   if (event.code === 'Space' && !event.ctrlKey && !event.metaKey && !event.altKey && !document.querySelector('dialog[open]')) {
     event.preventDefault();
@@ -1711,6 +1937,14 @@ document.addEventListener('keydown', (event) => {
   const arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
   if (arrow && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !event.target.closest?.('[role="slider"]') && !document.querySelector('dialog[open]')) {
     playerBar.key(event);
+    return;
+  }
+  // Em Músicas do vídeo, Delete (ou Backspace) apaga o trecho da música aberta, como o Remover.
+  if (inVideo() && (event.key === 'Delete' || event.key === 'Backspace') && !event.ctrlKey && !event.metaKey && !event.altKey && trechosReady() && job === null) {
+    event.preventDefault();
+    if (isConfirmed()) ui.result.textContent = `${nameOf(doc.current)} está confirmada: clique em Ajustar para poder apagá-la.`;
+    else if (doc.songs.length < 2) ui.result.textContent = 'É a única música do vídeo: ajuste o trecho dela na régua.';
+    else removeSong();
     return;
   }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
@@ -1958,32 +2192,9 @@ ui.conclude.addEventListener('click', () => {
   history.clear();
   clearSelection();
   panels.advance('tempo', 'cifras');
-  // O tempo vai sobre o trecho: concluir o tempo conclui também os trechos.
-  doc = { ...doc, rangesDone: true };
   updateSong({ completed: [...new Set([...song().completed, 'tempo'])] }, `Tempo de ${nameOf(doc.current)} concluído. Fica neste computador até você enviar.`);
 });
 
-// Painel 1: concluir e reabrir os trechos (do vídeo todo)
-ui.tConclude.addEventListener('click', () => {
-  doc = { ...doc, rangesDone: true };
-  panels.advance('trechos', 'tempo');
-  save('Trechos concluídos: as músicas não mudam mais de lugar no vídeo.');
-});
-ui.tReopen.addEventListener('click', () => {
-  doc = { ...doc, rangesDone: false };
-  save('Trechos reabertos: dá para mudar o início e o fim das músicas.');
-});
-
-/**
- * A linha ao lado de "Concluir os trechos": o que falta para concluir ou, com tudo calculado, por que
- * o Calcular de novo está apagado (tempo concluído) e o que mudar o trecho apaga.
- */
-function trechosNote(locked) {
-  const missing = doc.songs.filter((item) => !item.timing).length;
-  if (missing > 0) return doc.songs.length > 1 ? `Calcule todas as músicas do vídeo para concluir (falta${missing > 1 ? 'm' : ''} ${missing}).` : 'Calcule a música para concluir.';
-  if (locked) return `Para calcular ${nameOf(doc.current)} de novo, reabra o tempo dela na etapa Tempo.`;
-  return 'Mudar o início ou o fim de uma música calculada apaga os tempos e as cifras dela.';
-}
 ui.reopen.addEventListener('click', async () => {
   const { cifra } = song();
   if (cifra?.chords.length && !(await ask.confirm('Esta música tem cifras: mudar a grade pode tirar acordes do lugar, e as cifras voltam a ficar em edição.', 'Reabrir o tempo'))) return;
@@ -2317,7 +2528,7 @@ function tempoMenu(x, y) {
   if (!sel || tempoDone()) return;
   renderSelection();
   menu.show(x, y, sel.from === sel.to ? `Compasso ${sel.from + 1}` : `Compassos ${sel.from + 1} a ${sel.to + 1}`, [
-    { label: 'Recalcular', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
+    { label: 'Recalcular o trecho', run: recalcSelection, disabled: ui.selRecalc.disabled, title: 'A extensão ouve de novo os compassos selecionados' },
     { label: ui.selFree.getAttribute('aria-pressed') === 'true' ? 'Tirar o Livre' : 'Livre', run: () => ui.selFree.click(), disabled: ui.selFree.disabled },
     { label: ui.selLock.getAttribute('aria-pressed') === 'true' ? 'Tirar o cadeado' : 'Travar', key: 'L', run: toggleLock, disabled: ui.selLock.disabled },
     'sep',
@@ -2691,9 +2902,23 @@ ui.rConclude.addEventListener('click', () => {
     return;
   }
   rview.tried = false;
-  updateSong({ completed: [...new Set([...song().completed, 'review'])] }, `Revisão de ${nameOf(doc.current)} concluída.`);
-  // Pronto: a revisão fecha e a página volta ao topo, onde fica o envio (que brilha, se já dá para enviar).
-  panels.open('revisao', false);
+  const done = nameOf(doc.current);
+  updateSong({ completed: [...new Set([...song().completed, 'review'])] }, `Revisão de ${done} concluída.`);
+  // Falta outra música confirmada: segue para ela, na etapa em que parou (o mesmo caminho, até
+  // acabarem). Sem confirmar, ela espera em Músicas do vídeo.
+  const next = doc.songs.findIndex((item, i) => i !== doc.current && isConfirmed(item) && !item.completed?.includes('review'));
+  if (next >= 0) {
+    selectSong(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    ui.result.textContent = `Revisão de ${done} concluída: agora ${nameOf(next)}.`;
+    return;
+  }
+  if (!allConfirmed()) {
+    ui.result.textContent = `Revisão de ${done} concluída: confirme as outras músicas em Músicas do vídeo.`;
+    setArea('video');
+    return;
+  }
+  // Pronto: a página volta ao topo, onde fica o envio (que brilha, se já dá para enviar).
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (!ui.send.disabled) flash(ui.send);
 });

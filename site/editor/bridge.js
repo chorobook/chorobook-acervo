@@ -13,7 +13,7 @@ const WAVE_PROTOCOL = 3;
 
 /** Textos para os códigos de erro da ponte. */
 export const ERROR_TEXT = {
-  busy: 'Já há uma escuta em andamento.',
+  busy: 'A extensão ainda está terminando uma escuta anterior. Espere uns segundos e tente de novo.',
   'bad-range': 'O trecho precisa ter pelo menos 5 s, dentro do vídeo.',
   'no-video': 'O player ainda não tem vídeo. Este vídeo pode não permitir ser embutido.',
   'not-started': 'O player não carregou o vídeo. Dê play uma vez e tente de novo.',
@@ -42,10 +42,18 @@ export class Bridge {
     this.version = null;
     this.jobs = new Map();
     this.next = 0;
+    /** Escutas que a página largou sem a extensão terminar: canceladas de novo antes da próxima. */
+    this.dropped = new Set();
   }
 
   get connected() {
     return this.version !== null;
+  }
+
+  /** Há uma escuta pedida e ainda sem resposta. */
+  get listening() {
+    for (const id of this.jobs.keys()) if (id.startsWith('escuta-')) return true;
+    return false;
   }
 
   /** A extensão conectada sabe mostrar a prévia (versões antigas não). */
@@ -69,6 +77,13 @@ export class Bridge {
   /** Um vídeo novo no iframe: a ponte de lá ainda não respondeu. */
   reset() {
     this.version = null;
+    // A extensão pode seguir ouvindo (o vídeo a 2x, sem som) uma escuta que a página largou, e a
+    // próxima daria "já há uma escuta em andamento": pede o cancelamento agora e de novo na próxima.
+    for (const id of this.jobs.keys()) {
+      if (!id.startsWith('escuta-')) continue;
+      this.dropped.add(id);
+      this.cancel(id);
+    }
     for (const job of this.jobs.values()) job.reject(new BridgeError('cancelled'));
     this.jobs.clear();
   }
@@ -112,6 +127,8 @@ export class Bridge {
    * libera o som).
    */
   listen(from, to, onProgress = () => {}, { waveOnly = false, onWavePart = null } = {}) {
+    for (const old of this.dropped) this.cancel(old);
+    this.dropped.clear();
     const id = `escuta-${++this.next}`;
     const promise = new Promise((resolve, reject) => this.jobs.set(id, { resolve, reject, onProgress, onWavePart }));
     this.send({ type: 'listen', id, from, to, ...(waveOnly && { waveOnly: true }) });

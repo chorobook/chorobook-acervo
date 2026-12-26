@@ -2,16 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ENVIO_BASE, findInAcervo, loadEnvio, loadFromAcervo, resumeText, songsFromDocument, timingOf } from '../site/editor/acervo.js';
 import { firstAfter, Metronome } from '../site/editor/metronome.js';
-import { tickStep } from '../site/editor/videotrack.js';
 import { emptyDocument, emptySong } from '../site/vendor/chorobook.js';
-
-test('régua da faixa do vídeo: no máximo 12 marcas, com passos redondos', () => {
-  assert.equal(tickStep(50), 5);
-  assert.equal(tickStep(61), 10);
-  assert.equal(tickStep(272), 30);
-  assert.equal(tickStep(3600), 300);
-  assert.equal(tickStep(36000), 600);
-});
 
 test('metrônomo: agenda à frente, sem repetir e sem tocar o passado depois de um salto', () => {
   assert.equal(firstAfter([1, 2, 3], 0), 0);
@@ -42,6 +33,21 @@ test('metrônomo: agenda à frente, sem repetir e sem tocar o passado depois de 
   tick(10.4, false);
   tick(10.4);
   assert.equal(clicks.length, 4, 'depois da pausa, segue do ponto atual');
+});
+
+test('metrônomo: prime() prepara o som no clique (uma vez só) e o toggle depois liga sem criar outro', () => {
+  let created = 0;
+  let resumed = 0;
+  const context = { state: 'suspended', resume: () => { resumed++; context.state = 'running'; return Promise.resolve(); } };
+  const metronome = new Metronome(() => { created++; return context; });
+  metronome.prime();
+  assert.equal(created, 1);
+  assert.equal(resumed, 1);
+  assert.equal(metronome.on, false, 'preparar não liga');
+  metronome.toggle();
+  assert.equal(metronome.on, true);
+  assert.equal(created, 1, 'liga com o som já preparado');
+  assert.equal(resumed, 1);
 });
 
 test('acervo: acha o vídeo no índice e traz os tempos validados', async () => {

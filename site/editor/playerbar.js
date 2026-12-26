@@ -131,31 +131,40 @@ export class PlayerBar {
 
   /**
    * Estado que muda pouco. `songs`: [{ name, range }]; `current`: a música aberta. `span`: a escala da régua;
+   * `metronomeReady`: se há grade para o metrônomo (o tempo calculado); sem ela, o botão fica apagado.
+   * `title`: na visão geral, o nome fixo no lugar do seletor ('Vídeo todo'); senão null.
    * `dim`: fora dele, apagado (a folga). `loop`: { from, to, label } ou null; `loopOn`: repetindo.
    * `parts`: as partes da música, [{ label, name, from, to }] em segundos; `marks`: batidas (s); `waves`: a onda do som (decodeWave), uma por música calculada; `loopWhat`: o que o ↻ repete sem trecho.
    */
-  render({ songs, current, span, dim, loop, loopOn, metronome, muted, rate, parts = [], marks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
+  render({ title = null, songs, current, span, dim, loop, loopOn, metronome, metronomeReady = true, muted, rate, parts = [], marks = [], waves = [], loopWhat = 'a parte que está tocando' }) {
     const { ui } = this;
     const song = songs[current];
     this.span = span;
     this.loop = loop;
     this.loopOn = loopOn;
     const spanOf = ({ range }) => (range ? `${formatClock(range.from)}–${formatClock(range.to)}` : '');
-    ui.songText.textContent = song.name;
+    // Com `title` (a visão geral, o vídeo todo), um nome fixo no lugar do seletor de música: as
+    // músicas já estão na régua, e escolher uma não muda o que o player mostra.
+    ui.songText.textContent = title ?? song.name;
+    ui.song.disabled = title !== null;
+    ui.song.title = title !== null ? '' : 'Escolher a música';
+    if (title !== null && !ui.songs.hidden) this.toggleDrawer('songs', false);
     ui.songList.replaceChildren(...songs.map((item, index) => this.songItem(item, index, index === current, spanOf(item))));
     ui.from.textContent = formatClock(span.from);
     ui.to.textContent = formatClock(span.to);
-    ui.start.setAttribute('aria-label', `Voltar ao início de ${song.name}`);
+    ui.start.setAttribute('aria-label', title !== null ? 'Voltar ao início do vídeo' : `Voltar ao início de ${song.name}`);
     ui.start.title = ui.start.getAttribute('aria-label');
     ui.loop.setAttribute('aria-pressed', String(loopOn));
     ui.loop.classList.toggle('p-loop--range', loopOn && loop !== null);
     ui.loop.title = !loop
       ? `Repetir ${loopWhat}. Para outro trecho, arraste na régua (Ctrl: fino).`
       : loopOn
-        ? `Repetindo ${loop.label}: clique para parar (o trecho fica marcado na régua; duplo clique nele apaga)`
+        ? `Repetindo ${loop.label}: clique para parar (o trecho fica marcado na régua; duplo clique na régua apaga)`
         : `Repetir ${loop.label} de novo`;
     this.showBadge();
     ui.metro.setAttribute('aria-pressed', String(metronome));
+    ui.metro.disabled = !metronomeReady;
+    ui.metro.title = metronomeReady ? 'Metrônomo da grade, junto com o play' : 'O metrônomo segue o tempo: calcule o tempo da música na etapa Tempo';
     if (ui.mute.getAttribute('aria-pressed') !== String(muted) || !ui.mute.firstChild) {
       ui.mute.setAttribute('aria-pressed', String(muted));
       ui.mute.title = muted ? 'Vídeo sem som: clique ou aperte M para ligar' : 'Tirar o som do vídeo (M), para ouvir só o metrônomo ou tocar junto';
