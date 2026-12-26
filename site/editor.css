@@ -698,13 +698,6 @@ input:focus-visible,
   justify-content: center;
 }
 
-.vcard__actions {
-  margin-left: auto;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
 .vcard__folded {
   display: flex;
   flex-wrap: wrap;
@@ -1351,6 +1344,11 @@ input:focus-visible,
   gap: 6px 12px;
   align-items: center;
   justify-content: space-between;
+}
+
+.song-track__add {
+  flex: none;
+  margin-left: auto;
 }
 
 .song-track__zoom {

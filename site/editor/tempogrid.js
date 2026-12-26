@@ -85,10 +85,12 @@ export class TempoGrid {
    * compasso tracejado depois do último, `onAddStart()` no de antes do primeiro; `onLocked(index)` no
    * clique duplo num compasso travado. `onBorder({ measure, side, border, time, squeeze, done })`
    * enquanto uma borda é puxada na régua (pullOf): devolve { measures, tip } para a prévia, ou
-   * { error }; com done, aplica.
+   * { error }; com done, aplica. `onLoop(loop)`: o loop marcado na régua (arrastar no vazio, as
+   * alças; null no duplo clique), como no player.
    */
-  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, onAddStart, onLocked, onBorder, limits }) {
+  constructor(root, { onSeek, onBeatsToggle, onSelect, onMenu, onTempo, onAddEnd, onAddStart, onLocked, onBorder, onLoop, limits }) {
     this.onSeek = onSeek;
+    this.onLoop = onLoop;
     this.onSelect = onSelect;
     this.onMenu = onMenu;
     this.onTempo = onTempo;
@@ -119,6 +121,7 @@ export class TempoGrid {
     this.showWave = localStorage.getItem(WAVE_KEY) !== '0';
     this.ruler = new TimeRuler({
       onSeek: (time) => this.onSeek(time),
+      onLoop: (loop) => this.onLoop?.(loop),
       onBorder: (pull) => this.pullBorder(pull),
       onBorderCancel: () => {
         this.pulling = false;
@@ -455,7 +458,8 @@ export class TempoGrid {
       parts: [],
       loop: this.loop,
       loopOn: this.loopOn,
-      editable: false,
+      // O loop se marca aqui como no player (arrastar no vazio; perto de uma borda, a borda ganha).
+      editable: true,
       waves: this.showWave ? waves : [],
       borders: {
         borders: bordersOf(measures, statuses),
@@ -465,7 +469,7 @@ export class TempoGrid {
     });
   }
 
-  /** O loop ({ from, to } em segundos, ou null) como uma linha fina na régua; `on`: repetindo. */
+  /** O loop ({ from, to } em segundos, ou null) na régua; `on`: repetindo. */
   setLoop(loop, on) {
     if (this.loop?.from === loop?.from && this.loop?.to === loop?.to && this.loopOn === on) return;
     this.loop = loop;

@@ -2,8 +2,8 @@
 // centro voltar ao início, play, loop e a régua de tempo; à direita metrônomo, som do vídeo e
 // velocidade.
 //
-// A régua (TimeRuler, da extensão) é o único lugar do editor onde se marca o loop: arrastar marca,
-// as alças ajustam com a lupa (Ctrl: fino), duplo clique apaga, um clique leva a agulha. O player é
+// A régua (TimeRuler, da extensão), a mesma de Tempo e de Músicas do vídeo: em todas, arrastar marca
+// o loop, as alças ajustam com a lupa (Ctrl: fino), duplo clique apaga, um clique leva a agulha. O player é
 // o mesmo em todas as etapas: a música aberta com uma folga apagada nas pontas (o vídeo todo fica na
 // faixa de Trechos); quem usa muda só as camadas: a onda, as batidas ou o acorde da vez (docs/EIXOS.md
 // e o protótipo da régua, no repositório da extensão).

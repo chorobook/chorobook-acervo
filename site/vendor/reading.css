@@ -1350,11 +1350,6 @@
   cursor: default;
 }
 
-.cby-ruler__song--new {
-  border-style: dashed;
-  pointer-events: none;
-}
-
 .cby-ruler__song-label {
   position: absolute;
   top: 3px;

@@ -348,6 +348,7 @@ const tempoGrid = new TempoGrid(byId('tempo-grid'), {
   onTempo: (text) => applyBpm(text, view.sel),
   onAddEnd: () => addMeasureAtEnd(),
   onAddStart: () => addMeasureAtStart(),
+  onLoop: (loop) => setLoop(loop),
   onLocked: (index) => {
     view.selNote = `O compasso ${index + 1} está travado: tire o cadeado (L) para mudar o andamento.`;
     renderSelection();
@@ -436,7 +437,7 @@ fetch(COMPOSERS_URL)
 const songTrack = new SongTrack(byId('song-track'), byId('song-zoom'), {
   onSeek: (time) => player.seek(time),
   onRange: (range) => setRange(range),
-  onCreate: (range) => addSong(range),
+  onLoop: (loop) => setLoop(loop),
   onSelect: (index) => selectSong(index),
   onRename: (index, title) => updateSong({ title }, '', index),
 });
@@ -1063,8 +1064,10 @@ function renderSong() {
   ui.videoBody.hidden = !open;
   ui.videoFolded.hidden = open || !ready;
   ui.videoToggle.setAttribute('aria-expanded', String(open));
-  ui.videoAdd.hidden = open;
   ui.videoAdd.disabled = job !== null || newSongRange(doc.songs, videoDuration()) === null;
+  ui.videoAdd.title = ui.videoAdd.disabled && job === null
+    ? 'Não há espaço livre no vídeo para outra música: encurte uma delas primeiro.'
+    : 'Uma música nova onde está a agulha (do ponto da agulha até a música seguinte); depois, ajuste as alças';
   ui.videoDone.hidden = !all;
   if (!ui.videoDone.firstChild) ui.videoDone.append(icon('lock', 13, 2.6));
   ui.videoSummary.textContent = !ready ? 'ouça o vídeo' : all ? `${doc.songs.length === 1 ? '1 música confirmada' : `${doc.songs.length} músicas confirmadas`}` : `${count} de ${doc.songs.length} confirmada${doc.songs.length > 1 ? 's' : ''}`;
@@ -1485,6 +1488,8 @@ function renderPlayer() {
     loopWhat: macro ? 'a música que está tocando' : parts.length ? 'a parte que está tocando' : timing ? `${FALLBACK_MEASURES} compassos a partir daqui` : 'a música',
   });
   tempoGrid.setLoop(loop, view.loopOn);
+  // Em Músicas do vídeo, o loop vale no vídeo todo (não só dentro da escala do player).
+  songTrack.setLoop(view.loop, view.loopOn);
 }
 
 /** As partes da música de agora, em segundos, para a trilha do player (nenhuma sem cifra ou tempo). */
@@ -1622,7 +1627,8 @@ function togglePlay() {
 // ---------------------------------------------------------------------------
 // Painel 1: as músicas no vídeo e o cálculo
 
-ui.videoAdd.addEventListener('click', () => addSong());
+// A música nova nasce onde está a agulha (newSongRange): a pessoa põe a agulha no começo dela.
+ui.videoAdd.addEventListener('click', () => addSong(newSongRange(doc.songs, videoDuration(), currentTime())));
 ui.confirmAll.addEventListener('click', () => confirmSongs(doc.songs.map((_, i) => i)));
 ui.rTitle.addEventListener('change', () => updateSong({ title: ui.rTitle.value.trim() }));
 

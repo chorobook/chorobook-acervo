@@ -84,6 +84,11 @@ test('músicas no vídeo: espaços livres, música nova, limites, ordem e onde a
   assert.deepEqual(newSongRange(songs, 202), { from: 100, to: 150 }, 'senão, o maior espaço');
   assert.equal(newSongRange([{ range: { from: 0, to: 100 } }], 103), null);
   assert.deepEqual(newSongRange([{ title: '', range: null }], 60), { from: 0, to: 60 });
+  // Pela agulha (o botão "+ Nova música"):
+  assert.deepEqual(newSongRange(songs, 300, 120), { from: 120, to: 150 }, 'num espaço: da agulha até a seguinte');
+  assert.deepEqual(newSongRange(songs, 300, 147), { from: 100, to: 150 }, 'perto demais do fim: o espaço todo');
+  assert.deepEqual(newSongRange(songs, 300, 50), { from: 100, to: 150 }, 'dentro de uma música: o espaço depois dela');
+  assert.deepEqual(newSongRange(songs, 202, 180), { from: 100, to: 150 }, 'sem espaço depois: o maior');
   assert.deepEqual(limitsOf(songs, 0, 300), { min: 0, max: 150 });
   assert.deepEqual(limitsOf(songs, 1, 300), { min: 100, max: 300 });
   assert.equal(fitsBetween(songs, 0, { from: 5, to: 150 }, 300), true);

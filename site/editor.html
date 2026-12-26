@@ -102,9 +102,6 @@
               <span class="vcard__tag">vídeo todo</span>
               <span id="video-summary" class="vcard__summary muted small"></span>
             </button>
-            <span class="vcard__actions">
-              <button id="video-add" class="link" type="button" hidden>+ Outra música</button>
-            </span>
           </div>
           <div id="video-body">
             <p class="intro">Encontre as músicas do vídeo: a extensão ouve o vídeo inteiro e desenha a onda do som, que mostra onde cada música começa e termina. Marque os trechos na régua, dê nome a cada música e confirme: a música confirmada já pode seguir para as etapas dela.</p>
@@ -116,7 +113,8 @@
             </div>
             <div id="song-track-row" class="song-track" hidden>
               <div class="song-track__head">
-                <span id="ruler-hint" class="muted small">Puxe as alças da música aberta (Ctrl: fino; Tab e setas: 0,1 s), arraste num espaço vazio para marcar outra, clique numa música para abri-la, dê clique duplo para mudar o nome e use Delete para apagá-la. Ctrl + roda aproxima.</span>
+                <span id="ruler-hint" class="muted small">Puxe as alças da música aberta (Ctrl: fino; Tab e setas: 0,1 s), clique numa música para abri-la, dê clique duplo para mudar o nome e use Delete para apagá-la. Arrastar na régua marca o loop, como no player; Ctrl + roda aproxima.</span>
+                <button id="video-add" class="btn btn--small song-track__add" type="button" title="Uma música nova onde está a agulha (do ponto da agulha até a música seguinte); depois, ajuste as alças">+ Nova música</button>
                 <span id="song-zoom" class="song-track__zoom"></span>
               </div>
               <div id="song-track" class="cby-reading"></div>

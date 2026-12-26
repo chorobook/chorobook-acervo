@@ -7120,17 +7120,6 @@ var movable = (view) => view.editable && !view.songs[view.current]?.confirmed;
 var DRAG_PX2 = 4;
 var KEY_STEP = 0.1;
 var KEY_STEP_BIG = 1;
-function songGaps(songs, span, min) {
-  const ranges = songs.flatMap((song) => song.range ? [song.range] : []).sort((a, b) => a.from - b.from);
-  const gaps = [];
-  let at = span.from;
-  for (const range of ranges) {
-    if (range.from - at >= min) gaps.push({ from: at, to: range.from });
-    at = Math.max(at, range.to);
-  }
-  if (span.to - at >= min) gaps.push({ from: at, to: span.to });
-  return gaps;
-}
 function songLimits(songs, index, span) {
   const own = songs[index]?.range;
   let min = span.from;
@@ -7148,8 +7137,6 @@ var RulerSongs = class {
     this.host = host;
     this.handlers = handlers;
     this.layer = el("div", "cby-ruler__songs", void 0, track);
-    this.preview = el("span", "cby-ruler__song cby-ruler__song--new", void 0, track);
-    this.preview.hidden = true;
     this.grips = [0, 1].map((k) => {
       const grip = el("span", "cby-ruler__grip", void 0, track);
       grip.tabIndex = 0;
@@ -7164,7 +7151,6 @@ var RulerSongs = class {
     });
   }
   layer;
-  preview;
   grips;
   view = null;
   segments = [];
@@ -7177,6 +7163,10 @@ var RulerSongs = class {
   }
   get dragging() {
     return this.drag?.moved ?? false;
+  }
+  /** Se uma alça está presa ao ponteiro (do toque até soltar). */
+  get pulling() {
+    return this.drag !== null;
   }
   /** As músicas (null: a régua sem elas). */
   render(view) {
@@ -7233,30 +7223,31 @@ var RulerSongs = class {
       grip.setAttribute("aria-valuetext", clockText(time));
     });
   }
-  /** O que um toque faz, pelo lugar: alça, outra música, espaço vazio ou o resto (agulha). */
-  kindAt(target, time) {
-    const view = this.view;
-    const grip = this.grips.indexOf(target);
-    if (grip >= 0 && movable(view)) return { kind: "edge", grip };
-    const index = view.songs.findIndex((song) => song.range && time >= song.range.from && time <= song.range.to);
-    if (index >= 0 && index !== view.current) return { kind: "select", index };
-    if (index >= 0 || !view.editable) return { kind: "seek" };
-    const gap = songGaps(view.songs, this.host.span(), view.minLength).find((g) => time >= g.from && time <= g.to);
-    return gap ? { kind: "create", gap } : { kind: "seek" };
-  }
-  /** Um toque na faixa; devolve se é das músicas (senão, a régua trata). */
+  /** Um toque na faixa; devolve se é de uma alça da música aberta (senão, a régua trata). */
   down(event) {
-    if (!this.view || event.target.closest?.("input")) return this.view !== null;
-    const time = this.host.timeAt(event.clientX);
-    const kind = this.kindAt(event.target, time);
-    const start = kind.kind === "edge" ? kind.grip === 0 ? this.current.from : this.current.to : time;
-    this.drag = { ...kind, startX: event.clientX, x: event.clientX, anchor: time, time: start, moved: false };
+    const view = this.view;
+    const grip = this.grips.indexOf(event.target);
+    if (!view || grip < 0 || !movable(view)) return false;
+    const range = this.current;
+    this.drag = { grip, startX: event.clientX, x: event.clientX, time: grip === 0 ? range.from : range.to, moved: false };
+    return true;
+  }
+  /**
+   * Um clique sem arrastar, fora das alças: noutra música, passa a editar ela (devolve true); senão,
+   * a régua leva a agulha.
+   */
+  click(time) {
+    const view = this.view;
+    if (!view) return false;
+    const index = view.songs.findIndex((song) => song.range && time >= song.range.from && time <= song.range.to);
+    if (index < 0 || index === view.current) return false;
+    this.handlers.onSongSelect?.(index);
     return true;
   }
   move(event) {
     const drag = this.drag;
     const view = this.view;
-    if (!drag || !view || drag.kind !== "edge" && drag.kind !== "create") return;
+    if (!drag || !view) return;
     if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX2) return;
     drag.moved = true;
     const span = this.host.span();
@@ -7264,34 +7255,22 @@ var RulerSongs = class {
     const time = event.ctrlKey ? Math.min(span.to, Math.max(span.from, drag.time + (event.clientX - drag.x) / (this.host.width() || 1) * (visible.to - visible.from) / FINE_FACTOR)) : this.host.timeAt(event.clientX);
     drag.time = time;
     drag.x = event.clientX;
-    if (drag.kind === "edge") {
-      const { from, to } = this.current;
-      const { min, max } = songLimits(view.songs, view.current, span);
-      drag.range = drag.grip === 0 ? { from: Math.max(min, Math.min(time, to - view.minLength)), to } : { from, to: Math.min(max, Math.max(time, from + view.minLength)) };
-      const node2 = this.segments[view.current];
-      if (node2) this.placeSegment(node2, drag.range);
-      this.placeGrips(drag.range);
-      this.host.showLens(drag.grip === 0 ? drag.range.from : drag.range.to, drag.range, event.ctrlKey);
-    } else {
-      const clamped = Math.max(drag.gap.from, Math.min(drag.gap.to, time));
-      drag.range = { from: Math.min(drag.anchor, clamped), to: Math.max(drag.anchor, clamped) };
-      this.preview.hidden = false;
-      this.placeSegment(this.preview, drag.range);
-      this.host.showLens(clamped, drag.range, event.ctrlKey);
-    }
+    const { from, to } = this.current;
+    const { min, max } = songLimits(view.songs, view.current, span);
+    drag.range = drag.grip === 0 ? { from: Math.max(min, Math.min(time, to - view.minLength)), to } : { from, to: Math.min(max, Math.max(time, from + view.minLength)) };
+    const node2 = this.segments[view.current];
+    if (node2) this.placeSegment(node2, drag.range);
+    this.placeGrips(drag.range);
+    this.host.showLens(drag.grip === 0 ? drag.range.from : drag.range.to, drag.range, event.ctrlKey);
   }
   /** Ao soltar (`apply`: false, cancelado com Esc ou pelo navegador). */
   up(event, apply) {
     const drag = this.drag;
     this.drag = null;
-    this.preview.hidden = true;
     this.host.hideLens();
     if (!drag || !this.view) return;
-    const long = drag.range !== void 0 && drag.range.to - drag.range.from >= this.view.minLength;
-    if (apply && drag.kind === "select" && !drag.moved) this.handlers.onSongSelect?.(drag.index);
-    else if (apply && !drag.moved && event) this.handlers.onSeek(this.host.timeAt(event.clientX));
-    else if (apply && long && drag.kind === "edge") this.handlers.onSongRange?.(drag.range);
-    else if (apply && long && drag.kind === "create") this.handlers.onSongCreate?.(drag.range);
+    if (apply && !drag.moved && event) this.handlers.onSeek(this.host.timeAt(event.clientX));
+    else if (apply && drag.range && drag.range.to - drag.range.from >= this.view.minLength) this.handlers.onSongRange?.(drag.range);
     else this.place();
   }
   /** As setas na alça em foco: a ponta anda, e o trecho muda ao soltar a tecla (keyUp). */
@@ -7320,7 +7299,7 @@ var RulerSongs = class {
     const old = this.current;
     if (old && (range.from !== old.from || range.to !== old.to)) this.handlers.onSongRange?.(range);
   }
-  /** Clique duplo numa música: o nome vira um campo ali mesmo. Devolve se tratou. */
+  /** Clique duplo numa música: o nome vira um campo ali mesmo. Devolve se tratou (fora delas, não). */
   rename(event) {
     const view = this.view;
     if (!view || this.renaming || event.target.closest?.("input")) return view !== null;
@@ -7328,7 +7307,8 @@ var RulerSongs = class {
     const index = view.songs.findIndex((song2) => song2.range && time >= song2.range.from && time <= song2.range.to);
     const song = view.songs[index];
     const label = this.segments[index]?.querySelector(".cby-ruler__song-label");
-    if (!song || !label || !this.handlers.onSongRename) return true;
+    if (!song) return false;
+    if (!label || !this.handlers.onSongRename) return true;
     const input = document.createElement("input");
     input.className = "cby-ruler__rename";
     input.type = "text";
@@ -7580,12 +7560,12 @@ var TimeRuler = class {
     this.track.addEventListener("pointerup", (event) => {
       if (this.borders.pulling) {
         if (!this.borders.up(event)) this.handlers.onSeek(this.timeAt(event.clientX));
-      } else if (this.songs.active) this.songs.up(event, true);
+      } else if (this.songs.pulling) this.songs.up(event, true);
       else this.up(true);
     });
     this.track.addEventListener("pointercancel", () => {
       if (this.borders.pulling) this.borders.up(null);
-      else if (this.songs.active) this.songs.up(null, false);
+      else if (this.songs.pulling) this.songs.up(null, false);
       else this.up(false);
     });
     this.track.addEventListener("dblclick", (event) => this.dblclick(event));
@@ -7799,8 +7779,8 @@ var TimeRuler = class {
       this.track.setPointerCapture(event.pointerId);
       return;
     }
-    if (this.songs.active) {
-      if (this.songs.down(event)) this.track.setPointerCapture(event.pointerId);
+    if (this.songs.active && this.songs.down(event)) {
+      this.track.setPointerCapture(event.pointerId);
       return;
     }
     const edge = this.view.editable && this.view.loop ? handleEdge(event.target) : null;
@@ -7815,7 +7795,7 @@ var TimeRuler = class {
   move(event) {
     if (this.borders.pulling) return this.borders.move(event);
     if (this.borders.active && !this.drag) this.element.classList.toggle("cby-ruler--on-border", this.borders.over(event, this.track));
-    if (this.songs.active) return this.songs.move(event);
+    if (this.songs.pulling) return this.songs.move(event);
     const drag = this.drag;
     if (!drag) return;
     if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_PX3) return;
@@ -7842,7 +7822,7 @@ var TimeRuler = class {
     this.lens.hide();
     this.element.classList.remove("cby-ruler--dragging");
     if (!drag.moved) {
-      if (apply) this.handlers.onSeek(drag.anchor);
+      if (apply && !(this.songs.active && this.songs.click(drag.anchor))) this.handlers.onSeek(drag.anchor);
       return;
     }
     this.handlers.onPreview?.(null);
@@ -7850,10 +7830,7 @@ var TimeRuler = class {
     if (apply && drag.range) this.handlers.onLoop?.(drag.range);
   }
   dblclick(event) {
-    if (this.songs.active) {
-      this.songs.rename(event);
-      return;
-    }
+    if (this.songs.active && this.songs.rename(event)) return;
     if (!this.view.editable || !this.view.loop || handleEdge(event.target)) return;
     this.handlers.onLoop?.(null);
   }
