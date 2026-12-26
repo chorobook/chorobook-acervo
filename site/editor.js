@@ -477,7 +477,7 @@ const songList = new SongList(byId('songs'), {
 });
 const playerBar = new PlayerBar({
   onPlay: togglePlay,
-  onStart: () => player.seek(inVideo() ? 0 : (song().range ?? span()).from),
+  onStart: () => player.seek(startTime()),
   onLoop: toggleLoop,
   onLoopRange: (loop) => setLoop(loop),
   onSeek: (time) => player.seek(time),
@@ -2826,6 +2826,16 @@ ui.cRestart.addEventListener('click', async () => {
   cview.note = 'Cifras recomeçadas: importe uma cifra ou comece em branco.';
   updateSong({ cifra: null });
 });
+
+/**
+ * Onde o ⏮ volta: no vídeo todo, ao começo dele; numa música com os tempos calculados, ao começo do
+ * primeiro compasso (a anacruse, se houver); sem eles, ao começo do trecho da música.
+ */
+function startTime() {
+  if (inVideo()) return 0;
+  const first = song().timing ? measuresOf(song().timing)[0] : null;
+  return first ? first.start : (song().range ?? span()).from;
+}
 
 function seekMeasure(measure) {
   const found = measuresOf(song().timing).find((m) => m.index === measure);

@@ -72,6 +72,12 @@ test('Tempo: calcular monta os 20 compassos, Ctrl+Z desfaz o compasso apagado e 
   await expect.poll(async () => JSON.stringify((await draft(page)).songs[0].timing.beats)).not.toBe(before);
   await page.keyboard.press('Control+z');
   await expect.poll(async () => JSON.stringify((await draft(page)).songs[0].timing.beats)).toBe(before);
+  // O ⏮ volta ao começo do primeiro compasso (não ao começo do trecho, antes dele).
+  await page.locator('#grid-area .cell[data-index="5"]').click();
+  await page.keyboard.press('Escape');
+  // (O player fica escondido neste teste: o clique vai direto ao botão.)
+  await page.locator('#p-start').dispatchEvent('click');
+  await expect(page.locator('#p-where')).toContainText('compasso 1');
   // A seleção: clique escolhe, Shift+clique e arrastar estendem, as setas andam (Shift estende).
   const sel = page.locator('#sel-title');
   await page.locator('#grid-area .cell[data-index="3"]').click();
