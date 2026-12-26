@@ -539,6 +539,23 @@ input:focus-visible,
   height: 16px;
 }
 
+/* O redondo com nome (as camadas da régua do Tempo): uma pílula com o ícone e o texto */
+.round.round--label {
+  width: auto;
+  gap: 6px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.round.round--label[aria-pressed='true'] {
+  color: var(--text);
+}
+
+.round.round--label[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+
 .round--big {
   width: 56px;
   height: 56px;

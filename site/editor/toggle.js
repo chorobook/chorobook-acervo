@@ -2,10 +2,13 @@
 // do CSS: o redondo (.round, como no player) para ligar e desligar, e o seletor (.switcher) para
 // escolher uma entre opções.
 
-/** Aceso ou apagado; `title` (opcional): a dica, que também vira o nome para o leitor de tela. */
+/**
+ * Aceso ou apagado; `title` (opcional): a dica, que também vira o nome para o leitor de tela quando o
+ * botão é só um ícone (com texto, o nome é o texto).
+ */
 export function setPressed(button, on, title = null) {
   button.setAttribute('aria-pressed', String(on));
   if (title === null) return;
   button.title = title;
-  button.setAttribute('aria-label', title);
+  if (!button.textContent.trim()) button.setAttribute('aria-label', title);
 }

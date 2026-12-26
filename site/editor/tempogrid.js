@@ -173,13 +173,13 @@ export class TempoGrid {
     const head = node('div', 'tgrid__top', root);
     const layers = node('span', 'tgrid__layers', head);
     node('span', 'tgrid__layers-label muted small', layers, 'Mostrar');
-    this.beatsToggle = this.layerToggle(layers, 'metronome', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
+    this.beatsToggle = this.layerToggle(layers, 'beats', 'Batidas ouvidas', () => onBeatsToggle(this.beatsToggle.getAttribute('aria-pressed') !== 'true'));
     // O selo diz que quem ouviu foi o modelo (o aviso inteiro fica na dica), ao lado do botão.
     this.beatsToggle.after(aiChip());
     this.notHeard = node('span', 'tgrid__not-heard muted small', layers, NOT_HEARD);
     this.notHeard.hidden = true;
     // A onda também se esconde, para ver só as bordas e as batidas (e a régua fica mais baixa).
-    this.waveToggle = this.layerToggle(layers, 'sound', 'Onda', () => {
+    this.waveToggle = this.layerToggle(layers, 'wave', 'Onda', () => {
       this.showWave = !this.showWave;
       localStorage.setItem(WAVE_KEY, this.showWave ? '1' : '0');
       this.drawToggles();
@@ -189,12 +189,11 @@ export class TempoGrid {
     this.drawToggles();
   }
 
-  /** Um botão redondo que liga e desliga uma camada da régua (o nome fica na dica), aceso quando ligado. */
+  /** Um botão que liga e desliga uma camada da régua: o redondo em pílula, com o ícone e o nome, aceso quando ligado. */
   layerToggle(parent, iconName, text, onClick) {
-    const button = node('button', 'round round--small', parent);
+    const button = node('button', 'round round--small round--label', parent);
     button.type = 'button';
-    button.setAttribute('aria-label', text);
-    button.append(icon(iconName, 16, 2.2));
+    button.append(icon(iconName, 16, 2.2), node('span', '', null, text));
     button.addEventListener('click', onClick);
     return button;
   }
