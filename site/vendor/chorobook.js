@@ -1098,6 +1098,15 @@ function fillTag(tag, fill) {
   const percent = state === "now" ? `${Math.round(fill * 100)}%` : "";
   if (tag.style.getPropertyValue("--cby-fill") !== percent) tag.style.setProperty("--cby-fill", percent);
 }
+function insideCenter(center, width, hostWidth) {
+  if (width >= hostWidth) return hostWidth / 2;
+  return Math.min(Math.max(center, width / 2), hostWidth - width / 2);
+}
+function keepInside(node2, host, left) {
+  const hostWidth = host.clientWidth;
+  const center = hostWidth ? insideCenter(left / 100 * hostWidth, node2.offsetWidth, hostWidth) : null;
+  node2.style.left = `${center === null ? left : center / hostWidth * 100}%`;
+}
 function signature(meter, className, parent) {
   const box = el("span", meter === "livre" ? `${className} ${className}--free` : className, void 0, parent);
   if (meter === "livre") box.textContent = "livre";
@@ -7853,9 +7862,26 @@ var TimeRuler = class {
   get length() {
     return this.scale.to - this.scale.from;
   }
-  percent(time) {
+  // --- a escala, a mesma para quem desenha junto (as células do Tempo, as etiquetas do player)
+  /** Onde fica `time` na parte à vista, em % da largura; fora dela, além de 0 ou 100. */
+  position(time) {
     const length = this.length;
-    return length > 0 ? Math.min(100, Math.max(0, (time - this.scale.from) / length * 100)) : 0;
+    return length > 0 ? (time - this.scale.from) / length * 100 : 0;
+  }
+  /** O instante sob `clientX`, dentro da parte à vista. */
+  timeAt(clientX) {
+    const box = this.track.getBoundingClientRect();
+    const span = this.scale;
+    if (box.width <= 0) return span.from;
+    return Math.min(Math.max(span.from, span.from + (clientX - box.left) / box.width * this.length), span.to);
+  }
+  /** Quantos px a régua dá a um segundo, no zoom de agora. */
+  get pxPerSecond() {
+    return (this.track.clientWidth || 1) / (this.length || 1);
+  }
+  /** A posição presa na régua (0 a 100): o que a régua mesma desenha. */
+  percent(time) {
+    return Math.min(100, Math.max(0, this.position(time)));
   }
   drawTicks() {
     const span = this.scale;
@@ -7936,12 +7962,6 @@ var TimeRuler = class {
     });
   }
   // --- gestos
-  timeAt(clientX) {
-    const box = this.track.getBoundingClientRect();
-    const span = this.scale;
-    if (box.width <= 0) return span.from;
-    return Math.min(Math.max(span.from, span.from + (clientX - box.left) / box.width * this.length), span.to);
-  }
   down(event) {
     if (event.button !== 0 || this.length <= 0) return;
     if (this.borders.active && this.borders.down(event, this.track)) {
@@ -8057,6 +8077,7 @@ export {
   hasFixedMeter,
   inLoop,
   irregularBeats,
+  keepInside,
   lightWave,
   listText,
   loopBetween,

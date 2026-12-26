@@ -1673,6 +1673,9 @@ input:focus-visible,
   position: absolute;
   top: 4px;
   bottom: 4px;
+  /* A divisão (o traço de 1 px do fim) centrada no instante, como as linhas da régua: meio pixel
+     adiante, a célula começa logo depois da divisão da anterior */
+  margin-left: 0.5px;
   padding: 0;
   border: 0;
   border-right: 1px solid var(--rule);

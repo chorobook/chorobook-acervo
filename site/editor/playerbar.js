@@ -11,7 +11,7 @@
 import { formatClock } from './clock.js';
 import { icon } from './icons.js';
 import { setPressed } from './toggle.js';
-import { clockText, fillTag, partKey, TimeRuler } from '../vendor/chorobook.js';
+import { clockText, fillTag, keepInside, partKey, TimeRuler } from '../vendor/chorobook.js';
 
 export const SPEEDS = [0.5, 0.75, 1];
 /** Quanto as setas andam na régua (segundos). */
@@ -190,6 +190,8 @@ export class PlayerBar {
     this.ruler.setLoop(loop, loopOn);
     ui.tags.hidden = this.parts.length === 0;
     ui.tags.replaceChildren(...this.parts.map((part) => this.tagOf(part)));
+    // No meio do trecho, na escala da régua, mas dentro da largura: a primeira parte curta não corta.
+    this.parts.forEach(({ from, to }, k) => keepInside(ui.tags.children[k], ui.tags, this.ruler.position((from + to) / 2)));
     ui.track.setAttribute('aria-label', `Posição em ${song.name}`);
     ui.track.setAttribute('aria-valuemin', String(Math.round(span.from)));
     ui.track.setAttribute('aria-valuemax', String(Math.round(span.to)));
@@ -216,16 +218,14 @@ export class PlayerBar {
     return button;
   }
 
-  /** A etiqueta de uma parte, embaixo da régua, no meio do trecho dela: um clique vai ao começo. */
-  tagOf({ label, name, from, to }) {
-    const width = this.span.to - this.span.from;
+  /** A etiqueta de uma parte, embaixo da régua (a posição vem de render): um clique vai ao começo. */
+  tagOf({ label, name, from }) {
     const tag = document.createElement('button');
     tag.type = 'button';
     // A etiqueta da parte, a mesma da visão geral (vendor): só a linha nas que vêm, cheia nas que já
     // tocaram, e a de agora enche com a agulha (follow).
     tag.className = 'cby-part-tag p-tag';
     tag.dataset.part = partKey(label);
-    tag.style.left = `${width > 0 ? ((from + to) / 2 - this.span.from) / width * 100 : 0}%`;
     tag.textContent = label;
     tag.title = `Ir para ${name} (${formatClock(from)})`;
     tag.addEventListener('click', () => this.actions.onSeek(from));
