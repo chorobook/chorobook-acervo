@@ -24,10 +24,11 @@ export class ChordStrip {
    * `onSelect(from, to)` ao selecionar compassos; `onPickPart(start)` numa parte; `onEdit(measure)`
    * no duplo clique fora de um acorde; `onEditChord(measure, beat)` no duplo clique num acorde;
    * `onChord(measure, beat, text)` ao gravar o acorde da casa (text null: desistiu); `onMenu(x, y)`
-   * no clique direito; `onSeek(time)` leva a agulha.
+   * no clique direito; `onPartMenu(start, x, y)` no clique direito na etiqueta de uma parte;
+   * `onSeek(time)` leva a agulha.
    */
-  constructor(root, { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onSeek }) {
-    this.callbacks = { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onSeek };
+  constructor(root, { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onPartMenu, onSeek }) {
+    this.callbacks = { onSelect, onPickPart, onEdit, onEditChord, onChord, onMenu, onPartMenu, onSeek };
     this.overview = new OverviewView((start) => this.pickPart(start));
     // As cores (e as das partes) vêm da classe cby-reading, que a faixa já tem.
     this.overview.element.classList.add('cby-reading');
@@ -107,6 +108,14 @@ export class ChordStrip {
       const start = Number(event.target.closest('[data-start]')?.dataset.start);
       if (Number.isInteger(start)) this.pickPart(start);
     });
+    // Clique direito na etiqueta: escolhe a parte e mostra as ações dela (mover, remover).
+    this.partRow.addEventListener('contextmenu', (event) => {
+      const start = Number(event.target.closest('[data-start]')?.dataset.start);
+      if (!Number.isInteger(start) || !this.callbacks.onPartMenu) return;
+      event.preventDefault();
+      this.callbacks.onPickPart(start);
+      this.callbacks.onPartMenu(start, event.clientX, event.clientY);
+    });
   }
 
   /**
@@ -166,6 +175,7 @@ export class ChordStrip {
    */
   render({ lines, spans, count, selection, part }) {
     this.linear.draw(lines, 'off');
+    for (const tag of this.partRow.querySelectorAll('.cby-lin__tag')) tag.title = 'Clique para mover ou remover a parte (clique direito: as ações)';
     this.overview.draw(spans, count);
     this.select(selection);
     this.selectPart(part);

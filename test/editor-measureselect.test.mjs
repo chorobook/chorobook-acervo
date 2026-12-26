@@ -83,3 +83,13 @@ test('teclas da seleção: cada etapa com as ações dela, e as que faltam não 
   assert.equal(selectionKey(key('Delete'), { selection: null, remove: () => done.push('x') }), false, 'sem seleção, nada');
   assert.equal(selectionKey(key('Escape'), { selection: null, clearable: true, clear: () => done.push('esc') }), true, 'Esc com algo para tirar (a parte)');
 });
+
+test('teclas: sem compassos selecionados, o Delete só vale com removable (a parte escolhida das Cifras)', () => {
+  const key = (k) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, preventDefault() {} });
+  let removed = 0;
+  const remove = () => removed++;
+  assert.equal(selectionKey(key('Delete'), { selection: null, remove }), false);
+  assert.equal(selectionKey(key('Delete'), { selection: null, removable: true, remove }), true);
+  assert.equal(selectionKey(key('Enter'), { selection: null, removable: true, remove, edit: remove }), false, 'só o Delete');
+  assert.equal(removed, 1);
+});

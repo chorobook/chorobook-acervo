@@ -267,6 +267,8 @@
               <p class="legend">Borda do compasso: <span class="c-ok">verde</span> alinhado (até 40 ms), <span class="c-near">âmbar</span> perto, <span class="c-off">vermelho</span> fora ou em dúvida.</p>
               <div id="conclude-row" class="conclude">
                 <button id="undo" class="btn btn--small" type="button" title="Desfazer (Ctrl+Z)"><span data-icon="undo" data-size="16"></span>Desfazer</button>
+                <!-- Discreto: volta ao que o modelo calculou (só com o que ele ouviu; pede confirmação, e o Desfazer volta atrás) -->
+                <button id="restart" class="btn btn--small btn--quiet" type="button" title="Tira os ajustes e os cadeados: o tempo volta ao que o modelo calculou, sem ouvir de novo">Recomeçar a etapa…</button>
                 <span class="conclude__note muted small">Fica neste computador. Só vai para o acervo quando você enviar.</span>
                 <button id="conclude" class="btn btn--primary" type="button" title="Trava o tempo e guarda neste computador. Nada vai para o acervo ainda.">Concluir o tempo</button>
               </div>
@@ -399,6 +401,8 @@
               </div>
               <p id="c-note" class="small muted selbar__scope" aria-live="polite"></p>
               <div class="conclude">
+                <!-- Discreto: apaga a cifra e a importação volta (pede confirmação, e o Desfazer volta atrás) -->
+                <button id="c-restart" class="btn btn--small btn--quiet" type="button" title="Apaga a cifra desta música (acordes, partes e casas) e a importação volta">Recomeçar a etapa…</button>
                 <span id="c-info" class="conclude__note muted small"></span>
                 <button id="c-conclude" class="btn btn--primary" type="button" title="Trava as cifras e guarda neste computador. Nada vai para o acervo ainda.">Concluir as cifras</button>
               </div>
