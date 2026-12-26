@@ -1112,6 +1112,7 @@ function signature(meter, className, parent) {
   if (meter === "livre") box.textContent = "livre";
   else for (const number of meter.split("/")) el("span", "", number, box);
 }
+var METRONOME_ICON = "M9 3h6l4 18H5L9 3z M6.2 16h11.6 M12 16L20 5";
 function icon(d) {
   const svgNamespace = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(svgNamespace, "svg");
@@ -1193,7 +1194,7 @@ var LoopBadge = class {
     this.handlers = handlers;
     this.element.hidden = true;
     this.countToggle = badgeButton("cby-loop__count", () => handlers.onToggleCountIn?.(), this.element);
-    this.countToggle.textContent = "contagem";
+    this.countToggle.append(icon(METRONOME_ICON));
     this.clear = badgeButton("cby-loop__clear", () => this.dismiss(), this.element);
     this.clear.append(icon("M6 6l12 12 M18 6L6 18"));
     if (escape) {
@@ -1225,7 +1226,9 @@ var LoopBadge = class {
     this.beats.hidden = !count;
     this.countToggle.hidden = !!count || !loop?.counted || !this.handlers.onToggleCountIn;
     this.countToggle.setAttribute("aria-pressed", String(countIn));
-    this.countToggle.title = countIn ? "Contagem ligada: 4 tempos antes de cada volta. Clique para desligar." : "Contagem desligada. Clique para contar 4 tempos antes de cada volta.";
+    const countText = countIn ? "Contagem ligada: 4 tempos antes de cada volta. Clique para desligar." : "Contagem desligada. Clique para contar 4 tempos antes de cada volta.";
+    this.countToggle.title = countText;
+    this.countToggle.setAttribute("aria-label", countText);
     const clearText = count ? "Começar sem contagem (Esc)" : "Apagar o loop (Esc)";
     this.clear.title = clearText;
     this.clear.setAttribute("aria-label", clearText);
@@ -1298,6 +1301,10 @@ var RulerLayers = class {
     this.draw(layer);
     this.save();
     this.options.onChange(id, on);
+  }
+  /** Se todas estão ligadas (o botão que abre as camadas avisa quando alguma está escondida). */
+  get allOn() {
+    return [...this.state.values()].every(Boolean);
   }
   /** O botão da camada, para pôr algo ao lado (um selo) ou escondê-lo onde a camada não existe. */
   button(id) {
@@ -7956,6 +7963,7 @@ var TimeRuler = class {
     this.element.classList.toggle("cby-ruler--edit", view.editable);
     this.element.classList.toggle("cby-ruler--songs", !!view.songs);
     this.element.classList.toggle("cby-ruler--borders", !!view.borders);
+    this.element.classList.toggle("cby-ruler--pulses", (view.borders?.pulses.length ?? 0) > 0);
     this.element.classList.toggle("cby-ruler--metronome", !!view.metronome);
     this.songs.render(view.songs ?? null);
     this.borders.render(view.borders ?? null);
@@ -8093,7 +8101,8 @@ var TimeRuler = class {
   drawWave() {
     const { waves = [] } = this.view;
     const span = this.scale;
-    const key = `${span.from}|${span.to}|${this.track.clientWidth}|${waves.map((w) => `${w.start}:${w.peaks.length}`).join()}`;
+    const color = waves.length ? getComputedStyle(this.wave).color : "";
+    const key = `${span.from}|${span.to}|${this.track.clientWidth}|${color}|${waves.map((w) => `${w.start}:${w.peaks.length}`).join()}`;
     if (key === this.shownWave) return;
     this.shownWave = key;
     this.wave.hidden = waves.length === 0;

@@ -1635,6 +1635,12 @@ input:focus-visible,
   align-items: center;
 }
 
+/* Desligada, a camada fica apagada e sem fundo; ligada, o redondo aceso (o de .round) */
+.tgrid__layers .round--label[aria-pressed='false'] {
+  background: transparent;
+  color: var(--muted);
+}
+
 .tgrid__layers .cby-layers__label {
   margin-right: 2px;
   color: var(--muted);
@@ -2020,15 +2026,8 @@ input:focus-visible,
   display: none;
 }
 
-/* Onde a agulha está e, ao lado, o aviso do loop (LoopBadge, o mesmo da extensão) */
-.p-where-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.p-where-row .cby-loop {
+/* O aviso do loop (LoopBadge, o mesmo da extensão), logo depois do ↻ */
+.player__buttons .cby-loop {
   flex: none;
   font-size: 12px;
 }
@@ -2041,6 +2040,55 @@ input:focus-visible,
 .layers-menu .cby-layers {
   flex-direction: column;
   align-items: stretch;
+  gap: 2px;
+}
+
+/* Cada camada uma linha: o ícone, o nome e o ✓ quando ligada; desligada, apagada */
+.drawer__layer {
+  min-width: 180px;
+  color: var(--muted);
+}
+
+.drawer__layer:hover {
+  background: var(--raised);
+}
+
+.drawer__layer .cby-layer__name {
+  flex: 1;
+}
+
+.drawer__layer::after {
+  content: '';
+  width: 16px;
+  text-align: center;
+}
+
+.drawer__item.drawer__layer[aria-pressed='true'] {
+  background: transparent;
+  color: var(--text);
+}
+
+.drawer__layer[aria-pressed='true']::after {
+  content: '✓';
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* O botão das camadas com alguma escondida: um ponto no canto */
+.round.p-layers--partial {
+  position: relative;
+}
+
+.round.p-layers--partial::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--panel);
 }
 
 .p-where {
