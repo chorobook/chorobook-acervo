@@ -158,7 +158,7 @@ export class ChordStrip {
     // Ao começar a tocar, a faixa volta a seguir a agulha (depois de olhar outro trecho).
     if (playing && !this.playing) this.linear.hold(false);
     this.playing = playing;
-    this.linear.follow(offset, playing && !this.picker.dragging);
+    this.linear.follow(offset, playing && !this.picker.dragging, playing);
     const measure = offset === null ? null : Math.floor(offset);
     this.overview.setMeasure(measure !== null && measure >= 0 ? measure : null);
   }

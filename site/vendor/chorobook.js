@@ -1137,16 +1137,22 @@ var ReadingSheet = class {
     this.element.addEventListener("click", (event) => {
       const target = event.target.closest("[data-measures]");
       if (!target) return;
-      const at = this.current ?? 0;
+      const at = this.followed ?? 0;
       const measures = target.dataset.measures.split(" ").map(Number);
       onMeasure(measures.reduce((best, m) => Math.abs(m - at) < Math.abs(best - at) ? m : best));
     });
   }
   places = /* @__PURE__ */ new Map();
+  /** O compasso aceso (só tocando) e o da agulha (tocando ou parado). */
   current = null;
+  followed = null;
+  /** A agulha: a mesma linha da linear, dentro da célula do compasso de agora. */
+  needle = el("span", "cby-cell__needle");
   draw(lines, compact) {
     this.places = /* @__PURE__ */ new Map();
     this.current = null;
+    this.followed = null;
+    this.needle.hidden = true;
     const shown = compact ? compactLines(lines) : fullLines(lines);
     const form = formOf(shown);
     const rows = shown.map((line) => line.ref ? this.refRow(line) : this.barRow(line));
@@ -1178,13 +1184,26 @@ var ReadingSheet = class {
     ref.bars.forEach((m, k) => this.places.set(m, { cell: this.places.get(ref.of[k])?.cell ?? null, row }));
     return row;
   }
-  /** A cada quadro, com o compasso da agulha (null fora dos compassos). */
-  follow(measure) {
-    if (measure === this.current) return;
-    this.light(this.current, false);
-    this.light(measure, true);
-    this.current = measure;
+  /**
+   * A cada quadro, com a posição contínua em compassos (null fora deles). A agulha (a mesma linha da
+   * linear) anda dentro da célula do compasso; o laranja do compasso de agora, só tocando (`playing`).
+   */
+  follow(offset, playing = true) {
+    const measure = offset === null || offset < 0 ? null : Math.floor(offset);
     const place = measure === null ? void 0 : this.places.get(measure);
+    if (place?.cell) {
+      if (this.needle.parentElement !== place.cell) place.cell.append(this.needle);
+      this.needle.style.left = `${(offset - measure) * 100}%`;
+      this.needle.hidden = false;
+    } else this.needle.hidden = true;
+    const lit = playing ? measure : null;
+    if (lit !== this.current) {
+      this.light(this.current, false);
+      this.light(lit, true);
+      this.current = lit;
+    }
+    if (measure === this.followed) return;
+    this.followed = measure;
     const shown = place?.cell ?? place?.row;
     if (shown && this.element.offsetParent !== null) this.reveal(shown);
   }
@@ -1476,8 +1495,9 @@ var ReadingStrip = class {
    * A cada quadro: `offset` é a posição contínua em compassos (null fora deles). `keepInView`: a
    * faixa rola para a agulha ficar a 30% (seguindo o vídeo); sem ele, só se a agulha mudou de lugar e
    * saiu da vista (quem usa pode rolar à mão com o vídeo parado). `hold`: não rola de jeito nenhum.
+   * `playing`: o laranja do tempo de agora só tocando; parado, só a agulha (como na grade).
    */
-  follow(offset, keepInView, hold = false) {
+  follow(offset, keepInView, hold = false, playing = true) {
     if (this.bars.length === 0) return;
     if (this.lead < 0) {
       this.view = this.element.clientWidth;
@@ -1507,7 +1527,8 @@ var ReadingStrip = class {
       if (moved && (x < this.scroll || x > this.scroll + view)) this.scrollTo(Math.round(target));
     }
     const slots = this.slotNodes[measure];
-    this.light(measure, Math.min(slots.length - 1, Math.max(0, Math.floor((offset - measure) * slots.length))));
+    if (!playing) this.light(null, null);
+    else this.light(measure, Math.min(slots.length - 1, Math.max(0, Math.floor((offset - measure) * slots.length))));
   }
   /** Rola de verdade (sem deslocamento), só quando muda de pixel. */
   scrollTo(left) {
@@ -6302,10 +6323,11 @@ var LinearView = class {
   }
   /**
    * A cada quadro, com a posição contínua em compassos (null fora deles). `keepInView`: segue a agulha
-   * (sem ele, só rola se a agulha sair da vista; quem usa pode rolar à mão).
+   * (sem ele, só rola se a agulha sair da vista; quem usa pode rolar à mão). `playing`: o laranja do
+   * tempo de agora só tocando.
    */
-  follow(offset, keepInView = true) {
-    this.strip.follow(offset, keepInView, this.holding);
+  follow(offset, keepInView = true, playing = true) {
+    this.strip.follow(offset, keepInView, this.holding, playing);
   }
   get held() {
     return this.holding;

@@ -216,6 +216,19 @@
   color: var(--cby-ground);
 }
 
+/* A agulha na grade: a mesma linha da linear, no ponto do compasso em que a música está (sheet.ts) */
+.cby-cell__needle {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--cby-text);
+  box-shadow: 0 0 8px var(--cby-text);
+  pointer-events: none;
+}
+
 .cby-cell--double,
 .cby-cell--final {
   border-right-color: var(--cby-soft);

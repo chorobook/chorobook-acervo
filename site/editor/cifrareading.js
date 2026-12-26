@@ -92,9 +92,9 @@ export class CifraReading {
     this.paint();
   }
 
-  /** A agulha no compasso tocado `measure` (null: fora). */
-  follow(measure) {
-    this.sheet.follow(measure);
+  /** A agulha na posição `offset` (em compassos; null: fora); o laranja do compasso só tocando. */
+  follow(offset, playing) {
+    this.sheet.follow(offset, playing);
   }
 
   /** As vezes do compasso escrito de uma célula da grade. */

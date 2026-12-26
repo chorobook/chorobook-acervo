@@ -2537,8 +2537,9 @@ function followCifra(time, playing, grid) {
   const { cifra } = song();
   const position = positionInGrid(time, grid);
   const at = position && position.measure >= 0 ? position.measure : null;
-  if (cview.view.mode === 'reading') reading.follow(at);
-  else if (cview.view.grid) measureGrid.follow(at);
+  const offset = at === null ? null : position.offset;
+  if (cview.view.mode === 'reading') reading.follow(offset, playing);
+  else if (cview.view.grid) measureGrid.follow(offset, playing);
   chordStrip.follow(position && position.measure >= 0 ? position.offset : null, playing);
   // O tempo contínuo dentro do compasso (os acordes podem cair no contratempo).
   const beat = position && position.measure >= 0 ? (position.offset - position.measure) * cview.beatsOf[position.measure] : 0;
