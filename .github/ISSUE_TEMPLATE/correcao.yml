@@ -1,27 +1,32 @@
-name: Pedir correção ou remoção
-description: Um erro numa cifra, um crédito errado ou um pedido para tirar uma transcrição.
+name: Pedir correção
+description: Um erro na cifra ou nos tempos, nos dados da obra ou da gravação, ou no crédito. Para remover uma transcrição, escreva para chorobook.contact@gmail.com.
 title: "Correção: "
 body:
+  - type: markdown
+    attributes:
+      value: O pedido é público. Para pedir a **remoção** de uma transcrição (por direito autoral, ou a pedido de quem gravou ou transcreveu), não use este formulário; escreva para chorobook.contact@gmail.com, que não fica público.
   - type: input
     id: transcricao
     attributes:
       label: Música ou link do vídeo
+      description: Para os dados da obra, o nome da obra (e o vídeo de onde você veio, se for o caso).
     validations:
       required: true
   - type: dropdown
     id: tipo
     attributes:
-      label: O que você quer
+      label: O que está errado
       options:
-        - Corrigir a cifra ou os tempos
-        - Corrigir nome, artista ou crédito
-        - Remover a transcrição
+        - A cifra ou os tempos estão errados
+        - Os dados da obra
+        - Os dados da gravação
+        - O crédito
     validations:
       required: true
   - type: textarea
     id: detalhes
     attributes:
       label: Detalhes
-      description: Para um erro, diga o compasso e o acorde certo. Para uma remoção por direitos autorais, diga qual é a obra e a sua relação com ela. Não inclua documentos nem dados pessoais, pois o pedido é público.
+      description: "Na cifra, o compasso (ou o minuto) e o acorde certo. Na obra, o nome ou os compositores certos e de onde vem a informação. Na gravação, quem toca, o arranjo ou a obra certa. No crédito, o certo e a sua relação com a transcrição. Não inclua documentos nem dados pessoais: o pedido é público."
     validations:
       required: true
