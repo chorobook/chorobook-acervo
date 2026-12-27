@@ -14,7 +14,7 @@ Ninguém publica sozinho: todo envio vira um pull request, e só quem modera faz
 
 - `charts/<videoId>.chart.json`: cada transcrição, no formato da extensão (um vídeo, com uma ou mais músicas).
 - `charts/<videoId>.wave.json`: a onda do som de cada música (opcional), que só o editor carrega.
-- `compositores.json`: a lista de compositores, um nome por pessoa (com as outras grafias como apelidos), e as obras conhecidas com os seus compositores. Para acrescentar um compositor ou uma obra, abra um pull request mudando este arquivo.
+- `compositores.json`: a lista de compositores, um nome por pessoa (com as outras grafias como apelidos), e as obras conhecidas com os seus compositores. Cada obra tem um `id` fixo (letras minúsculas, números e hífens, como `tres-estrelinhas`): o campo `work` de cada música, no arquivo da transcrição, liga a gravação à obra, e os compositores da música são os da obra. Para acrescentar um compositor ou uma obra, abra um pull request mudando este arquivo.
 - `transcritores.json`: o crédito fixo de quem transcreve, um usuário do GitHub com o nome que vai no crédito.
 
 Há uma transcrição por vídeo: uma correção substitui o arquivo. Quem transcreveu continua no crédito, e quem corrige entra em `revisers`. Não reescreva o histórico da `main`: o número de revisões de cada transcrição é contado nele.

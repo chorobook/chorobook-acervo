@@ -2,7 +2,7 @@
 // A lista de compositores do acervo (compositores.json, na raiz do repositório): um nome por
 // pessoa, com as outras grafias como apelidos, o nome de registro (`fullName`, opcional) e o item
 // do Wikidata (`wikidata`, opcional, o link de referência), e as obras conhecidas com os seus
-// compositores. O
+// compositores e um `id` fixo (o `work` das músicas no arquivo da transcrição liga a gravação à obra). O
 // editor escolhe daqui para não duplicar ("Zequinha Abreu" e "Zequinha de Abreu"); o validador do
 // acervo confere a lista. Sem DOM, para ter testes.
 
@@ -41,8 +41,8 @@ function similarity(a, b) {
 /**
  * A lista pronta para buscar: { names, byKey (nome ou apelido normalizado → nome), works (título
  * normalizado → as obras com esse título, cada uma com os seus compositores), titles (título
- * normalizado → título como está na lista) }. Títulos repetidos são homônimos: obras diferentes, que
- * os compositores (ou o `id`, quando nem eles separam) distinguem.
+ * normalizado → título como está na lista), byId (id → a obra) }. Títulos repetidos são homônimos:
+ * obras diferentes, que os compositores (ou o `id`, quando nem eles separam) distinguem.
  */
 export function catalogOf(data) {
   const names = data.composers.map((composer) => composer.name);
@@ -55,7 +55,8 @@ export function catalogOf(data) {
     works.set(key, [...(works.get(key) ?? []), composers]);
   }
   const titles = new Map(data.works.map(({ title }) => [normalizeName(title), title]));
-  return { names, byKey, works, titles };
+  const byId = new Map(data.works.filter((work) => work.id).map((work) => [work.id, work]));
+  return { names, byKey, works, titles, byId };
 }
 
 /** A lista vazia: o editor funciona sem ela (os nomes ficam como a pessoa escreve). */
@@ -77,13 +78,53 @@ export function resolveName(catalog, text) {
 }
 
 /**
+ * Os problemas da ligação de uma música com a obra dela (`work`): a obra precisa existir na lista, e
+ * os compositores da música são os da obra (eles vêm dela no editor).
+ */
+export function workErrors(catalog, song) {
+  if (!song.work) return [];
+  const work = catalog.byId.get(song.work);
+  if (!work) return [`a obra "${song.work}" não está na lista de obras (compositores.json).`];
+  if (!sameComposers(work.composers, song.composers)) return [`os compositores devem ser os da obra "${work.title}": ${work.composers.join(', ')}.`];
+  return [];
+}
+
+/**
  * Os compositores das obras conhecidas com esse título, uma lista por obra (mais de uma quando há
  * homônimos), ou null.
  */
 export const composersOf = (catalog, title) => catalog.works.get(normalizeName(title)) ?? null;
 
+/** O formato do `id` de uma obra: letras minúsculas, números e hífens, como gloria-valsa. */
+export const WORK_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** Um texto em letras minúsculas, números e hífens: "Três Estrelinhas" → tres-estrelinhas. */
+const slug = (text) =>
+  String(text)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+/**
+ * O `id` de uma obra nova: o título; se já for de outra (`taken`, os ids da lista), o título com o
+ * último nome do primeiro compositor (cochichando-pixinguinha); se ainda assim, com um número.
+ */
+export function workId(title, composers = [], taken = new Set()) {
+  const base = slug(title) || 'obra';
+  const last = slug(String(composers[0] ?? '').trim().split(/\s+/).pop() ?? '');
+  const candidates = [base, last && `${base}-${last}`].filter(Boolean);
+  const free = candidates.find((id) => !taken.has(id));
+  if (free) return free;
+  const stem = candidates[candidates.length - 1];
+  let n = 2;
+  while (taken.has(`${stem}-${n}`)) n++;
+  return `${stem}-${n}`;
+}
+
 /** O mesmo grupo de compositores, em qualquer ordem e grafia. */
-const sameComposers = (a, b) => a.length === b.length && a.map(normalizeName).sort().join('|') === b.map(normalizeName).sort().join('|');
+export const sameComposers = (a, b) => a.length === b.length && a.map(normalizeName).sort().join('|') === b.map(normalizeName).sort().join('|');
 
 /** Os problemas da lista (nomes repetidos, apelido de dois nomes, obra com compositor de fora). */
 export function catalogErrors(data) {
@@ -100,20 +141,14 @@ export function catalogErrors(data) {
     if (wikidata !== undefined && !/^Q\d+$/.test(String(wikidata))) errors.push(`${name}: "wikidata" deve ser o id do item, como Q281086.`);
   }
   const names = new Set(data.composers.map((composer) => composer.name));
-  const seen = new Map();
+  // Cada obra tem um id único: o `work` das músicas aponta para ele, e ele separa os homônimos.
   const ids = new Set();
   for (const { title, composers, id } of data.works) {
     for (const name of composers) if (!names.has(name)) errors.push(`A obra "${title}" tem "${name}", que não está nos compositores.`);
-    if (id !== undefined) {
-      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(id))) errors.push(`A obra "${title}": "id" deve ter só letras minúsculas, números e hífens, como gloria-valsa.`);
-      else if (ids.has(id)) errors.push(`A obra "${title}": o id "${id}" já é de outra obra.`);
-      ids.add(id);
-    }
-    // Homônimos valem, desde que os compositores (ou o id) separem uma obra da outra.
-    const key = normalizeName(title);
-    const twins = (seen.get(key) ?? []).filter((other) => sameComposers(other.composers, composers) && (other.id === undefined || id === undefined || other.id === id));
-    if (twins.length) errors.push(`A obra "${title}" repete outra com os mesmos compositores; se forem obras diferentes, dê um "id" a cada uma.`);
-    seen.set(key, [...(seen.get(key) ?? []), { composers, id }]);
+    if (id === undefined) errors.push(`A obra "${title}" precisa de um "id" (letras minúsculas, números e hífens, como gloria-valsa).`);
+    else if (!WORK_ID.test(String(id))) errors.push(`A obra "${title}": "id" deve ter só letras minúsculas, números e hífens, como gloria-valsa.`);
+    else if (ids.has(id)) errors.push(`A obra "${title}": o id "${id}" já é de outra obra.`);
+    else ids.add(id);
   }
   return errors;
 }
