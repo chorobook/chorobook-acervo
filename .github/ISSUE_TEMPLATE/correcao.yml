@@ -1,0 +1,27 @@
+name: Pedir correção ou remoção
+description: Um erro numa cifra, um crédito errado ou um pedido para tirar uma transcrição.
+title: "Correção: "
+body:
+  - type: input
+    id: transcricao
+    attributes:
+      label: Música ou link do vídeo
+    validations:
+      required: true
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: O que você quer
+      options:
+        - Corrigir a cifra ou os tempos
+        - Corrigir nome, artista ou crédito
+        - Remover a transcrição
+    validations:
+      required: true
+  - type: textarea
+    id: detalhes
+    attributes:
+      label: Detalhes
+      description: Para um erro, diga o compasso e o acorde certo. Para uma remoção por direitos autorais, diga qual é a obra e a sua relação com ela. Não inclua documentos nem dados pessoais, pois o pedido é público.
+    validations:
+      required: true

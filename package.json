@@ -1,0 +1,12 @@
+{
+  "name": "chorobook-acervo",
+  "private": true,
+  "description": "Transcrições de choro sincronizadas com vídeos do YouTube, para o ChoroBook Play.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "validate": "node scripts/validate.mjs"
+  }
+}

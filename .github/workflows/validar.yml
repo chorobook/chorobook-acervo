@@ -1,0 +1,42 @@
+name: Validar
+
+# Confere as transcrições em todo PR e na main. Na main, e quando um envio abre ou fecha, avisa o site
+# (acervo.chorobook.com.br), que se publica de novo com a lista e a marca "em moderação" em dia.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: github.event_name != 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm run validate
+
+  publicar:
+    needs: validate
+    # Das issues, só as de envio interessam (o rótulo "envio" vem do formulário).
+    if: >-
+      always() && github.repository == 'chorobook/chorobook-acervo' && (
+        (github.event_name != 'pull_request' && github.event_name != 'issues' && github.ref == 'refs/heads/main' && needs.validate.result == 'success') ||
+        (github.event_name == 'issues' && (contains(github.event.issue.labels.*.name, 'envio') || github.event.label.name == 'envio'))
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh api repos/chorobook/chorobook-site/dispatches -f event_type=acervo
+        env:
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
