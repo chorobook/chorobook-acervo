@@ -6,7 +6,7 @@ Transcrições de choro sincronizadas com vídeos do YouTube, lidas no YouTube c
 
 ## Enviar ou corrigir
 
-No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/chorobook/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção ou remoção](https://github.com/chorobook/chorobook-acervo/issues/new?template=correcao.yml). Problemas e sugestões sobre a extensão, o editor ou o site vão pelo formulário [sugerir ou relatar um problema](https://github.com/chorobook/chorobook-acervo/issues/new?template=problema.yml). Quem usa git pode abrir um pull request direto. Sem conta no GitHub, o arquivo pode ir por e-mail para chorobook.contact@gmail.com.
+No editor, **Enviar ao acervo** baixa o arquivo e abre o formulário já preenchido. Também dá para usar os formulários direto: [enviar transcrição](https://github.com/chorobook/chorobook-acervo/issues/new?template=transcricao.yml) ou [pedir correção](https://github.com/chorobook/chorobook-acervo/issues/new?template=correcao.yml). Pedidos de remoção vão por e-mail, para chorobook.contact@gmail.com, sem nada público. Problemas e sugestões sobre a extensão, o editor ou o site vão pelo formulário [sugerir ou relatar um problema](https://github.com/chorobook/chorobook-acervo/issues/new?template=problema.yml). Quem usa git pode abrir um pull request direto. Sem conta no GitHub, o arquivo pode ir por e-mail para chorobook.contact@gmail.com.
 
 Ninguém publica sozinho: todo envio vira um pull request, e só quem modera faz o merge. A cada merge na `main`, o site se publica de novo.
 
