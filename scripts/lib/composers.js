@@ -90,10 +90,22 @@ export function workErrors(catalog, song) {
 }
 
 /**
- * Os compositores das obras conhecidas com esse título, uma lista por obra (mais de uma quando há
- * homônimos), ou null.
+ * As obras da lista cujo título tem o texto escrito, para escolher: as que começam com ele antes, e
+ * as de título mais curto antes (o "Cochichando" antes do "Cochichando no samba"). [] sem texto.
  */
-export const composersOf = (catalog, title) => catalog.works.get(normalizeName(title)) ?? null;
+export function worksMatching(catalog, text, limit = 6) {
+  const key = normalizeName(text);
+  if (!key) return [];
+  const starts = [];
+  const within = [];
+  for (const work of catalog.byId.values()) {
+    const title = normalizeName(work.title);
+    if (title.startsWith(key)) starts.push(work);
+    else if (title.includes(key)) within.push(work);
+  }
+  const order = (a, b) => a.title.length - b.title.length || a.title.localeCompare(b.title, 'pt-BR');
+  return [...starts.sort(order), ...within.sort(order)].slice(0, limit);
+}
 
 /** O formato do `id` de uma obra: letras minúsculas, números e hífens, como gloria-valsa. */
 export const WORK_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
