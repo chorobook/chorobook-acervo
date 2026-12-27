@@ -1,7 +1,7 @@
 // Cópia feita pelo repositório do site (npm run validador): mude lá, não aqui.
 // A lista de compositores (compositores.json): lê e confere. Usada pelo validador e pelo build.
 import { readFileSync } from 'node:fs';
-import { catalogErrors, normalizeName } from './lib/composers.js';
+import { catalogErrors, normalizeName, sameComposers, workId } from './lib/composers.js';
 
 export const COMPOSERS_FILE = 'compositores.json';
 
@@ -57,4 +57,47 @@ export function withProposals(text, proposals) {
   }
   const body = entries.map((entry, index) => (index < entries.length - 1 ? `${entry},` : entry));
   return { text: [...lines.slice(0, open + 1), ...body, ...lines.slice(close)].join('\n'), added, skipped };
+}
+
+/** Uma obra da lista, no formato do arquivo: {"id": "x", "title": "X", "composers": ["A"]}. */
+const workLine = ({ id, title, composers }) =>
+  `    {"id": ${JSON.stringify(id)}, "title": ${JSON.stringify(title)}, "composers": [${composers.map((name) => JSON.stringify(name)).join(', ')}]}`;
+
+/**
+ * O texto de compositores.json com as obras novas de um envio ({ title, composers }), cada uma na sua
+ * linha, na ordem do arquivo, com um `id` livre (workId). Uma obra que já está na lista, com o mesmo
+ * nome e os mesmos compositores, não entra de novo: fica em `existing`, com o `id` dela, para a
+ * música ser ligada a ela. Devolve { text, added: [{ id, title, composers }], existing }.
+ */
+export function withWorks(text, works) {
+  const data = JSON.parse(text);
+  const listed = [...data.works];
+  const taken = new Set(listed.map((work) => work.id));
+  const added = [];
+  const existing = [];
+  for (const work of works) {
+    const same = listed.find((item) => normalizeName(item.title) === normalizeName(work.title) && sameComposers(item.composers, work.composers));
+    if (same) {
+      existing.push({ id: same.id, title: same.title, composers: same.composers });
+      continue;
+    }
+    const id = workId(work.title, work.composers, taken);
+    taken.add(id);
+    const entry = { id, title: work.title, composers: work.composers };
+    listed.push(entry);
+    added.push(entry);
+  }
+  if (added.length === 0) return { text, added, existing };
+  const lines = text.split('\n');
+  const open = lines.findIndex((line) => line.trim() === '"works": [');
+  const close = lines.findIndex((line, index) => index > open && line.trim().startsWith(']'));
+  if (open < 0 || close < 0) throw new Error(`${COMPOSERS_FILE}: não achei a lista "works".`);
+  const entries = lines.slice(open + 1, close).map((line) => line.replace(/,\s*$/, ''));
+  for (const work of added) {
+    // A mesma ordem do arquivo (a dos códigos das letras do título).
+    const at = entries.findIndex((entry) => JSON.parse(entry).title > work.title);
+    entries.splice(at < 0 ? entries.length : at, 0, workLine(work));
+  }
+  const body = entries.map((entry, index) => (index < entries.length - 1 ? `${entry},` : entry));
+  return { text: [...lines.slice(0, open + 1), ...body, ...lines.slice(close)].join('\n'), added, existing };
 }
