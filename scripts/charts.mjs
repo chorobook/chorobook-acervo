@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkWavesFile, WAVES_SUFFIX } from './lib/waves.js';
+import { workErrors } from './lib/composers.js';
 import { beatsPerMeasure, gridOf, measureCount, meterAt, NO_CHORD, parseChart } from './lib/chart.mjs';
 
 const SUFFIX = '.chart.json';
@@ -105,4 +106,20 @@ export function report(entries) {
   for (const { name, errors } of failed) for (const error of errors) console.error(`charts/${name}: ${error}`);
   console.log(`${entries.length - failed.length} de ${entries.length} transcrições válidas.`);
   return failed.length === 0;
+}
+
+/** Confere a obra de cada música das transcrições já lidas (`entries`) na lista (`catalog`); diz se está tudo certo. */
+export function reportWorks(entries, catalog) {
+  let ok = true;
+  for (const { name, document } of entries) {
+    if (!document) continue;
+    const many = document.songs.length > 1;
+    document.songs.forEach((song, i) => {
+      for (const error of workErrors(catalog, song)) {
+        console.error(`charts/${name}: ${many ? `música ${i + 1}: ` : ''}${error}`);
+        ok = false;
+      }
+    });
+  }
+  return ok;
 }

@@ -32,6 +32,7 @@ function beatsPerMeasure(timeSignature) {
   return Number.isInteger(beats) && beats > 0 ? beats : 2;
 }
 var SIGNATURE = /^\d+\/\d+$/;
+var WORK_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 function parseChart(data) {
   if (!isObject(data)) throw new SchemaError("O documento deve ser um objeto JSON.");
   if (data.schemaVersion !== CHART_SCHEMA_VERSION) {
@@ -105,6 +106,10 @@ function parseSong(data, where) {
   const arrangers = [...new Set(arrangersData.map((name) => name.trim()))];
   const source = data.source ?? "";
   if (typeof source !== "string") return fail('"source" deve ser texto.');
+  const work = data.work ?? "";
+  if (typeof work !== "string" || work !== "" && !WORK_ID.test(work)) {
+    return fail('"work" deve ser o id de uma obra do acervo, como "cochichando" (letras minúsculas, números e hífens).');
+  }
   const composersData = data.composers ?? [];
   if (!Array.isArray(composersData) || !composersData.every((name) => typeof name === "string" && name.trim() !== "")) {
     return fail('"composers" deve ser uma lista de nomes.');
@@ -174,6 +179,7 @@ function parseSong(data, where) {
   }
   return {
     title,
+    work,
     composers,
     performers,
     arrangers,
