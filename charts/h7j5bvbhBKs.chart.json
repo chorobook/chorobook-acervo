@@ -3,9 +3,10 @@
   "videoId": "h7j5bvbhBKs",
   "transcriber": "chorobook",
   "revisers": [
-    "kowas"
+    "kowas",
+    "ricardo"
   ],
-  "version": 2,
+  "version": 3,
   "songs": [
     {
       "title": "Três estrelinhas",
@@ -13,6 +14,7 @@
       "composers": [
         "Anacleto de Medeiros"
       ],
+      "ensemble": "",
       "performers": [
         {
           "name": "Xeina Barros"
@@ -383,12 +385,12 @@
         {
           "measure": 4,
           "beat": 0,
-          "name": "A7"
+          "name": "Em7(b5)"
         },
         {
           "measure": 4,
           "beat": 1,
-          "name": "A7/C#"
+          "name": "A7"
         },
         {
           "measure": 5,
@@ -503,12 +505,12 @@
         {
           "measure": 20,
           "beat": 0,
-          "name": "A7"
+          "name": "Em7(b5)"
         },
         {
           "measure": 20,
           "beat": 1,
-          "name": "A7/C#"
+          "name": "A7"
         },
         {
           "measure": 21,
@@ -903,12 +905,12 @@
         {
           "measure": 68,
           "beat": 0,
-          "name": "A7"
+          "name": "Em7(b5)"
         },
         {
           "measure": 68,
           "beat": 1,
-          "name": "A7/C#"
+          "name": "A7"
         },
         {
           "measure": 69,
@@ -1303,12 +1305,12 @@
         {
           "measure": 116,
           "beat": 0,
-          "name": "A7"
+          "name": "Em7(b5)"
         },
         {
           "measure": 116,
           "beat": 1,
-          "name": "A7/C#"
+          "name": "A7"
         },
         {
           "measure": 117,
