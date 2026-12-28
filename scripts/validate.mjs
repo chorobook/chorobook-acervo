@@ -16,6 +16,6 @@ if (waves.some((w) => w.errors.length)) process.exitCode = 1;
 else if (waves.length) console.log(`${waves.length} arquivos de ondas válidos.`);
 const composers = readComposers(join(root, COMPOSERS_FILE));
 if (!composers) process.exitCode = 1;
-// A obra de cada música (work) precisa estar na lista, com os mesmos compositores.
+// A obra de cada música (work) precisa estar na lista, com os mesmos compositores, e o conjunto também.
 else if (!reportWorks(charts, catalogOf(composers))) process.exitCode = 1;
 if (!readPeople(join(root, PEOPLE_FILE))) process.exitCode = 1;

@@ -2,7 +2,8 @@
 // A lista de compositores do acervo (compositores.json, na raiz do repositório): um nome por
 // pessoa, com as outras grafias como apelidos, o nome de registro (`fullName`, opcional) e o item
 // do Wikidata (`wikidata`, opcional, o link de referência), e as obras conhecidas com os seus
-// compositores e um `id` fixo (o `work` das músicas no arquivo da transcrição liga a gravação à obra). O
+// compositores e um `id` fixo (o `work` das músicas no arquivo da transcrição liga a gravação à obra),
+// e os conjuntos e regionais (`ensembles`, um nome por grupo, com as outras grafias como apelidos). O
 // editor escolhe daqui para não duplicar ("Zequinha Abreu" e "Zequinha de Abreu"); o validador do
 // acervo confere a lista. Sem DOM, para ter testes.
 
@@ -39,16 +40,25 @@ function similarity(a, b) {
 }
 
 /**
- * A lista pronta para buscar: { names, byKey (nome ou apelido normalizado → nome), works (título
- * normalizado → as obras com esse título, cada uma com os seus compositores), titles (título
- * normalizado → título como está na lista), byId (id → a obra) }. Títulos repetidos são homônimos:
- * obras diferentes, que os compositores (ou o `id`, quando nem eles separam) distinguem.
+ * Uma lista de nomes pronta para buscar com resolveName: { names, byKey (nome, apelido ou nome de
+ * registro normalizado → nome) }.
  */
-export function catalogOf(data) {
-  const names = data.composers.map((composer) => composer.name);
+export function namesOf(items) {
   const byKey = new Map();
   // O nome de registro também acha a pessoa ("Alfredo da Rocha Vianna Filho" → Pixinguinha).
-  for (const { name, aliases = [], fullName } of data.composers) for (const text of [name, ...aliases, fullName].filter(Boolean)) byKey.set(normalizeName(text), name);
+  for (const { name, aliases = [], fullName } of items) for (const text of [name, ...aliases, fullName].filter(Boolean)) byKey.set(normalizeName(text), name);
+  return { names: items.map((item) => item.name), byKey };
+}
+
+/**
+ * A lista pronta para buscar: { names, byKey (nome ou apelido normalizado → nome), works (título
+ * normalizado → as obras com esse título, cada uma com os seus compositores), titles (título
+ * normalizado → título como está na lista), byId (id → a obra), ensembles (os conjuntos, como
+ * namesOf) }. Títulos repetidos são homônimos: obras diferentes, que os compositores (ou o `id`,
+ * quando nem eles separam) distinguem.
+ */
+export function catalogOf(data) {
+  const { names, byKey } = namesOf(data.composers);
   const works = new Map();
   for (const { title, composers } of data.works) {
     const key = normalizeName(title);
@@ -56,7 +66,7 @@ export function catalogOf(data) {
   }
   const titles = new Map(data.works.map(({ title }) => [normalizeName(title), title]));
   const byId = new Map(data.works.filter((work) => work.id).map((work) => [work.id, work]));
-  return { names, byKey, works, titles, byId };
+  return { names, byKey, works, titles, byId, ensembles: namesOf(data.ensembles ?? []) };
 }
 
 /** A lista vazia: o editor funciona sem ela (os nomes ficam como a pessoa escreve). */
@@ -87,6 +97,13 @@ export function workErrors(catalog, song) {
   if (!work) return [`a obra "${song.work}" não está na lista de obras (compositores.json).`];
   if (!sameComposers(work.composers, song.composers)) return [`os compositores devem ser os da obra "${work.title}": ${work.composers.join(', ')}.`];
   return [];
+}
+
+/** O conjunto da música precisa estar na lista, com o nome dela (o editor troca o apelido pelo nome). */
+export function ensembleErrors(catalog, song) {
+  if (!song.ensemble || catalog.ensembles.names.includes(song.ensemble)) return [];
+  const found = resolveName(catalog.ensembles, song.ensemble).name;
+  return [found ? `o conjunto deve ser escrito como na lista: "${found}".` : `o conjunto "${song.ensemble}" não está na lista de conjuntos (compositores.json).`];
 }
 
 /**
@@ -142,13 +159,22 @@ export const sameComposers = (a, b) => a.length === b.length && a.map(normalizeN
 export function catalogErrors(data) {
   const errors = [];
   if (data?.schemaVersion !== 1 || !Array.isArray(data.composers) || !Array.isArray(data.works)) return ['compositores.json: precisa de schemaVersion 1, composers e works.'];
-  const owner = new Map();
-  for (const { name, aliases = [], fullName, wikidata } of data.composers) {
-    for (const text of [name, ...aliases, fullName].filter((text) => text !== undefined)) {
-      const key = normalizeName(String(text));
-      if (owner.has(key)) errors.push(`"${text}" repete "${owner.get(key)}".`);
-      else owner.set(key, name);
+  if (data.ensembles !== undefined && !Array.isArray(data.ensembles)) return ['compositores.json: "ensembles" deve ser uma lista.'];
+  // Um nome (ou apelido) é de uma pessoa só, e de um conjunto só; um conjunto pode ter o nome de alguém.
+  const repeated = (items) => {
+    const owner = new Map();
+    for (const { name, aliases = [], fullName } of items) {
+      if (typeof name !== 'string' || !name.trim()) errors.push(`${JSON.stringify(name)}: "name" deve ser o nome.`);
+      for (const text of [name, ...aliases, fullName].filter((text) => text !== undefined)) {
+        const key = normalizeName(String(text));
+        if (owner.has(key)) errors.push(`"${text}" repete "${owner.get(key)}".`);
+        else owner.set(key, name);
+      }
     }
+  };
+  repeated(data.composers);
+  repeated(data.ensembles ?? []);
+  for (const { name, fullName, wikidata } of data.composers) {
     if (fullName !== undefined && (typeof fullName !== 'string' || !fullName.trim())) errors.push(`${name}: "fullName" deve ser o nome de registro.`);
     if (wikidata !== undefined && !/^Q\d+$/.test(String(wikidata))) errors.push(`${name}: "wikidata" deve ser o id do item, como Q281086.`);
   }

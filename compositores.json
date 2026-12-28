@@ -920,5 +920,28 @@
     {"id": "e-segredo", "title": "É segredo", "composers": ["Viriato Figueira da Silva"]},
     {"id": "o-abre-alas", "title": "Ó abre alas", "composers": ["Chiquinha Gonzaga"]},
     {"id": "ultimo-desejo", "title": "Último desejo", "composers": ["Noel Rosa"]}
+  ],
+  "ensembles": [
+    {"name": "Camerata Carioca"},
+    {"name": "Choro Carioca", "aliases": ["Choro de Calado"]},
+    {"name": "Choro Moderno"},
+    {"name": "Choro das 3", "aliases": ["Choro das Três"]},
+    {"name": "Choro na Feira"},
+    {"name": "Choronas"},
+    {"name": "Conjunto Atlântico"},
+    {"name": "Evandro e Seu Regional", "aliases": ["Regional de Evandro"]},
+    {"name": "Galo Preto"},
+    {"name": "Izaías e seus Chorões", "aliases": ["Isaías e seus Chorões"]},
+    {"name": "Nó em Pingo d'Água"},
+    {"name": "Os Carioquinhas", "aliases": ["Carioquinhas"]},
+    {"name": "Os Oito Batutas", "aliases": ["Oito Batutas"]},
+    {"name": "Rabo de Lagartixa"},
+    {"name": "Regional de Benedito Lacerda", "aliases": ["Benedito Lacerda e seu Regional"]},
+    {"name": "Regional do Canhoto"},
+    {"name": "Regional do Véio"},
+    {"name": "Trio Madeira Brasil"},
+    {"name": "Água de Moringa"},
+    {"name": "Água de Vintém"},
+    {"name": "Época de Ouro", "aliases": ["Conjunto Época de Ouro"]}
   ]
 }
