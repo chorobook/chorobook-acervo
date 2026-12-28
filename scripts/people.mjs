@@ -36,6 +36,24 @@ export function newFichaId(name, people = [], random = () => randomBytes(3).toSt
   }
 }
 
+/**
+ * A lista com a ficha `id` criada ou posta em dia (o nome do crédito, a descrição e as redes), como o
+ * envio do Painel pede. Um nome novo empurra o velho para nomesAnteriores. Devolve { people, created }
+ * (`people` null se nada muda) ou { people: null, conflict } quando o nome é de outra ficha.
+ */
+export function withFicha(people, { id, name, descricao = '', redes = {} }) {
+  const other = personByName(people, name);
+  if (other && other.id !== id) return { people: null, conflict: other };
+  const filled = Object.fromEntries(Object.entries(redes ?? {}).filter(([, value]) => value));
+  const page = { ...(descricao && { descricao }), ...(Object.keys(filled).length && { redes: filled }) };
+  const current = people.find((person) => person.id === id);
+  if (!current) return { people: [...people, { id, name, ...page }], created: true };
+  const before = current.name === name ? (current.nomesAnteriores ?? []) : [...new Set([...(current.nomesAnteriores ?? []), current.name])].filter((old) => foldName(old) !== foldName(name));
+  const next = { id, name, ...(before.length && { nomesAnteriores: before }), ...(current.github && { github: current.github }), ...page };
+  if (JSON.stringify(next) === JSON.stringify(current)) return { people: null, created: false };
+  return { people: people.map((person) => (person.id === id ? next : person)), created: false };
+}
+
 /** Os problemas da descrição e das redes de uma ficha: as duas já na forma guardada (site/perfil.js). */
 function pageErrors(person, where) {
   const errors = [];
