@@ -1,4 +1,13 @@
 {
-  "schemaVersion": 1,
-  "people": []
+  "schemaVersion": 2,
+  "people": [
+    {
+      "id": "chorobook",
+      "name": "chorobook"
+    },
+    {
+      "id": "kowas",
+      "name": "kowas"
+    }
+  ]
 }

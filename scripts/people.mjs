@@ -1,12 +1,62 @@
 // Cópia feita pelo repositório do site (npm run validador): mude lá, não aqui.
-// Quem transcreve (transcritores.json): o crédito fixo de cada conta do GitHub. O nome é escolhido no
-// primeiro envio (o que a pessoa digitou em "Quem transcreveu") e, dali em diante, a automação Envio
-// põe esse nome em todo envio da mesma conta: um erro de digitação não vira outra pessoa. Trocar o
-// nome é editar este arquivo (quem modera). Envio por e-mail não passa por aqui: quem modera preenche.
+// Quem transcreve (transcritores.json): uma ficha por pessoa, com um código fixo (`id`, o endereço da
+// página dela no acervo), o nome do crédito, os nomes que ela já usou (`nomesAnteriores`) e, se quiser,
+// a descrição breve e as redes (site/perfil.js). As transcrições guardam o crédito só como texto: a
+// página de quem transcreve junta as que levam o nome atual ou um anterior, e por isso nenhum nome,
+// atual ou anterior, pode ser de duas fichas. Quem envia pelo GitHub tem o usuário na ficha (`github`):
+// o nome é escolhido no primeiro envio (o que a pessoa digitou em "Quem transcreveu") e, dali em
+// diante, a automação Envio põe esse nome em todo envio da mesma conta, e um erro de digitação não
+// vira outra pessoa. Trocar o nome é editar este arquivo (quem modera), com o velho em nomesAnteriores.
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { normalDescricao, normalRedes } from './lib/perfil.js';
 
 export const PEOPLE_FILE = 'transcritores.json';
-export const EMPTY_PEOPLE = { schemaVersion: 1, people: [] };
+export const EMPTY_PEOPLE = { schemaVersion: 2, people: [] };
+
+/** O código de uma ficha: letras minúsculas, números e hífens, até 40. */
+const FICHA_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Todos os nomes de uma ficha: o atual e os anteriores. */
+export const namesOf = (person) => [person.name, ...(person.nomesAnteriores ?? [])];
+
+/** A ficha de um nome de crédito (atual ou anterior), ou null. */
+export const personByName = (people, name) => people.find((person) => namesOf(person).some((other) => foldName(other) === foldName(name))) ?? null;
+
+/**
+ * Um código novo para a ficha de `name`: o nome sem acento, em minúsculas, com hífens, e quatro letras
+ * ao acaso (como ana-flauta-7f3k), diferente dos de `people`.
+ */
+export function newFichaId(name, people = [], random = () => randomBytes(3).toString('hex').slice(0, 4)) {
+  const base = foldName(name).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30).replace(/-+$/, '') || 'pessoa';
+  const taken = new Set(people.map((person) => person.id));
+  for (;;) {
+    const id = `${base}-${random()}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/** Os problemas da descrição e das redes de uma ficha: as duas já na forma guardada (site/perfil.js). */
+function pageErrors(person, where) {
+  const errors = [];
+  if (person.descricao !== undefined) {
+    try {
+      if (normalDescricao(person.descricao) !== person.descricao) errors.push(`${where}: "descricao" deve ser uma linha só, sem espaços sobrando.`);
+    } catch (error) {
+      errors.push(`${where}: ${error.message}`);
+    }
+  }
+  if (person.redes !== undefined) {
+    try {
+      const keys = Object.keys(person.redes ?? {});
+      const normal = normalRedes(person.redes);
+      if (keys.some((key) => !(key in normal) || normal[key] !== person.redes[key] || !person.redes[key])) errors.push(`${where}: "redes" deve ter só instagram, youtube e site, preenchidos e na forma guardada.`);
+    } catch (error) {
+      errors.push(`${where}: ${error.message}`);
+    }
+  }
+  return errors;
+}
 
 /** Para comparar nomes: sem acento, sem maiúscula e sem espaço sobrando. */
 export const foldName = (name) =>
@@ -19,19 +69,30 @@ export const foldName = (name) =>
 
 /** Os problemas da lista ([] se está certa). */
 export function peopleErrors(data) {
-  if (data?.schemaVersion !== 1 || !Array.isArray(data.people)) return ['esperava { "schemaVersion": 1, "people": [...] }.'];
+  if (data?.schemaVersion !== 2 || !Array.isArray(data.people)) return ['esperava { "schemaVersion": 2, "people": [...] }.'];
   const errors = [];
+  const ids = new Set();
   const logins = new Set();
   const names = new Set();
   data.people.forEach((person, index) => {
     const where = `pessoa ${index + 1}`;
-    if (typeof person?.github !== 'string' || !/^[A-Za-z0-9-]+$/.test(person.github)) errors.push(`${where}: "github" deve ser o usuário do GitHub.`);
+    if (typeof person?.id !== 'string' || !FICHA_ID.test(person.id) || person.id.length > 40) errors.push(`${where}: "id" deve ter letras minúsculas, números e hífens (até 40).`);
+    else if (ids.has(person.id)) errors.push(`${where}: o id ${person.id} aparece duas vezes.`);
+    ids.add(person?.id);
     if (typeof person?.name !== 'string' || !person.name.trim()) errors.push(`${where}: falta "name", o nome do crédito.`);
-    const login = String(person?.github ?? '').toLowerCase();
-    if (logins.has(login)) errors.push(`${where}: o usuário ${person.github} aparece duas vezes.`);
-    if (names.has(foldName(person?.name))) errors.push(`${where}: o nome "${person.name}" já é de outra pessoa.`);
-    logins.add(login);
-    names.add(foldName(person?.name));
+    const before = person?.nomesAnteriores;
+    if (before !== undefined && (!Array.isArray(before) || !before.every((name) => typeof name === 'string' && name.trim()))) errors.push(`${where}: "nomesAnteriores" deve ser uma lista de nomes.`);
+    if (person?.github !== undefined) {
+      const login = String(person.github).toLowerCase();
+      if (typeof person.github !== 'string' || !/^[A-Za-z0-9-]+$/.test(person.github)) errors.push(`${where}: "github" deve ser o usuário do GitHub.`);
+      else if (logins.has(login)) errors.push(`${where}: o usuário ${person.github} aparece duas vezes.`);
+      logins.add(login);
+    }
+    errors.push(...pageErrors(person ?? {}, where));
+    for (const name of typeof person?.name === 'string' ? namesOf({ ...person, nomesAnteriores: Array.isArray(before) ? before : [] }) : []) {
+      if (names.has(foldName(name))) errors.push(`${where}: o nome "${name}" já é de outra pessoa.`);
+      names.add(foldName(name));
+    }
   });
   return errors;
 }
@@ -50,7 +111,7 @@ export function readPeople(path = PEOPLE_FILE) {
   return errors.length ? null : data;
 }
 
-const byLogin = (people, login) => people.find((person) => person.github.toLowerCase() === String(login).toLowerCase());
+const byLogin = (people, login) => people.find((person) => person.github && person.github.toLowerCase() === String(login).toLowerCase());
 
 /**
  * O nome que este envio credita a quem enviou: { field: 'transcriber' | 'reviser', name } ou null.
@@ -80,12 +141,12 @@ export function checkCredit({ document, published = null, author, people = EMPTY
     if (person.name === typed) return { document, people: null, credit: null };
     return { document: withName(document, credited, person.name), people: null, credit: { kind: 'fixed', name: person.name, typed, author } };
   }
-  const owner = people.find((other) => foldName(other.name) === foldName(typed));
-  if (owner) return { document, people: null, credit: { kind: 'taken', name: typed, typed, author, owner: owner.github } };
+  const owner = personByName(people, typed);
+  if (owner) return { document, people: null, credit: { kind: 'taken', name: typed, typed, author, owner: owner.github ?? owner.id } };
   const name = typed.trim().replace(/\s+/g, ' ');
   return {
     document: name === typed ? document : withName(document, credited, name),
-    people: [...people, { github: author, name }],
+    people: [...people, { id: newFichaId(name, people), name, github: author }],
     credit: { kind: 'registered', name, typed, author },
   };
 }
