@@ -76,6 +76,10 @@ function listText(list) {
 function performersText(performers) {
   return listText(performers.map(({ name, instrument }) => instrument ? `${name} (${instrument})` : name));
 }
+function artistText({ ensemble = "", performers }) {
+  const musicians = performersText(performers);
+  return ensemble && musicians ? `${ensemble}, com ${musicians}` : ensemble || musicians;
+}
 function creditText({ transcriber, revisers }) {
   const names = listText;
   const parts = [transcriber ? `transcrição de ${transcriber}` : "", revisers.length ? `${revisers.length > 1 ? "correções" : "correção"} de ${names(revisers)}` : ""];
@@ -110,6 +114,8 @@ function parseSong(data, where) {
   if (typeof work !== "string" || work !== "" && !WORK_ID.test(work)) {
     return fail('"work" deve ser o id de uma obra do acervo, como "cochichando" (letras minúsculas, números e hífens).');
   }
+  const ensemble = data.ensemble ?? "";
+  if (typeof ensemble !== "string") return fail('"ensemble" deve ser o nome do conjunto, em texto.');
   const composersData = data.composers ?? [];
   if (!Array.isArray(composersData) || !composersData.every((name) => typeof name === "string" && name.trim() !== "")) {
     return fail('"composers" deve ser uma lista de nomes.');
@@ -181,6 +187,7 @@ function parseSong(data, where) {
     title,
     work,
     composers,
+    ensemble: ensemble.trim(),
     performers,
     arrangers,
     source: source.trim(),
@@ -293,6 +300,7 @@ function measureCount(grid) {
 export {
   CHART_SCHEMA_VERSION,
   NO_CHORD,
+  artistText,
   beatsPerMeasure,
   creditText,
   gridOf,

@@ -24,14 +24,15 @@ const composerLine = ({ name, aliases }) =>
   `    {"name": ${JSON.stringify(name)}${aliases.length ? `, "aliases": [${aliases.map((alias) => JSON.stringify(alias)).join(', ')}]` : ''}}`;
 
 /**
- * O texto de compositores.json com os compositores novos de um envio ({ name, aliases }), cada um
- * na sua linha, na ordem do arquivo. Um nome (ou apelido) que já está na lista fica de fora:
- * devolve { text, added, skipped: [{ name, as }] }.
+ * O texto de compositores.json com os nomes novos de um envio ({ name, aliases }) na lista `list`
+ * (os compositores, ou os conjuntos em "ensembles"), cada um na sua linha, na ordem do arquivo. Um
+ * nome (ou apelido) que já está na lista fica de fora: devolve { text, added, skipped: [{ name, as }] }.
+ * Sem a lista no arquivo, ela entra no fim.
  */
-export function withProposals(text, proposals) {
+export function withProposals(text, proposals, list = 'composers') {
   const data = JSON.parse(text);
   const owner = new Map();
-  for (const { name, aliases = [], fullName } of data.composers) for (const item of [name, ...aliases, fullName].filter(Boolean)) owner.set(normalizeName(item), name);
+  for (const { name, aliases = [], fullName } of data[list] ?? []) for (const item of [name, ...aliases, fullName].filter(Boolean)) owner.set(normalizeName(item), name);
   const added = [];
   const skipped = [];
   for (const proposal of proposals) {
@@ -45,9 +46,16 @@ export function withProposals(text, proposals) {
   }
   if (added.length === 0) return { text, added, skipped };
   const lines = text.split('\n');
-  const open = lines.findIndex((line) => line.trim() === '"composers": [');
+  if (!data[list]) {
+    // A lista ainda não existe: entra antes do } do fim, depois da última lista.
+    const end = lines.findLastIndex((line) => line.trim() === '}');
+    const last = lines.findLastIndex((line, index) => index < end && line.trim() === ']');
+    if (end < 0 || last < 0) throw new Error(`${COMPOSERS_FILE}: não achei onde pôr a lista "${list}".`);
+    lines.splice(last, 1, '  ],', `  "${list}": [`, '  ]');
+  }
+  const open = lines.findIndex((line) => line.trim() === `"${list}": [`);
   const close = lines.findIndex((line, index) => index > open && line.trim().startsWith(']'));
-  if (open < 0 || close < 0) throw new Error(`${COMPOSERS_FILE}: não achei a lista "composers".`);
+  if (open < 0 || close < 0) throw new Error(`${COMPOSERS_FILE}: não achei a lista "${list}".`);
   const entries = lines.slice(open + 1, close).map((line) => line.replace(/,\s*$/, ''));
   for (const composer of added) {
     const line = composerLine(composer);

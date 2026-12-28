@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkWavesFile, WAVES_SUFFIX } from './lib/waves.js';
-import { workErrors } from './lib/composers.js';
+import { ensembleErrors, workErrors } from './lib/composers.js';
 import { beatsPerMeasure, gridOf, measureCount, meterAt, NO_CHORD, parseChart } from './lib/chart.mjs';
 
 const SUFFIX = '.chart.json';
@@ -48,6 +48,7 @@ function songErrors(song) {
   const texts = [
     ['title', song.title],
     ['source', song.source],
+    ['ensemble', song.ensemble],
     ...song.performers.flatMap((p) => [['performers', p.name], ['performers', p.instrument ?? '']]),
     ...song.arrangers.map((name) => ['arrangers', name]),
   ];
@@ -115,7 +116,7 @@ export function reportWorks(entries, catalog) {
     if (!document) continue;
     const many = document.songs.length > 1;
     document.songs.forEach((song, i) => {
-      for (const error of workErrors(catalog, song)) {
+      for (const error of [...workErrors(catalog, song), ...ensembleErrors(catalog, song)]) {
         console.error(`charts/${name}: ${many ? `música ${i + 1}: ` : ''}${error}`);
         ok = false;
       }
