@@ -11,11 +11,8 @@
       "composers": [
         "Ernesto Nazareth"
       ],
-      "performers": [
-        {
-          "name": "Água de Vintém"
-        }
-      ],
+      "ensemble": "Água de Vintém",
+      "performers": [],
       "arrangers": [],
       "source": "",
       "key": "G",
